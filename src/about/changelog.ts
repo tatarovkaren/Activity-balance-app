@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.45.1',
+    ru: ['Исправлен импорт CSV из FatSecret в режиме «Чиловый»: калории, белки, жиры и углеводы сразу отображаются в открытом диалоге питания.'],
+    en: ['Fixed FatSecret CSV import in Chill mode: calories, protein, fat and carbs now appear immediately in the open nutrition dialog.'],
+  },
+  {
     v: '0.45.0',
     ru: [
       'Новый режим «Чиловый»: вводите вес, питание, активность, самочувствие и замеры тела через короткие диалоги.',
