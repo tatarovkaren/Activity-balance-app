@@ -51,7 +51,16 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openCharts }: {
       const merged = applyFoodDays(data.days, result.days, result.skipped);
       replaceDays(merged.days);
       setImportMsg({ text: importSummaryText(L, merged), ok: true });
-      if (result.days.length === 1 && result.days[0].date !== sel) setSel(result.days[0].date);
+      const target = result.days.length === 1 ? result.days[0].date : sel;
+      if (target !== sel) setSel(target);
+      if (active === 'food') {
+        const imported = merged.days[target] || {};
+        setDraft((previous) => ({
+          ...previous, kcal: imported.kcal, protein: imported.protein,
+          fat: imported.fat, carbs: imported.carbs,
+        }));
+        setError('');
+      }
     } catch {
       setImportMsg({ text: C.importFailed, ok: false });
     } finally {
