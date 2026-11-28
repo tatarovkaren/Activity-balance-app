@@ -169,11 +169,11 @@ interface StoreApi {
   /** Свой продукт: добавить или заменить (тот же id или штрихкод). */
   saveFood: (f: Food) => void;
   removeFood: (id: string) => void;
-  setCurator: (c: CuratorAccess | undefined) => void;
+  setCurator: (c: CuratorAccess | undefined) => Promise<void>;
   /** Клиент вводит код куратора. Возвращает ошибку или null, если привязка прошла. */
   linkByCode: (code: string, selfName: string) => Promise<CodeError | null>;
   /** Клиент сам отключает куратора: ведение закончилось, появляется предложение со скидкой. */
-  unlinkCurator: () => void;
+  unlinkCurator: () => Promise<void>;
   /** Оформить Премиум со скидкой (оплата пока не подключена — отметка для пилота). */
   acceptOffer: () => void;
   dismissOffer: () => void;
@@ -518,9 +518,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     saveFood: (f) => setData((cur) => ({ ...cur, customFoods: upsertCustomFood(cur.customFoods, { ...f, updatedAt: Date.now() }) })),
     removeFood: (id) => setData((cur) => ({ ...cur, customFoods: (cur.customFoods || []).filter((x) => x.id !== id) })),
-    setCurator: (c) => {
+    setCurator: async (c) => {
+      if (session.mode === 'cloud' && c) await setCuratorShare(c.share);
       setData((cur) => ({ ...cur, curator: c }));
-      if (session.mode === 'cloud' && c) setCuratorShare(c.share).catch(() => {});
     },
     linkByCode: async (input, selfName) => {
       const code = normalizeCode(input);
@@ -551,8 +551,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }));
       return null;
     },
-    unlinkCurator: () => {
-      if (session.mode === 'cloud') clientEndLink().catch(() => {});
+    unlinkCurator: async () => {
+      if (session.mode === 'cloud') await clientEndLink();
       setData((cur) => endLocal(cur, 'ended'));
     },
     acceptOffer: () => {

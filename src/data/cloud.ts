@@ -7,7 +7,7 @@ import { Platform } from 'react-native';
 import type { ISODate } from '../core/dates';
 import { AppError } from '../core/errors';
 import { keepBotWrites } from '../core/merge';
-import type { DayEntry, DayMap, KeepMap, PhotoMeal, Profile } from '../core/types';
+import { DEFAULT_PROFILE, type DayEntry, type DayMap, type KeepMap, type PhotoMeal, type Profile } from '../core/types';
 import type { GoalProposal } from '../core/targets';
 import { latinSurname, type CuratorPlan, type Referral, type ReferralOffer } from '../core/promo';
 
@@ -142,7 +142,11 @@ export async function curatorClients(sinceISO: ISODate): Promise<CuratorClientRo
   if (!sb) return [];
   const { data, error } = await sb.rpc('curator_clients_snapshot', { since: sinceISO });
   if (error) throw error;
-  return (data || []) as CuratorClientRow[];
+  return ((data || []) as (Omit<CuratorClientRow, 'profile'> & { profile: Partial<Profile> })[]).map((row) => ({
+    ...row,
+    // An omitted date must not be interpreted as the default age in calorie calculations.
+    profile: { ...DEFAULT_PROFILE, birthDate: '', ...row.profile },
+  }));
 }
 
 export async function linkCurator(code: string): Promise<string> {
