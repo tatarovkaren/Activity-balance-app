@@ -5,7 +5,9 @@ import { todayISO, type ISODate } from './src/core/dates';
 import type { MealSlot } from './src/core/types';
 import { StoreProvider, useStore } from './src/data/store';
 import { TextSizeProvider, ThemeProvider, useFs, useTheme } from './src/ui/theme';
-import { T } from './src/ui/kit';
+import { Btn, T } from './src/ui/kit';
+import { DemoRecovery } from './src/screens/DemoRecovery';
+import { cloudConfigured } from './src/data/cloud';
 import { I18nProvider, useI18n } from './src/i18n';
 import { LoginScreen } from './src/screens/Login';
 import { DayScreen } from './src/screens/Day';
@@ -33,7 +35,7 @@ const TABS: { id: Exclude<Tab, 'hand' | 'help' | 'wiki' | 'food'>; icon: string 
 ];
 
 function Shell() {
-  const { ready, session, data, sync } = useStore();
+  const { ready, session, data, sync, logout } = useStore();
   const t = useTheme();
   const fs = useFs();
   const { tx } = useI18n();
@@ -64,6 +66,14 @@ function Shell() {
 
   if (!ready) return <View style={{ flex: 1, backgroundColor: t.bg }} />;
 
+  const demo = session.mode === 'demo';
+  const legacyDemo = demo && !session.temporaryDemo;
+  const leaveDemo = async () => {
+    await logout();
+    setTab('day');
+    setSel(todayISO());
+    setPhotoMeal(undefined);
+  };
   const curator = session.mode !== 'none' && session.role === 'curator';
   // Fold uses one readable column; saved manual column preferences are no longer applied.
   const maxW = curator ? 1200 : 640;
@@ -85,11 +95,19 @@ function Shell() {
           </View>
         </Pressable>
       ) : null}
+      {demo && !legacyDemo ? (
+        <View style={{ paddingHorizontal: 16, paddingVertical: 8, backgroundColor: t.card, alignItems: 'center' }}>
+          <T bold color={t.amber} testID="demoBanner">{tx.login.demoBanner}</T>
+          <Btn small kind="link" title={cloudConfigured() ? tx.login.demoSignIn : tx.login.demoExit} onPress={leaveDemo} testID="demoSignIn" />
+        </View>
+      ) : null}
       <ScrollView ref={scroll} contentContainerStyle={{ padding: 16, paddingBottom: 112, width: '100%', maxWidth: maxW, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
         {legal ? (
           <LegalView doc={legal} onClose={closeLegal} />
         ) : session.mode === 'none' ? (
           <LoginScreen />
+        ) : legacyDemo ? (
+          <DemoRecovery onExit={leaveDemo} />
         ) : curator ? (
           <CuratorScreen />
         ) : onboarding ? (
@@ -111,7 +129,7 @@ function Shell() {
           </>
         )}
       </ScrollView>
-      {session.mode !== 'none' && !curator && !onboarding ? (
+      {session.mode !== 'none' && !legacyDemo && !curator && !onboarding ? (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: t.card, borderTopWidth: 1, borderColor: t.line }}>
           <View style={{ flexDirection: 'row', maxWidth: maxW, width: '100%', alignSelf: 'center' }}>
             {TABS.filter((x) => data.profile.uiMode !== 'chill' || x.id === 'day' || x.id === 'charts' || x.id === 'profile').map((x) => {

@@ -38,3 +38,12 @@ export async function clearAll(): Promise<void> {
     /* ignore */
   }
 }
+
+/** Replace the legacy demo diary and session together after explicit confirmation. */
+export async function discardLegacyDemo(session: unknown, emptyData: unknown): Promise<void> {
+  await AsyncStorage.multiSet([
+    [PREFIX + 'session', JSON.stringify(session)],
+    [PREFIX + 'data', JSON.stringify(emptyData)],
+    [PREFIX + 'sync_pending', JSON.stringify({ days: [], profile: false })],
+  ]);
+}

@@ -33,9 +33,9 @@ const ENDPOINT = photoEndpoint();
 const HTTP = ENDPOINT ? httpProvider(ENDPOINT, accessToken) : null;
 
 /** Без сервера — демо-ответ (весь путь виден, снимок не анализируется); с сервером — настоящая оценка. */
-export function providers(): FoodPhotoProvider[] {
+export function providers(includeServer = true): FoodPhotoProvider[] {
   const list = [manualProvider, demoProvider];
-  if (HTTP) list.push(HTTP);
+  if (includeServer && HTTP) list.push(HTTP);
   return list;
 }
 
@@ -60,14 +60,15 @@ export function PhotoScreen({ sel, meal: mealProp, onBack }: { sel: ISODate; mea
   const Ph = tx.photo;
   const { int, dm } = f;
   const kg = f.num;
-  const { data, plan, addMeal, logPhoto, addRef, setConsent } = useStore();
+  const { data, session, plan, addMeal, logPhoto, addRef, setConsent } = useStore();
   const { profile, hand, consent } = data;
   const [editingHand, setEditingHand] = useState(false);
-  const [providerId, setProviderId] = useState(HTTP ? 'http' : 'demo');
+  const availableProviders = providers(session.mode !== 'demo');
+  const [providerId, setProviderId] = useState(availableProviders.some((p) => p.id === 'http') ? 'http' : 'demo');
   const [meal, setMeal] = useState<MealSlot>(mealProp || mealByTime());
   /** Граммы каждого продукта в ответе ИИ (до правки), по индексу items; undefined — добавлен вручную. */
   const [est, setEst] = useState<(number | undefined)[]>([]);
-  const provider = providers().find((p) => p.id === providerId) || manualProvider;
+  const provider = availableProviders.find((p) => p.id === providerId) || manualProvider;
   const [top, setTop] = useState<string | undefined>();
   const [side, setSide] = useState<string | undefined>();
   const [note, setNote] = useState('');
@@ -189,7 +190,7 @@ export function PhotoScreen({ sel, meal: mealProp, onBack }: { sel: ISODate; mea
             <TextField value={note} onChange={setNote} placeholder={Ph.notePlaceholder} />
             <Gap />
             <T muted size={12}>{Ph.howToCount}</T>
-            <Seg value={providerId} onChange={setProviderId} options={providers().map((p) => ({ v: p.id, label: Ph.providers[p.id] || p.id }))} testID="provider" />
+            <Seg value={providerId} onChange={setProviderId} options={availableProviders.map((p) => ({ v: p.id, label: Ph.providers[p.id] || p.id }))} testID="provider" />
             <Gap h={6} />
             <T muted size={12}>
               {provider.automatic ? Ph.quota(quota.used, quota.limit, quota.fairUse) : Ph.manualHint}

@@ -256,7 +256,7 @@ export function ProfileScreen({ openHand, openHelp, openWiki }: { openHand: () =
         ) : (
           <>
             <CodeEntry />
-            <CuratorRequestBlock />
+            {session.mode !== 'demo' ? <CuratorRequestBlock /> : null}
           </>
         )}
       </Card>
