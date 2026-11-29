@@ -560,6 +560,15 @@ export const ru = {
   /** Справочник продуктов: ручной ввод в дневник, свои продукты, штрихкод. */
   catalog: {
     title: 'Добавить продукт',
+    searchMode: 'Поиск',
+    summaryKcal: 'Ккал',
+    summaryProtein: 'Белки',
+    summaryFat: 'Жиры',
+    summaryCarbs: 'Углеводы',
+    summaryGoal: (value: string) => `Цель ${value}`,
+    addToMeal: (meal: string) => `Добавить продукт · ${meal}`,
+    previousDay: 'Предыдущий день',
+    nextDay: 'Следующий день',
     subtitle: 'Найдите в справочнике, добавьте свой или по штрихкоду',
     mealFor: (date: string) => `Приём пищи · ${date}`,
     search: 'Найти продукт',

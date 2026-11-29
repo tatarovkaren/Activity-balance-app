@@ -21,7 +21,6 @@ import { canDetectBarcode, detectBarcode } from '../ui/barcode';
 import { importFatSecretFile } from '../ui/fatsecret';
 import { importSummaryText } from '../ui/format';
 import { errorText, foodName, useI18n, type I18n } from '../i18n';
-import { mealByTime } from './Photo';
 
 /** Что показать без запроса: самые частые продукты дневника. */
 const POPULAR = ['buckwheat', 'rice', 'oats', 'chicken_breast', 'egg', 'cottage', 'kefir_25', 'milk_25', 'bread', 'apple', 'banana', 'veg_fresh'];
@@ -33,19 +32,21 @@ export function displayName(L: I18n, f: Food): string {
   return f.fdcId && L.lang !== 'ru' ? f.nameEn || f.name : f.name;
 }
 
-export function FoodScreen({ sel, meal: mealProp, onBack, chill }: {
+export function FoodScreen({ sel, setSel, meal: mealProp, onBack, openPhoto }: {
   sel: ISODate;
-  meal?: MealSlot;
-  onBack?: () => void;
-  chill?: { setSel: (day: ISODate) => void; openPhoto: (meal: MealSlot) => void };
+  setSel: (day: ISODate) => void;
+  meal: MealSlot;
+  onBack: () => void;
+  openPhoto: (meal: MealSlot) => void;
 }) {
   const t = useTheme();
   const L = useI18n();
   const { tx, f } = L;
   const C = tx.catalog;
   const { data, addMeal, saveFood, removeFood } = useStore();
-  const mine = data.customFoods || [];
-  const [meal, setMeal] = useState<MealSlot>(mealProp || mealByTime());
+  const mine = useMemo(() => data.customFoods ?? [], [data.customFoods]);
+  const [meal, setMeal] = useState<MealSlot>(mealProp);
+  const [input, setInput] = useState<'search' | 'barcode'>('search');
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<PickedFood[]>([]);
   const [done, setDone] = useState<number | null>(null);
@@ -145,8 +146,8 @@ export function FoodScreen({ sel, meal: mealProp, onBack, chill }: {
           <T>{C.added(tx.meals[meal].toLowerCase(), f.dm(sel), f.int(done))}</T>
           <Gap />
           <Row>
-            {onBack ? <Btn kind="solid" title={C.toDiary} onPress={onBack} testID="foodToDiary" /> : null}
-            <Btn kind={onBack ? undefined : 'solid'} title={C.more} onPress={() => setDone(null)} testID="foodMore" />
+            <Btn kind="solid" title={C.toDiary} onPress={onBack} testID="foodToDiary" />
+            <Btn title={C.more} onPress={() => setDone(null)} testID="foodMore" />
           </Row>
         </Card>
       </View>
@@ -154,22 +155,22 @@ export function FoodScreen({ sel, meal: mealProp, onBack, chill }: {
 
   return (
     <View>
-      {chill ? (
-        <>
-          <T size={22} bold>{tx.chill.food}</T>
-          <ChillFoodActions
-            sel={sel}
-            setSel={chill.setSel}
-            onOwn={() => { setOwn({ name: query.trim() }); setDirectEntry(true); }}
-            onPhoto={() => chill.openPhoto(meal)}
-          />
-        </>
-      ) : <Title />}
+      <Row style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+        <T size={22} bold>{C.title}</T>
+        <Btn small kind="link" title={C.toDiary} onPress={onBack} testID="foodBackToDiary" />
+      </Row>
       <Card title={C.mealFor(f.dm(sel))} accent={t.amber}>
         <Seg<MealSlot> value={meal} onChange={setMeal} options={MEAL_SLOTS.map((m) => ({ v: m, label: tx.meals[m] }))} testID="foodMeal" />
       </Card>
-
-      <Card title={C.search} accent={t.amber}>
+      <FoodEntryActions
+        sel={sel}
+        setSel={setSel}
+        input={input}
+        setInput={setInput}
+        onOwn={() => { setOwn({ name: query.trim() }); setDirectEntry(true); }}
+        onPhoto={() => openPhoto(meal)}
+      />
+      {input === 'search' ? <Card title={C.search} accent={t.amber}>
         <TextField value={query} onChange={setQuery} placeholder={C.searchPlaceholder} testID="foodSearch" />
         <Gap h={6} />
         {!query.trim() ? <T muted size={12}>{mine.length ? C.mine + ' · ' + C.popular : C.popular}</T> : null}
@@ -205,9 +206,17 @@ export function FoodScreen({ sel, meal: mealProp, onBack, chill }: {
           {query.trim().length >= 2 ? (
             <Btn small title={shop?.busy ? C.finding : C.shopSearch} onPress={searchShop} disabled={!!shop?.busy} testID="shopSearch" />
           ) : null}
-          {chill ? null : <Btn small title={C.own} onPress={() => setOwn({ name: query.trim() })} testID="ownFood" />}
         </Row>
-      </Card>
+      </Card> : (
+        <BarcodeCard
+          onFound={(food) => {
+            pick(food);
+            if (food.source === 'off') setInfo(C.foundOff);
+            setInput('search');
+          }}
+          onMissing={(code) => { setOwn({ name: '', barcode: code }); setDirectEntry(true); }}
+        />
+      )}
 
       {ownForm}
 
@@ -263,14 +272,6 @@ export function FoodScreen({ sel, meal: mealProp, onBack, chill }: {
           </>
         ) : null}
       </Card>
-      <BarcodeCard
-        onFound={(food) => {
-          pick(food);
-          if (food.source === 'off') setInfo(C.foundOff);
-        }}
-        onMissing={(code) => setOwn({ name: '', barcode: code })}
-      />
-
       <T muted size={11}>{C.sourcesNote}</T>
     </View>
   );
@@ -282,9 +283,11 @@ function nutritionDraft(entry: DayEntry = {}): NutritionDraft {
   return { kcal: entry.kcal, protein: entry.protein, fat: entry.fat, carbs: entry.carbs };
 }
 
-function ChillFoodActions({ sel, setSel, onOwn, onPhoto }: {
+function FoodEntryActions({ sel, setSel, input, setInput, onOwn, onPhoto }: {
   sel: ISODate;
   setSel: (day: ISODate) => void;
+  input: 'search' | 'barcode';
+  setInput: (input: 'search' | 'barcode') => void;
   onOwn: () => void;
   onPhoto: () => void;
 }) {
@@ -344,9 +347,11 @@ function ChillFoodActions({ sel, setSel, onOwn, onPhoto }: {
   return (
     <Card>
       <Row>
+        <Btn small kind={input === 'search' ? 'solid' : 'ghost'} title={tx.catalog.searchMode} onPress={() => setInput('search')} testID="foodInputSearch" />
+        <Btn small kind={input === 'barcode' ? 'solid' : 'ghost'} title={tx.catalog.barcode} onPress={() => setInput('barcode')} testID="foodInputBarcode" />
+        <Btn small title={C.photo} onPress={onPhoto} testID="chillFoodPhoto" />
         <Btn small title={tx.catalog.ownTitle} onPress={onOwn} testID="chillOwnFood" />
         <Btn small title={importing ? C.importing : C.importFs} onPress={importFile} disabled={importing} testID="chillImportFsDialog" />
-        <Btn small title={C.photo} onPress={onPhoto} testID="chillFoodPhoto" />
       </Row>
       {draft ? null : <Btn small kind="link" title={C.manualFood} onPress={() => { setInvalid(false); setDraft(nutritionDraft(days[sel])); }} testID="chillManualFood" />}
       {importReview ? (

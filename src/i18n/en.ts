@@ -539,6 +539,15 @@ export const en: Dict = {
 
   catalog: {
     title: 'Add food',
+    searchMode: 'Search',
+    summaryKcal: 'Kcal',
+    summaryProtein: 'Protein',
+    summaryFat: 'Fat',
+    summaryCarbs: 'Carbs',
+    summaryGoal: (value) => `Goal ${value}`,
+    addToMeal: (meal) => `Add food · ${meal}`,
+    previousDay: 'Previous day',
+    nextDay: 'Next day',
     subtitle: 'Find it in the food list, add your own or scan a barcode',
     mealFor: (date) => `Meal · ${date}`,
     search: 'Find food',

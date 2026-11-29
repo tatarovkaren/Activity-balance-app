@@ -15,6 +15,7 @@ import { HandSetup, PhotoScreen } from './src/screens/Photo';
 import { ChillDay } from './src/screens/ChillDay';
 import { ProfileScreen } from './src/screens/Profile';
 import { FoodScreen } from './src/screens/Food';
+import { FoodDiary } from './src/screens/FoodDiary';
 import { CuratorScreen } from './src/screens/Curator';
 import { LegalView, useLegalRoute } from './src/screens/Legal';
 import { HelpScreen } from './src/screens/Help';
@@ -22,13 +23,12 @@ import { WikiScreen } from './src/screens/Wiki';
 import { OnboardingScreen } from './src/screens/Onboarding';
 import { reloadApp, useUpdateAvailable } from './src/ui/update';
 
-type Tab = 'day' | 'fact' | 'charts' | 'photo' | 'profile' | 'hand' | 'help' | 'wiki' | 'food' | 'foodPhoto';
+type Tab = 'day' | 'fact' | 'charts' | 'profile' | 'hand' | 'help' | 'wiki' | 'food' | 'foodPhoto';
 
 const TABS: { id: Exclude<Tab, 'hand' | 'help' | 'wiki' | 'food' | 'foodPhoto'>; icon: string }[] = [
   { id: 'day', icon: '◉' },
   { id: 'fact', icon: '⚖' },
   { id: 'charts', icon: '📈' },
-  { id: 'photo', icon: '📷' },
   { id: 'profile', icon: '⚙' },
 ];
 
@@ -39,14 +39,15 @@ function Shell() {
   const { tx } = useI18n();
   const [tab, setTab] = useState<Tab>('day');
   const [sel, setSel] = useState<ISODate>(todayISO());
-  const [photoMeal, setPhotoMeal] = useState<MealSlot | undefined>();
+  const [foodMeal, setFoodMeal] = useState<MealSlot | null>(null);
+  const [photoMeal, setPhotoMeal] = useState<MealSlot>();
   const [legal, closeLegal] = useLegalRoute();
   const scroll = useRef<ScrollViewInstance>(null);
   const update = useUpdateAvailable();
   // новый экран открывается сверху (иначе «Помощь» из профиля откроется посередине)
   useEffect(() => {
     scroll.current?.scrollTo({ y: 0, animated: false });
-  }, [tab]);
+  }, [tab, foodMeal]);
 
   // при первом открытии в новый день дата становится сегодняшней
   useEffect(() => {
@@ -69,6 +70,10 @@ function Shell() {
   const maxW = curator ? 1200 : 640;
   // первый шаг клиента — анкета: возраст, рост, вес
   const onboarding = session.mode !== 'none' && !curator && !data.profile.onboarded;
+  const openFood = () => {
+    setFoodMeal(null);
+    setTab('food');
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
@@ -96,21 +101,27 @@ function Shell() {
           <OnboardingScreen />
         ) : (
           <>
-            {tab === 'day' ? data.profile.uiMode === 'chill' ? <ChillDay sel={sel} setSel={setSel} openCharts={() => setTab('charts')} openFood={() => setTab('food')} /> : <DayScreen sel={sel} setSel={setSel} openFact={() => setTab('fact')} openPhoto={(m) => { setPhotoMeal(m); setTab('photo'); }} openFood={() => setTab('food')} /> : null}
-            {tab === 'food' ? (
-              <FoodScreen
-                sel={sel}
-                onBack={() => setTab('day')}
-                chill={data.profile.uiMode === 'chill' ? {
-                  setSel,
-                  openPhoto: (meal) => { setPhotoMeal(meal); setTab('foodPhoto'); },
-                } : undefined}
-              />
+            {tab === 'day' ? data.profile.uiMode === 'chill' ? <ChillDay sel={sel} setSel={setSel} openCharts={() => setTab('charts')} openFood={openFood} /> : <DayScreen sel={sel} setSel={setSel} openFact={() => setTab('fact')} openFood={openFood} /> : null}
+            {(tab === 'food' || tab === 'foodPhoto') && foodMeal ? (
+              <View style={tab === 'foodPhoto' ? { display: 'none' } : undefined}>
+                <FoodScreen
+                  sel={sel}
+                  setSel={setSel}
+                  meal={foodMeal}
+                  onBack={() => setFoodMeal(null)}
+                  openPhoto={(meal) => { setPhotoMeal(meal); setTab('foodPhoto'); }}
+                />
+              </View>
             ) : null}
+            {tab === 'food' && !foodMeal ? <FoodDiary date={sel} setDate={setSel} onClose={() => setTab('day')} onAdd={setFoodMeal} /> : null}
             {tab === 'fact' ? <FactScreen sel={sel} /> : null}
             {tab === 'charts' ? <ChartsScreen sel={sel} /> : null}
-            {tab === 'foodPhoto' ? <Btn small kind="link" title={'‹ ' + tx.chill.food} onPress={() => setTab('food')} testID="photoBackToFood" /> : null}
-            {tab === 'photo' || tab === 'foodPhoto' ? <PhotoScreen key={photoMeal || 'any'} sel={sel} meal={photoMeal} onBack={() => setTab('day')} /> : null}
+            {tab === 'foodPhoto' ? (
+              <>
+                <Btn small kind="link" title={'‹ ' + tx.catalog.title} onPress={() => setTab('food')} testID="photoBackToFood" />
+                <PhotoScreen key={photoMeal} sel={sel} meal={photoMeal} onBack={() => setTab('food')} backLabel={tx.catalog.title} />
+              </>
+            ) : null}
             {tab === 'profile' ? <ProfileScreen openHand={() => setTab('hand')} openHelp={() => setTab('help')} openWiki={() => setTab('wiki')} /> : null}
             {tab === 'help' ? <HelpScreen onClose={() => setTab('profile')} /> : null}
             {tab === 'wiki' ? <WikiScreen onClose={() => setTab('profile')} /> : null}
@@ -129,15 +140,12 @@ function Shell() {
               return (
                 <Pressable
                   key={x.id}
-                  onPress={() => {
-                    if (x.id === 'photo') setPhotoMeal(undefined);
-                    setTab(x.id);
-                  }}
+                  onPress={() => setTab(x.id)}
                   style={{ flex: 1, alignItems: 'center', paddingTop: 8, paddingBottom: 10, borderTopWidth: 3, borderColor: on ? t.amber : 'transparent' }}
                   testID={'tab-' + x.id}
                 >
                   <T size={22} color={on ? t.amber : t.muted}>{x.icon}</T>
-                  {/* подписи вкладок растут меньше остального текста: пять вкладок должны влезть в 320 px */}
+                  {/* Подписи вкладок растут меньше остального текста на узких экранах. */}
                   <T size={13} bold={on} color={on ? t.amber : t.muted} numberOfLines={1} style={{ fontSize: Math.min(fs(13), 15) }}>
                     {tx.tabs[x.id]}
                   </T>
