@@ -23,12 +23,12 @@ h3{font-size:19px;margin:12px 0}.tiles{display:grid;grid-template-columns:1fr 1f
 .chart-key{display:flex;flex-wrap:wrap;gap:8px 15px;margin:8px 0;color:var(--text);font-size:12px}
 .chart-key[hidden]{display:none}
 .chart-key span::before{content:"";display:inline-block;width:18px;margin-right:6px;vertical-align:middle;border-top:3px solid var(--blue)}
-.chart-key .fat::before{border-top:3px dashed var(--amber)}
+.chart-key .fat::before{border-top:3px dashed var(--green)}
 .chart text{font-size:10px;fill:var(--muted)}
 .chart line{stroke:var(--line)}
 .chart polyline{fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
 .chart .weight{stroke:var(--blue)}
-.chart .fat{stroke:var(--amber);stroke-dasharray:4 3}
+.chart .fat{stroke:var(--green);stroke-dasharray:4 3}
 </style></head>
 <body><main><div class="security"><b>CHILL 2.0 · ТОЛЬКО UX-ПИЛОТ</b><br>Все примеры вымышлены. Нет запросов к Supabase и другим сервисам, выбора реального файла, авторизации или сохранения. Данные исчезают при обновлении страницы.</div>
 <header><div><div class="brand">ACTIVITY <b>BALANCE</b></div><h1>Chill mode</h1></div><div class="chip">AB</div></header>
@@ -187,7 +187,7 @@ function downloadReport() {
   ctx.fillStyle = color('card');
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   draw('ACTIVITY BALANCE  /  ДЕМО', 56, 72, 'bold 25px', 'amber');
-  draw('Отчёт куратору', 56, 146, 'bold 52px', 'text');
+  draw('Отчёт за день', 56, 146, 'bold 52px', 'text');
   draw('27 ноября 2026 · учебные данные', 56, 200, '30px', 'muted');
   rows.forEach(([label, reading], index) => {
     const y = 290 + index * 85;
