@@ -29,6 +29,10 @@ h3{font-size:19px;margin:12px 0}.tiles{display:grid;grid-template-columns:1fr 1f
 .chart polyline{fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
 .chart .weight{stroke:var(--red)}
 .chart .fat{stroke:var(--green);stroke-dasharray:4 3}
+#send-report-dialog{width:min(420px,calc(100% - 32px));padding:18px;border:1px solid var(--cardBorder);border-radius:15px;background:var(--card);color:var(--text)}
+#send-report-dialog::backdrop{background:rgba(0,0,0,.5)}
+#send-report-dialog h3{margin-top:0}
+#report-status:empty{display:none}
 </style></head>
 <body><main><div class="security"><b>CHILL 2.0 · ТОЛЬКО UX-ПИЛОТ</b><br>Все примеры вымышлены. Нет запросов к Supabase и другим сервисам, выбора реального файла, авторизации или сохранения. Данные исчезают при обновлении страницы.</div>
 <header><div><div class="brand">ACTIVITY <b>BALANCE</b></div><h1>Chill mode</h1></div><div class="chip">AB</div></header>
@@ -47,9 +51,17 @@ h3{font-size:19px;margin:12px 0}.tiles{display:grid;grid-template-columns:1fr 1f
 <div id="warn" class="error" hidden>Калории не соответствуют введённым БЖУ. Проверь значения.</div>
 <button id="add" class="primary">＋ Добавить</button><p class="small dim" style="text-align:center">Вес, питание, активность, замеры, самочувствие</p>
 <div class="panel" style="margin-top:18px">
-  <h3 style="margin-top:0">Отчёт куратору</h3>
-  <button id="download-report" class="secondary" style="margin-top:0">Скачать картинку (PNG)</button>
+  <button id="send-report" class="secondary" style="margin-top:0">Отчёт куратору</button>
+  <button id="download-report" class="secondary">Скачать отчёт (PNG)</button>
   <p id="report-status" class="tip" role="status"></p>
+  <dialog id="send-report-dialog" aria-labelledby="send-report-title">
+    <h3 id="send-report-title">Отчёт куратору</h3>
+    <p>Это учебная отправка. Данные останутся в Preview.</p>
+    <form method="dialog">
+      <button class="primary" value="confirm">Подтвердить учебную отправку</button>
+      <button class="secondary" value="cancel" autofocus>Отмена</button>
+    </form>
+  </dialog>
 </div></section>
 <section id="menu" class="screen"><button class="back" data-go="home">← Назад</button><h2>Что добавить?</h2><p class="tip">Выбирай только нужное. Остальные поля необязательны.</p>
 <button class="item" data-action="weight"><span><b>⚖ Вес</b><small>Одно число</small></span>›</button><button class="item" data-action="food"><span><b>◉ Питание</b><small>FatSecret, фото или вручную</small></span>›</button><button class="item" data-action="activity"><span><b>↗ Активность</b><small>Шаги</small></span>›</button><button class="item" data-action="measure"><span><b>◎ Замеры тела</b><small>Талия, шея, бёдра и другие</small></span>›</button><button class="item" data-action="feeling"><span><b>♡ Самочувствие</b><small>Оценка и комментарий</small></span>›</button></section>
@@ -210,6 +222,16 @@ function downloadReport() {
   status.textContent = 'Учебный отчёт готов к сохранению.';
 }
 $('download-report').onclick = downloadReport;
+$('send-report').onclick = () => {
+  const dialog = $('send-report-dialog');
+  dialog.returnValue = '';
+  dialog.showModal();
+};
+$('send-report-dialog').onclose = event => {
+  if (event.currentTarget.returnValue === 'confirm') {
+    $('report-status').textContent = 'Учебная отправка подтверждена.';
+  }
+};
 
 function drawImport(){document.querySelectorAll('.steps i').forEach((x,i)=>x.classList.toggle('on',i<=importStep));$('importmessage').innerHTML='';$('next').disabled=false;$('importBack').hidden=importStep===0;
 if(importStep===0){$('importbody').innerHTML='<h3>Шаг 1 · Что понадобится?</h3><p class="tip">Поддерживаемые форматы: <b>CSV-выгрузка с сайта FatSecret</b> или <b>PDF-отчёт из мобильного FatSecret</b>. Скриншот JPG/PNG не подходит.</p><div class="example">✓ CSV с датами и калориями<br>✓ Текстовый PDF с отчётом<br>✕ Фотография или скриншот еды<br>✕ PDF без распознаваемого текста</div><p class="tip">Образцы условные. В настоящем мастере будет актуальная инструкция с примерами.</p>';$('next').textContent='Понятно, далее'}
