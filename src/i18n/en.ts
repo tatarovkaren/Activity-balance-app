@@ -650,6 +650,14 @@ export const en: Dict = {
   },
 
   chill: {
+    reportError: 'Could not download the report.',
+    todaySummary: 'Selected day',
+    curatorReport: 'Report to coach',
+    downloadReport: 'Download report (PNG)',
+    noCurator: 'You don’t have a linked coach.',
+    importGuide: 'Choose a CSV from the FatSecret website or a text PDF from its app. Screenshots are unsupported.',
+    importReview: 'Review import',
+    importCounts: (newDays: number, duplicates: number) => `New days: ${newDays}. Days with existing nutrition to skip: ${duplicates}.`,
     title: 'EASY MODE · CHILL',
     welcome: 'Just log what matters',
     subtitle: 'Choose a button to enter a quick update. All other metrics remain available in Basic and Advanced.',

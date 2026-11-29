@@ -673,6 +673,14 @@ export const ru = {
   },
 
   chill: {
+    reportError: 'Не удалось скачать отчёт.',
+    todaySummary: 'За выбранный день',
+    curatorReport: 'Отчёт куратору',
+    downloadReport: 'Скачать отчёт (PNG)',
+    noCurator: 'У вас нет подключённого куратора.',
+    importGuide: 'Выбери CSV с сайта FatSecret или текстовый PDF из приложения. Скриншоты не подходят.',
+    importReview: 'Проверка импорта',
+    importCounts: (newDays: number, duplicates: number) => `Новых дней: ${newDays}. Дней с питанием, которые будут пропущены: ${duplicates}.`,
     title: 'ЛЁГКИЙ РЕЖИМ · CHILL',
     welcome: 'Просто запиши главное',
     subtitle: 'Выбирай одну кнопку. Все дополнительные показатели остаются доступны в базовом и продвинутом режимах.',
