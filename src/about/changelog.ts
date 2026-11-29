@@ -9,6 +9,17 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.47.0',
+    ru: [
+      'В разделе «Питание» теперь видны КБЖУ за день и четыре приёма пищи. Фото еды, штрихкод и другие способы ввода открываются из выбранного приёма.',
+      'Русский поиск точнее находит продукты. В каталог добавлены новые позиции, а неполные данные магазинного товара можно дополнить с этикетки.',
+    ],
+    en: [
+      'Nutrition now shows daily totals and four meal slots. Choose a meal to add food by photo, barcode, or another input method.',
+      'Russian food search is more precise. The catalog has new entries, and you can fill in missing nutrition data from the label.',
+    ],
+  },
+  {
     v: '0.46.0',
     ru: [
       'Chill mode показывает вес и процент жира на одном графике, а также прогноз достижения цели.',

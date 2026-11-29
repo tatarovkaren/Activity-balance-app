@@ -218,6 +218,9 @@ export function ruFromUsda(desc: string): string | null {
     parts.shift();
   } else if (group === 'feijoa') {
     return 'Фейхоа (сырой плод)';
+  } else if (group === 'persimmons' && subtype === 'native') {
+    head = 'Хурма виргинская';
+    parts.shift();
   }
   if (!head) return null;
   const rest = parts.map((p) => p.toLowerCase()).map(p => p === 'pasteurized' ? 'пастеризованный' : PARTS[p] || p);

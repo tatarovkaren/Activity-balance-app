@@ -37,6 +37,10 @@
 | `basmati_tilda_steamed` | [Tilda, готовый басмати с рисовым маслом](https://www.tilda.com/en-ie/products/pure-steamed-basmati-rice/) |
 | `selo_zelenoe_tvorog_grain_5` | [«Село Зелёное», творог 5% с сохранённой структурой зерна, 500 г](https://www.selo-zelenoe.ru/catalog/tvorog_s_sohranennoj_strukturoj_zerna_5_pr_500_g/) |
 
+Для справочной карточки `basmati_boiled` КБЖУ сухого басмати разделены на 3 при принятом
+выходе 300 г готового риса из 100 г сухого, без масла. Реальный выход зависит от варки.
+Карточка помечена «по рецепту». [КБЖУ сухого риса](https://www.tilda.com/products/pure-basmati-rice/) · [Выход при варке](https://www.tilda.com/faqs/).
+
 Open Food Facts: поиск по названию использует [Search-a-licious](https://openfoodfacts.github.io/search-a-licious/users/ref-openapi/), точный поиск — API карточки по штрихкоду. Для добавления из результатов требуются название и все четыре значения КБЖУ.
 При неполных данных по штрихкоду открывается ручной ввод с исходным кодом.
 

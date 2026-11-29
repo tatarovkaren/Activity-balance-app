@@ -63,4 +63,27 @@ describe('база USDA', () => {
     expect(ids('4607064311774')).toEqual(['selo_zelenoe_tvorog_grain_5']);
     expect(ids('желток Окское')).toEqual([]);
   });
+
+  it.each([
+    ['желток', 'usda_172184'],
+    ['желток яичный', 'usda_172184'],
+    ['яичный белок', 'usda_172183'],
+    ['желток сушёный', 'usda_329716'],
+    ['гречка варёная', 'buckwheat'],
+    ['гречневая каша на воде', 'buckwheat'],
+    ['рис басмати вареный', 'basmati_boiled'],
+    ['рис басмати без масла', 'basmati_boiled'],
+    ['рис басмати сухой', 'basmati_tilda_dry'],
+    ['мясо мидий', 'mussels'],
+  ])('возвращает нужное состояние продукта первым для «%s»', (query, id) => {
+    expect(ids(query)[0]).toBe(id);
+  });
+
+  it('сохраняет ограничения по маслу, состоянию и бренду', () => {
+    expect(ids('гречка с маслом')).not.toContain('buckwheat');
+    expect(ids('мясо мидий сырое')).not.toContain('mussels');
+    expect(ids('рис басмати Tilda')).not.toContain('basmati_boiled');
+    expect(ids('рис басмати без масла')).not.toContain('basmati_tilda_steamed');
+    expect(ruFromUsda('Persimmons, native, raw')).toBe('Хурма виргинская, сырой');
+  });
 });

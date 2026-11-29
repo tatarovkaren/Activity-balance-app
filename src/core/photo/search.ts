@@ -7,6 +7,15 @@ import { normalizeWord } from './match';
 
 const CONNECTING_WORDS = new Set(['с', 'со', 'из', 'в', 'во', 'на', 'по', 'и']);
 const russianStem = (word: string) => word.replace(/(?:ыми|ими|ого|ему|ому|ая|яя|ый|ий|ой|ою|ую|юю|ые|ие|ым|им|ом|ем|ам|ям|ах|ях|а|я|ы|и|у|ю|е|о)$/u, '');
+const BOILED_FORM = /^(?:отварн|отварен|варен)(?:ый|ая|ое|ые|ого|ой|ую|ых|ым|ыми|ом)$/u;
+// Название без уточнения: свежий продукт выше порошка и замороженных вариантов.
+const FRESH_EGG_PARTS = new Map([
+  ['желток', 'usda_172184'],
+  ['желток яичный', 'usda_172184'],
+  ['egg yolk', 'usda_172184'],
+  ['белок яичный', 'usda_172183'],
+  ['egg white', 'usda_172183'],
+]);
 
 /** Слова строки для поиска: буквы и цифры, «2,5» → «2,5» одним словом. */
 export function searchWords(text: string): string[] {
@@ -22,6 +31,7 @@ function tokenScore(q: string, w: string): number {
   if (w === q) return 4;
   if (/^\d/.test(q)) return 0; // 2,5% не должно совпадать с 2,55% или 25%.
   if (w.startsWith(q)) return 3; // набирает дальше: «греч» → «гречка»
+  if (BOILED_FORM.test(q) && BOILED_FORM.test(w)) return 2;
   if (!/^[а-я]+$/u.test(q) || !/^[а-я]+$/u.test(w)) return 0;
   const stem = russianStem(q);
   return stem.length >= 4 && stem === russianStem(w) ? 2 : 0; // «котлетой» → «котлета»
@@ -58,6 +68,7 @@ export function searchFoods(query: string, foods: Food[], limit = 30): FoodHit[]
   const digits = query.replace(/\s/g, '');
   if (/^\d{8,14}$/.test(digits)) return foods.filter((f) => f.barcode === digits).map((food) => ({ food, score: 100 }));
   const qNorm = normalizeWord(query.trim());
+  const preferred = FRESH_EGG_PARTS.get([...qs].sort().join(' '));
   const hits: FoodHit[] = [];
   for (const food of foods) {
     const { name, en, other } = indexOf(food);
@@ -81,6 +92,7 @@ export function searchFoods(query: string, foods: Food[], limit = 30): FoodHit[]
     if (food.source === 'user' || food.source === 'off') score += 0.5;
     // большая база USDA — ниже ядра при равном совпадении: в ядре порции и названия под русскую кухню
     if (food.fdcId) score -= 0.75;
+    if (food.id === preferred) score += 1;
     // короче название — точнее совпадение: «Молоко 2,5%» выше «Молочного коктейля»
     score -= Math.min(1, name.length / 20);
     hits.push({ food, score });
