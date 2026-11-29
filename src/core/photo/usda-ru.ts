@@ -221,6 +221,9 @@ export function ruFromUsda(desc: string): string | null {
   } else if (group === 'persimmons' && subtype === 'native') {
     head = 'Хурма виргинская';
     parts.shift();
+  } else if (group === 'chicken' && subtype === 'broilers or fryers' && parts[1]?.toLowerCase() === 'breast') {
+    head = 'Куриная грудка';
+    parts.splice(0, 2, 'broilers or fryers');
   }
   if (!head) return null;
   const rest = parts.map((p) => p.toLowerCase()).map(p => p === 'pasteurized' ? 'пастеризованный' : PARTS[p] || p);

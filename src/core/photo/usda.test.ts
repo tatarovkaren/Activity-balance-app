@@ -75,6 +75,7 @@ describe('база USDA', () => {
     ['рис басмати без масла', 'basmati_boiled'],
     ['рис басмати сухой', 'basmati_tilda_dry'],
     ['мясо мидий', 'mussels'],
+    ['овсяная каша на молоке', 'oats_milk'],
   ])('возвращает нужное состояние продукта первым для «%s»', (query, id) => {
     expect(ids(query)[0]).toBe(id);
   });
@@ -85,5 +86,7 @@ describe('база USDA', () => {
     expect(ids('рис басмати Tilda')).not.toContain('basmati_boiled');
     expect(ids('рис басмати без масла')).not.toContain('basmati_tilda_steamed');
     expect(ruFromUsda('Persimmons, native, raw')).toBe('Хурма виргинская, сырой');
+    expect(ids('рис басмати тильда')).toEqual(expect.arrayContaining(['basmati_tilda_dry', 'basmati_tilda_steamed']));
+    expect(ids('куриная грудка запечённая').slice(0, 3)).toEqual(expect.arrayContaining(['usda_171477', 'usda_171075']));
   });
 });
