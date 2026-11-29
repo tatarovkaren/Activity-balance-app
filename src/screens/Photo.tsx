@@ -53,7 +53,7 @@ function findFoodL(query: string, mine: Food[]): Food[] {
   return searchFoods(query, [...mine, ...FOODS, ...usdaFoods()], 12).map((h) => h.food);
 }
 
-export function PhotoScreen({ sel, meal: mealProp, onBack }: { sel: ISODate; meal?: MealSlot; onBack?: () => void }) {
+export function PhotoScreen({ sel, meal: mealProp, onBack, backLabel }: { sel: ISODate; meal?: MealSlot; onBack?: () => void; backLabel?: string }) {
   const t = useTheme();
   const L = useI18n();
   const { tx, f } = L;
@@ -278,7 +278,7 @@ export function PhotoScreen({ sel, meal: mealProp, onBack }: { sel: ISODate; mea
           <T>{Ph.added(tx.meals[meal].toLowerCase(), dm(sel), int(draft.kcal))}</T>
           <Gap />
           <Row>
-            {onBack ? <Btn kind="solid" title={Ph.toDiary} onPress={onBack} testID="photoToDiary" /> : null}
+            {onBack ? <Btn kind="solid" title={backLabel || Ph.toDiary} onPress={onBack} testID="photoToDiary" /> : null}
             <Btn kind={onBack ? undefined : 'solid'} title={Ph.more} onPress={reset} />
           </Row>
         </Card>

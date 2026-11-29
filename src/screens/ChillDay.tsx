@@ -3,8 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { Modal, Platform, ScrollView, View } from 'react-native';
 import { shiftDate, todayISO, type ISODate } from '../core/dates';
-import type { DayEntry, MealSlot } from '../core/types';
-import { applyFoodDays, type FoodDay } from '../core/importers';
+import type { DayEntry } from '../core/types';
 import { kcalMismatch, macroKcal } from '../core/energy';
 import { chillProgress } from '../core/chill-progress';
 import { ChillWeightChart } from '../ui/ChillWeightChart';
@@ -15,28 +14,26 @@ import { scoreDay } from '../core/dayscore';
 import { useDerived } from '../data/derived';
 import { downloadBlob, svgToPng } from '../ui/files';
 import { reportSvg } from '../ui/reportsvg';
-import { importFatSecretFile } from '../ui/fatsecret';
-import { goalText, importSummaryText } from '../ui/format';
-import { errorText, useI18n } from '../i18n';
+import { goalText } from '../ui/format';
+import { useI18n } from '../i18n';
 import { useStore } from '../data/store';
 import { Btn, Card, Gap, NumField, Row, T, TextField } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 
 type Section = 'weight' | 'food' | 'activity' | 'feeling' | 'measure';
-type Draft = Pick<DayEntry, 'weight' | 'kcal' | 'protein' | 'fat' | 'carbs' | 'steps' | 'workoutMin' | 'wellbeing' | 'comment' | 'neck' | 'waist' | 'hips' | 'chest' | 'biceps'>;
+type Draft = Pick<DayEntry, 'weight' | 'steps' | 'workoutMin' | 'wellbeing' | 'comment' | 'neck' | 'waist' | 'hips' | 'chest' | 'biceps'>;
 
-export function ChillDay({ sel, setSel, openFood, openPhoto, openCharts }: {
+export function ChillDay({ sel, setSel, openFood, openCharts }: {
   sel: ISODate;
   setSel: (day: ISODate) => void;
-  openFood?: () => void;
-  openPhoto?: (meal?: MealSlot) => void;
+  openFood: () => void;
   openCharts?: () => void;
 }) {
   const t = useTheme();
   const L = useI18n();
   const { tx, f } = L;
   const C = tx.chill;
-  const { data, setDay, replaceDays } = useStore();
+  const { data, setDay } = useStore();
   const e = data.days[sel] || {};
   const savedMismatch = kcalMismatch(e);
   const { from, weightPoints, weightChange } = chillProgress(data.days, sel);
@@ -51,51 +48,9 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openCharts }: {
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmReportDay, setConfirmReportDay] = useState<ISODate | null>(null);
   const [reportMsg, setReportMsg] = useState({ day: '', text: '' });
-  const [importReview, setImportReview] = useState<{ days: FoodDay[]; skipped: number } | null>(null);
-  const [active, setActive] = useState<Section | null>(null);
+  const [active, setActive] = useState<Exclude<Section, 'food'> | null>(null);
   const [draft, setDraft] = useState<Draft>({});
   const [error, setError] = useState('');
-  const draftMismatch = kcalMismatch({ ...draft, kcalManual: draft.kcal != null });
-  const [importMsg, setImportMsg] = useState<{ text: string; ok: boolean } | null>(null);
-  const [importing, setImporting] = useState(false);
-  // Точно тот же механизм FatSecret, что в обычном дневнике.
-  const importCsv = async () => {
-    if (importing) return;
-    setImporting(true);
-    try {
-      const result = await importFatSecretFile();
-      if (!result) return;
-      if (!result.ok) return setImportMsg({ text: errorText(L, result.error), ok: false });
-      if (!result.days.length) return setImportMsg({ text: C.importFailed, ok: false });
-      setImportReview(result);
-      setImportMsg(null);
-    } catch {
-      setImportMsg({ text: C.importFailed, ok: false });
-    } finally {
-      setImporting(false);
-    }
-  };
-
-  const isExistingFood = (date: ISODate) => {
-    const entry = days[date];
-    return entry && [entry.kcal, entry.protein, entry.fat, entry.carbs].some(value => value != null);
-  };
-  const newFoodDays = importReview?.days.filter(day => !isExistingFood(day.date)) ?? [];
-  const confirmImport = () => {
-    if (!importReview || !newFoodDays.length) return;
-    const merged = applyFoodDays(days, newFoodDays, importReview.skipped + importReview.days.length - newFoodDays.length);
-    replaceDays(merged.days);
-    const target = newFoodDays.length === 1 ? newFoodDays[0].date : sel;
-    if (target !== sel) setSel(target);
-    if (active === 'food') {
-      const imported = merged.days[target] || {};
-      setDraft(previous => ({ ...previous, kcal: imported.kcal, protein: imported.protein, fat: imported.fat, carbs: imported.carbs }));
-      setError('');
-    }
-    setImportMsg({ text: importSummaryText(L, merged), ok: true });
-    setImportReview(null);
-  };
-
   const downloadReport = async () => {
     const score = plan.kind === 'ok' ? scoreDay(e, sel, plan.targets, profile) : null;
     const rep = reportSvg(L, {
@@ -128,15 +83,17 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openCharts }: {
   };
 
   const open = (section: Section) => {
+    setMenuOpen(false);
+    if (section === 'food') {
+      openFood();
+      return;
+    }
     setDraft({
-      weight: e.weight, kcal: e.kcal, protein: e.protein, fat: e.fat, carbs: e.carbs,
+      weight: e.weight,
       steps: e.steps, workoutMin: e.workoutMin, wellbeing: e.wellbeing, comment: e.comment,
       neck: e.neck, waist: e.waist, hips: e.hips, chest: e.chest, biceps: e.biceps,
     });
     setError('');
-    setImportReview(null);
-    setImportMsg(null);
-    setMenuOpen(false);
     setActive(section);
   };
   const set = (patch: Partial<Draft>) => setDraft((old) => ({ ...old, ...patch }));
@@ -146,9 +103,6 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openCharts }: {
     if (active === 'weight') {
       if (draft.weight != null && (draft.weight < 20 || draft.weight > 400)) return setError(C.invalidWeight);
       patch = { weight: draft.weight };
-    } else if (active === 'food') {
-      if ([draft.kcal, draft.protein, draft.fat, draft.carbs].some((v) => v != null && (v < 0 || v > 12000))) return setError(C.invalidValue);
-      patch = { kcal: draft.kcal, kcalManual: draft.kcal != null, protein: draft.protein, fat: draft.fat, carbs: draft.carbs };
     } else if (active === 'activity') {
       if (draft.steps != null && (draft.steps < 0 || draft.steps > 200000)) return setError(C.invalidValue);
       if (draft.workoutMin != null && (draft.workoutMin < 0 || draft.workoutMin > 1440)) return setError(C.invalidValue);
@@ -174,7 +128,9 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openCharts }: {
     <View testID="chillDay">
       <Row gap={8} style={{ marginBottom: 6 }}>
         <T bold size={16}>Activity Balance</T>
-        <T mono size={12} color={t.violet} style={{ fontStyle: 'italic' }}>Chill mode</T>
+        <View style={{ backgroundColor: '#6252D1', borderRadius: 4, paddingHorizontal: 13, paddingVertical: 3 }}>
+          <T size={12} color="#FFFFFF" style={{ fontWeight: '800', transform: [{ scaleX: 1.16 }] }}>Chill mode</T>
+        </View>
       </Row>
       <Row style={{ justifyContent: 'space-between', marginBottom: 12 }}>
         <T muted size={12} style={{ flexShrink: 1 }}>{f.longDate(sel)}</T>
@@ -225,7 +181,7 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openCharts }: {
         </View>
       </Modal>
       <Modal visible={menuOpen} transparent animationType="fade" onRequestClose={() => setMenuOpen(false)}>
-        <View style={{ flex: 1, justifyContent: 'center', backgroundColor: '#000000AA', paddingHorizontal: 16 }}>
+        <ScrollView style={{ flex: 1, backgroundColor: '#000000AA' }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 16 }}>
           <Card title={C.add}>
             {sections.map(section => (
               <View key={section.id} style={{ marginBottom: 8 }}>
@@ -234,7 +190,7 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openCharts }: {
             ))}
             <Btn title={C.cancel} onPress={() => setMenuOpen(false)} />
           </Card>
-        </View>
+        </ScrollView>
       </Modal>
       <Modal visible={active !== null} transparent animationType="fade" onRequestClose={() => setActive(null)}>
         <View style={{ flex: 1, justifyContent: 'center', backgroundColor: '#000000AA', paddingHorizontal: 16 }}>
@@ -243,41 +199,6 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openCharts }: {
               <T size={21} bold>{active ? sections.find((s) => s.id === active)?.title : ''}</T>
               <Gap h={12} />
               {active === 'weight' ? <NumField label={C.weightKg} value={draft.weight} digits={2} onChange={(v) => set({ weight: v })} testID="chillWeightInput" /> : null}
-              {active === 'food' ? (
-                <>
-                  <T muted size={12}>{C.importGuide}</T>
-                  <Gap h={6} />
-                  <Btn title={importing ? C.importing : C.importFs} onPress={importCsv} disabled={importing} testID="chillImportFsDialog" />
-                  {importReview ? (
-                    <Card title={C.importReview} accent={t.blue}>
-                      <T>{f.dm(importReview.days[0].date)} – {f.dm(importReview.days[importReview.days.length - 1].date)}</T>
-                      <T>{C.importCounts(newFoodDays.length, importReview.days.length - newFoodDays.length)}</T>
-                      <Gap h={6} />
-                      <Btn kind="solid" title={C.save} disabled={!newFoodDays.length} onPress={confirmImport} testID="chillConfirmImport" />
-                      <Btn title={C.cancel} onPress={() => setImportReview(null)} />
-                    </Card>
-                  ) : null}
-                  {importMsg ? <T size={12} color={importMsg.ok ? t.green : t.red} testID="chillImportResult">{importMsg.text}</T> : null}
-                  {openFood ? <Btn small kind="link" title={C.foodCatalog} onPress={() => { setActive(null); openFood(); }} /> : null}
-                  {openPhoto ? <Btn small kind="link" title={C.photo} onPress={() => { setActive(null); openPhoto(); }} /> : null}
-                  <Gap h={10} />
-                  <NumField label={C.calories} value={draft.kcal} digits={0} onChange={(v) => set({ kcal: v })} testID="chillKcalInput" />
-                  <Gap h={8} />
-                  <NumField label={C.protein} value={draft.protein} digits={1} onChange={(v) => set({ protein: v })} />
-                  <Gap h={8} />
-                  <NumField label={C.fat} value={draft.fat} digits={1} onChange={(v) => set({ fat: v })} />
-                  <Gap h={8} />
-                  <NumField label={C.carbs} value={draft.carbs} digits={1} onChange={(v) => set({ carbs: v })} />
-                  <T muted size={12}>{C.foodNote}</T>
-                  {draftMismatch ? (
-                    <View style={{ borderColor: t.amber, borderWidth: 1, borderRadius: 10, padding: 10, marginTop: 8 }} testID="chillDraftKcalMismatch">
-                      <T color={t.amber}>{tx.day.food.mismatch(f.int(draftMismatch.kcal), f.int(draftMismatch.macro), (draftMismatch.diff > 0 ? '+' : '−') + f.int(Math.abs(draftMismatch.diff)))}</T>
-                      <Gap h={6} />
-                      <Btn small title={tx.day.food.recalc(f.int(draftMismatch.macro))} onPress={() => set({ kcal: undefined })} testID="chillDraftKcalRecalc" />
-                    </View>
-                  ) : null}
-                </>
-              ) : null}
               {active === 'activity' ? (
                 <>
                   <NumField label={C.steps} value={draft.steps} digits={0} onChange={(v) => set({ steps: v })} testID="chillStepsInput" />

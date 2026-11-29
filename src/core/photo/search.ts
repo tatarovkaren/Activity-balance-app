@@ -3,7 +3,10 @@
 // «молоко 2,5» — молоко нужной жирности (цифры тоже слова). Свои продукты выше встроенных при равном совпадении.
 
 import type { Food } from './foods';
-import { normalizeWord, wordMatch } from './match';
+import { normalizeWord } from './match';
+
+const CONNECTING_WORDS = new Set(['с', 'со', 'из', 'в', 'во', 'на', 'по', 'и']);
+const russianStem = (word: string) => word.replace(/(?:ыми|ими|ого|ему|ому|ая|яя|ый|ий|ой|ою|ую|юю|ые|ие|ым|им|ом|ем|ам|ям|ах|ях|а|я|ы|и|у|ю|е|о)$/u, '');
 
 /** Слова строки для поиска: буквы и цифры, «2,5» → «2,5» одним словом. */
 export function searchWords(text: string): string[] {
@@ -17,8 +20,11 @@ export function searchWords(text: string): string[] {
 /** Насколько слово запроса совпало со словом продукта: 0 — нет. */
 function tokenScore(q: string, w: string): number {
   if (w === q) return 4;
+  if (/^\d/.test(q)) return 0; // 2,5% не должно совпадать с 2,55% или 25%.
   if (w.startsWith(q)) return 3; // набирает дальше: «греч» → «гречка»
-  return q.length >= 4 && w.length >= 4 && wordMatch(q, w) ? 2 : 0; // падежи: «котлетой» → «котлета»
+  if (!/^[а-я]+$/u.test(q) || !/^[а-я]+$/u.test(w)) return 0;
+  const stem = russianStem(q);
+  return stem.length >= 4 && stem === russianStem(w) ? 2 : 0; // «котлетой» → «котлета»
 }
 
 /** Надбавка только к совпавшему слову. */
@@ -45,7 +51,9 @@ export interface FoodHit {
  * Пустой запрос — пустой список (что показать без запроса, решает экран).
  */
 export function searchFoods(query: string, foods: Food[], limit = 30): FoodHit[] {
-  const qs = searchWords(query);
+  const words = searchWords(query);
+  const meaningful = words.filter(word => !CONNECTING_WORDS.has(word));
+  const qs = meaningful.length ? meaningful : words;
   if (!qs.length) return [];
   const digits = query.replace(/\s/g, '');
   if (/^\d{8,14}$/.test(digits)) return foods.filter((f) => f.barcode === digits).map((food) => ({ food, score: 100 }));

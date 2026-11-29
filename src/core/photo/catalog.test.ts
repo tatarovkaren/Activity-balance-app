@@ -132,7 +132,8 @@ describe('штрихкод: Open Food Facts', () => {
     expect(f).toMatchObject({ id: 'off_4006381333931', name: 'Кефир 3,2%, Простоквашино', source: 'off', kcal: 59, f: 3.2, portion: 250, barcode: '4006381333931', brand: 'Простоквашино' });
     expect(productFromOff('4006381333931', product, 'en')?.name).toBe('Kefir, Простоквашино');
     // ккал нет, есть кДж
-    expect(productFromOff('1', { product_name: 'X', nutriments: { energy_100g: 418.4 } }, 'ru')?.kcal).toBe(100);
+    expect(productFromOff('1', { product_name: 'X', nutriments: { energy_100g: 418.4, proteins_100g: 0, fat_100g: 0, carbohydrates_100g: 25 } }, 'ru')).toMatchObject({ kcal: 100, p: 0, f: 0, c: 25 });
+    expect(productFromOff('1', { product_name: 'X', nutriments: { 'energy-kcal_100g': 120, proteins_100g: 5 } }, 'ru')).toBeNull();
     expect(productFromOff('1', { product_name: 'X', nutriments: {} }, 'ru')).toBeNull();
   });
 
@@ -141,6 +142,7 @@ describe('штрихкод: Open Food Facts', () => {
     const f = await fetchOffProduct('4006381333931', 'ru', ok({ status: 1, product }));
     expect(f.name).toBe('Кефир 3,2%, Простоквашино');
     await expect(fetchOffProduct('4006381333931', 'ru', ok({ status: 0 }))).rejects.toMatchObject({ code: 'notFound' });
+    await expect(fetchOffProduct('4006381333931', 'ru', ok({ status: 1, product: { ...product, nutriments: {} } }))).rejects.toMatchObject({ code: 'incomplete' });
     await expect(fetchOffProduct('4006381333931', 'ru', ok({}, 404))).rejects.toMatchObject({ code: 'notFound' });
     await expect(fetchOffProduct('12345', 'ru', ok({}))).rejects.toBeInstanceOf(OffError);
     const down = (async () => {
@@ -149,17 +151,20 @@ describe('штрихкод: Open Food Facts', () => {
     await expect(fetchOffProduct('4006381333931', 'ru', down)).rejects.toMatchObject({ code: 'network' });
   });
 
-  it('магазинные товары по названию: только с названием и ккал, без повторов', async () => {
+  it('магазинные товары из Search-a-licious: полные карточки без повторов', async () => {
     let url = '';
     const fetchFn = (async (u: string) => {
       url = u;
-      return new Response(JSON.stringify({ products: [{ code: '4006381333931', ...product }, { code: '4006381333931', ...product }, { code: '96385074', product_name: 'Без ккал', nutriments: {} }] }));
+      return new Response(JSON.stringify({ hits: [{ ...product, code: '4006381333931', brands: ['Простоквашино', 'Danone'] }, { ...product, code: '4006381333931' }, { code: '96385074', product_name: 'Без ккал', nutriments: {} }] }));
     }) as unknown as typeof fetch;
     const r = await searchOffProducts('кефир', 'ru', fetchFn);
-    expect(r.map((x) => x.id)).toEqual(['off_4006381333931']);
-    expect(url).toContain('ru.openfoodfacts.org/cgi/search.pl');
-    expect(url).toContain('search_terms=%D0%BA%D0%B5%D1%84%D0%B8%D1%80');
-    expect(await searchOffProducts(' ', 'ru', fetchFn)).toEqual([]);
+    expect(r.foods.map((x) => x.id)).toEqual(['off_4006381333931']);
+    expect(r.foods[0].brand).toBe('Простоквашино');
+    expect(r.incomplete).toEqual([{ name: 'Без ккал', barcode: '96385074' }]);
+    expect(new URL(url).origin + new URL(url).pathname).toBe('https://search.openfoodfacts.org/search');
+    expect(new URL(url).searchParams.get('q')).toBe('кефир');
+    expect(new URL(url).searchParams.get('langs')).toBe('ru');
+    expect(await searchOffProducts(' ', 'ru', fetchFn)).toEqual({ foods: [], incomplete: [] });
     const bad = (async () => new Response('', { status: 503 })) as unknown as typeof fetch;
     await expect(searchOffProducts('кефир', 'en', bad)).rejects.toMatchObject({ code: 'network' });
   });

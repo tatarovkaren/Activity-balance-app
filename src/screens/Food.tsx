@@ -10,14 +10,17 @@ import { FOOD_BY_ID, FOODS, typicalPortion, type Food } from '../core/photo/food
 import { searchFoods } from '../core/photo/search';
 import { loadUsda, usdaFoods } from '../core/photo/usda';
 import { customFoodError, foodTotals, kcalMismatch, makeCustomFood, mealFromFoods, type CustomFoodInput, type PickedFood } from '../core/photo/custom';
-import { cleanBarcode, fetchOffProduct, OffError, searchOffProducts } from '../core/photo/off';
-import { MEAL_SLOTS, type MealSlot } from '../core/types';
+import { cleanBarcode, fetchOffProduct, OffError, searchOffProducts, type OffSearchResult } from '../core/photo/off';
+import { applyFoodDays, type FoodDay } from '../core/importers';
+import { kcalMismatch as diaryKcalMismatch } from '../core/energy';
+import { MEAL_SLOTS, type DayEntry, type MealSlot } from '../core/types';
 import { useStore } from '../data/store';
 import { Btn, Card, Fields, Gap, Note, NumField, Row, Seg, T, TextField } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 import { canDetectBarcode, detectBarcode } from '../ui/barcode';
-import { foodName, useI18n, type I18n } from '../i18n';
-import { mealByTime } from './Photo';
+import { importFatSecretFile } from '../ui/fatsecret';
+import { importSummaryText } from '../ui/format';
+import { errorText, foodName, useI18n, type I18n } from '../i18n';
 
 /** Что показать без запроса: самые частые продукты дневника. */
 const POPULAR = ['buckwheat', 'rice', 'oats', 'chicken_breast', 'egg', 'cottage', 'kefir_25', 'milk_25', 'bread', 'apple', 'banana', 'veg_fresh'];
@@ -29,21 +32,29 @@ export function displayName(L: I18n, f: Food): string {
   return f.fdcId && L.lang !== 'ru' ? f.nameEn || f.name : f.name;
 }
 
-export function FoodScreen({ sel, meal: mealProp, onBack }: { sel: ISODate; meal?: MealSlot; onBack?: () => void }) {
+export function FoodScreen({ sel, setSel, meal: mealProp, onBack, openPhoto }: {
+  sel: ISODate;
+  setSel: (day: ISODate) => void;
+  meal: MealSlot;
+  onBack: () => void;
+  openPhoto: (meal: MealSlot) => void;
+}) {
   const t = useTheme();
   const L = useI18n();
   const { tx, f } = L;
   const C = tx.catalog;
   const { data, addMeal, saveFood, removeFood } = useStore();
-  const mine = data.customFoods || [];
-  const [meal, setMeal] = useState<MealSlot>(mealProp || mealByTime());
+  const mine = useMemo(() => data.customFoods ?? [], [data.customFoods]);
+  const [meal, setMeal] = useState<MealSlot>(mealProp);
+  const [input, setInput] = useState<'search' | 'barcode'>('search');
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<PickedFood[]>([]);
   const [done, setDone] = useState<number | null>(null);
   const [own, setOwn] = useState<OwnDraft | null>(null);
+  const [directEntry, setDirectEntry] = useState(false);
   const [info, setInfo] = useState('');
   // магазинные товары из Open Food Facts: ищем только по кнопке (лимит запросов у базы)
-  const [shop, setShop] = useState<{ q: string; items: Food[]; busy: boolean; err: string } | null>(null);
+  const [shop, setShop] = useState<(OffSearchResult & { q: string; busy: boolean; err: string }) | null>(null);
 
   // большая база USDA подгружается отдельным куском при открытии экрана
   const [usda, setUsda] = useState<Food[]>(usdaFoods());
@@ -60,11 +71,23 @@ export function FoodScreen({ sel, meal: mealProp, onBack }: { sel: ISODate; meal
 
   const searchShop = async () => {
     const q = query.trim();
-    setShop({ q, items: [], busy: true, err: '' });
+    const empty = { q, foods: [], incomplete: [] };
+    setShop({ ...empty, busy: true, err: '' });
     try {
-      setShop({ q, items: await searchOffProducts(q, L.lang), busy: false, err: '' });
+      const digits = q.replace(/\s/g, '');
+      const results = /^\d{8,14}$/.test(digits)
+        ? { foods: [await fetchOffProduct(digits, L.lang)], incomplete: [] }
+        : await searchOffProducts(q, L.lang);
+      const existingCodes = new Set(hits.map(food => food.barcode).filter(Boolean));
+      setShop({
+        q,
+        foods: results.foods.filter(food => !existingCodes.has(food.barcode)),
+        incomplete: results.incomplete.filter(food => !existingCodes.has(food.barcode)),
+        busy: false,
+        err: '',
+      });
     } catch (e) {
-      setShop({ q, items: [], busy: false, err: C[e instanceof OffError ? e.code : 'network'] });
+      setShop({ ...empty, busy: false, err: C[e instanceof OffError ? e.code : 'network'] });
     }
   };
 
@@ -92,6 +115,29 @@ export function FoodScreen({ sel, meal: mealProp, onBack }: { sel: ISODate; meal
     setItems([]);
   };
 
+  const closeOwnForm = () => {
+    setOwn(null);
+    setDirectEntry(false);
+  };
+  const ownForm = own ? (
+    <OwnFoodForm
+      initial={own}
+      onCancel={closeOwnForm}
+      onSave={(food, andAdd) => {
+        saveFood(food);
+        if (andAdd) {
+          pick(food);
+          setOwn(null);
+          setDirectEntry(false);
+        } else {
+          closeOwnForm();
+        }
+      }}
+    />
+  ) : null;
+
+  if (directEntry && ownForm) return ownForm;
+
   if (done != null)
     return (
       <View>
@@ -100,8 +146,8 @@ export function FoodScreen({ sel, meal: mealProp, onBack }: { sel: ISODate; meal
           <T>{C.added(tx.meals[meal].toLowerCase(), f.dm(sel), f.int(done))}</T>
           <Gap />
           <Row>
-            {onBack ? <Btn kind="solid" title={C.toDiary} onPress={onBack} testID="foodToDiary" /> : null}
-            <Btn kind={onBack ? undefined : 'solid'} title={C.more} onPress={() => setDone(null)} testID="foodMore" />
+            <Btn kind="solid" title={C.toDiary} onPress={onBack} testID="foodToDiary" />
+            <Btn title={C.more} onPress={() => setDone(null)} testID="foodMore" />
           </Row>
         </Card>
       </View>
@@ -109,12 +155,22 @@ export function FoodScreen({ sel, meal: mealProp, onBack }: { sel: ISODate; meal
 
   return (
     <View>
-      <Title />
+      <Row style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+        <T size={22} bold>{C.title}</T>
+        <Btn small kind="link" title={C.toDiary} onPress={onBack} testID="foodBackToDiary" />
+      </Row>
       <Card title={C.mealFor(f.dm(sel))} accent={t.amber}>
         <Seg<MealSlot> value={meal} onChange={setMeal} options={MEAL_SLOTS.map((m) => ({ v: m, label: tx.meals[m] }))} testID="foodMeal" />
       </Card>
-
-      <Card title={C.search} accent={t.amber}>
+      <FoodEntryActions
+        sel={sel}
+        setSel={setSel}
+        input={input}
+        setInput={setInput}
+        onOwn={() => { setOwn({ name: query.trim() }); setDirectEntry(true); }}
+        onPhoto={() => openPhoto(meal)}
+      />
+      {input === 'search' ? <Card title={C.search} accent={t.amber}>
         <TextField value={query} onChange={setQuery} placeholder={C.searchPlaceholder} testID="foodSearch" />
         <Gap h={6} />
         {!query.trim() ? <T muted size={12}>{mine.length ? C.mine + ' · ' + C.popular : C.popular}</T> : null}
@@ -127,14 +183,21 @@ export function FoodScreen({ sel, meal: mealProp, onBack }: { sel: ISODate; meal
             onRemove={food.source === 'user' || food.source === 'off' ? () => removeFood(food.id) : undefined}
           />
         ))}
-        {query.trim() && !hits.length ? <Note>{C.nothing}</Note> : null}
+        {query.trim() && !hits.length && shop?.q !== query.trim() ? <Note>{C.nothing}</Note> : null}
         {info ? <Note color={t.green}>{info}</Note> : null}
         {shop && shop.q === query.trim() && !shop.busy ? (
           <>
             <Gap h={6} />
-            <T muted size={12}>{shop.err || (shop.items.length ? C.shopFound : C.shopNothing)}</T>
-            {shop.items.map((food) => (
+            <T muted size={12}>{shop.err || (shop.foods.length || shop.incomplete.length ? C.shopFound : C.shopNothing)}</T>
+            {shop.foods.map((food) => (
               <FoodRow key={food.id} food={food} onPick={() => pick(food)} />
+            ))}
+            {shop.incomplete.slice(0, 5).map(({ name, barcode }) => (
+              <View key={barcode} style={{ borderBottomWidth: 1, borderColor: t.line, paddingVertical: 6 }}>
+                <T bold>{name}</T>
+                <T muted size={12}>{C.incomplete}</T>
+                <Btn small kind="link" title={C.ownTitle} onPress={() => { setOwn({ name, barcode }); setDirectEntry(true); }} testID="shopIncompleteFood" />
+              </View>
             ))}
           </>
         ) : null}
@@ -143,21 +206,19 @@ export function FoodScreen({ sel, meal: mealProp, onBack }: { sel: ISODate; meal
           {query.trim().length >= 2 ? (
             <Btn small title={shop?.busy ? C.finding : C.shopSearch} onPress={searchShop} disabled={!!shop?.busy} testID="shopSearch" />
           ) : null}
-          <Btn small title={C.own} onPress={() => setOwn({ name: query.trim() })} testID="ownFood" />
         </Row>
-      </Card>
-
-      {own ? (
-        <OwnFoodForm
-          initial={own}
-          onCancel={() => setOwn(null)}
-          onSave={(food, andAdd) => {
-            saveFood(food);
-            if (andAdd) pick(food);
-            setOwn(null);
+      </Card> : (
+        <BarcodeCard
+          onFound={(food) => {
+            pick(food);
+            if (food.source === 'off') setInfo(C.foundOff);
+            setInput('search');
           }}
+          onMissing={(code) => { setOwn({ name: '', barcode: code }); setDirectEntry(true); }}
         />
-      ) : null}
+      )}
+
+      {ownForm}
 
       <Card title={C.inMeal} accent={t.green}>
         {!items.length ? <T muted size={13}>{C.emptyMeal}</T> : null}
@@ -211,17 +272,125 @@ export function FoodScreen({ sel, meal: mealProp, onBack }: { sel: ISODate; meal
           </>
         ) : null}
       </Card>
-      <BarcodeCard
-        onFound={(food) => {
-          saveFood(food);
-          pick(food);
-          setInfo(C.foundOff);
-        }}
-        onMissing={(code) => setOwn({ name: '', barcode: code })}
-      />
-
       <T muted size={11}>{C.sourcesNote}</T>
     </View>
+  );
+}
+
+type NutritionDraft = Pick<DayEntry, 'kcal' | 'protein' | 'fat' | 'carbs'>;
+
+function nutritionDraft(entry: DayEntry = {}): NutritionDraft {
+  return { kcal: entry.kcal, protein: entry.protein, fat: entry.fat, carbs: entry.carbs };
+}
+
+function FoodEntryActions({ sel, setSel, input, setInput, onOwn, onPhoto }: {
+  sel: ISODate;
+  setSel: (day: ISODate) => void;
+  input: 'search' | 'barcode';
+  setInput: (input: 'search' | 'barcode') => void;
+  onOwn: () => void;
+  onPhoto: () => void;
+}) {
+  const L = useI18n();
+  const { tx, f } = L;
+  const C = tx.chill;
+  const t = useTheme();
+  const { data: { days }, replaceDays, setDay } = useStore();
+  const [draft, setDraft] = useState<NutritionDraft | null>(null);
+  const [invalid, setInvalid] = useState(false);
+  const [importReview, setImportReview] = useState<{ days: FoodDay[]; skipped: number } | null>(null);
+  const [importMsg, setImportMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const [importing, setImporting] = useState(false);
+  const mismatch = draft && diaryKcalMismatch({ ...draft, kcalManual: draft.kcal != null });
+
+  const importFile = async () => {
+    if (importing) return;
+    setImporting(true);
+    try {
+      const result = await importFatSecretFile();
+      if (!result) return;
+      if (!result.ok) return setImportMsg({ text: errorText(L, result.error), ok: false });
+      if (!result.days.length) return setImportMsg({ text: C.importFailed, ok: false });
+      setImportReview(result);
+      setImportMsg(null);
+    } catch {
+      setImportMsg({ text: C.importFailed, ok: false });
+    } finally {
+      setImporting(false);
+    }
+  };
+  const newFoodDays = importReview?.days.filter(({ date }) =>
+    Object.values(nutritionDraft(days[date])).every(value => value == null),
+  ) ?? [];
+  const confirmImport = () => {
+    if (!importReview || !newFoodDays.length) return;
+    const skipped = importReview.skipped + importReview.days.length - newFoodDays.length;
+    const merged = applyFoodDays(days, newFoodDays, skipped);
+    replaceDays(merged.days);
+    const target = newFoodDays.length === 1 ? newFoodDays[0].date : sel;
+    if (target !== sel) setSel(target);
+    setDraft(previous => previous ? nutritionDraft(merged.days[target]) : null);
+    setInvalid(false);
+    setImportMsg({ text: importSummaryText(L, merged), ok: true });
+    setImportReview(null);
+  };
+  const saveManual = () => {
+    if (!draft) return;
+    if (Object.values(draft).some(value => value != null && (!Number.isFinite(value) || value < 0 || value > 12000))) {
+      setInvalid(true);
+      return;
+    }
+    setDay(sel, { ...draft, kcalManual: draft.kcal != null });
+    setDraft(null);
+  };
+
+  return (
+    <Card>
+      <Row>
+        <Btn small kind={input === 'search' ? 'solid' : 'ghost'} title={tx.catalog.searchMode} onPress={() => setInput('search')} testID="foodInputSearch" />
+        <Btn small kind={input === 'barcode' ? 'solid' : 'ghost'} title={tx.catalog.barcode} onPress={() => setInput('barcode')} testID="foodInputBarcode" />
+        <Btn small title={C.photo} onPress={onPhoto} testID="chillFoodPhoto" />
+        <Btn small title={tx.catalog.ownTitle} onPress={onOwn} testID="chillOwnFood" />
+        <Btn small title={importing ? C.importing : C.importFs} onPress={importFile} disabled={importing} testID="chillImportFsDialog" />
+      </Row>
+      {draft ? null : <Btn small kind="link" title={C.manualFood} onPress={() => { setInvalid(false); setDraft(nutritionDraft(days[sel])); }} testID="chillManualFood" />}
+      {importReview ? (
+        <Card title={C.importReview} accent={t.blue}>
+          <T>{f.dm(importReview.days[0].date)} – {f.dm(importReview.days[importReview.days.length - 1].date)}</T>
+          <T>{C.importCounts(newFoodDays.length, importReview.days.length - newFoodDays.length)}</T>
+          <Gap h={6} />
+          <Row>
+            <Btn kind="solid" title={C.save} disabled={!newFoodDays.length} onPress={confirmImport} testID="chillConfirmImport" />
+            <Btn title={C.cancel} onPress={() => setImportReview(null)} />
+          </Row>
+        </Card>
+      ) : null}
+      {importMsg ? <T size={12} color={importMsg.ok ? t.green : t.red} testID="chillImportResult">{importMsg.text}</T> : null}
+      {draft ? (
+        <>
+          <Gap h={10} />
+          <Fields>
+            <NumField label={C.calories} value={draft.kcal} digits={0} onChange={kcal => setDraft({ ...draft, kcal })} testID="chillKcalInput" />
+            <NumField label={C.protein} value={draft.protein} digits={1} onChange={protein => setDraft({ ...draft, protein })} />
+            <NumField label={C.fat} value={draft.fat} digits={1} onChange={fat => setDraft({ ...draft, fat })} />
+            <NumField label={C.carbs} value={draft.carbs} digits={1} onChange={carbs => setDraft({ ...draft, carbs })} />
+          </Fields>
+          <T muted size={12}>{C.foodNote}</T>
+          {mismatch ? (
+            <View style={{ borderColor: t.amber, borderWidth: 1, borderRadius: 10, padding: 10, marginTop: 8 }} testID="chillDraftKcalMismatch">
+              <T color={t.amber}>{tx.day.food.mismatch(f.int(mismatch.kcal), f.int(mismatch.macro), (mismatch.diff > 0 ? '+' : '−') + f.int(Math.abs(mismatch.diff)))}</T>
+              <Btn small title={tx.day.food.recalc(f.int(mismatch.macro))} onPress={() => setDraft({ ...draft, kcal: undefined })} testID="chillDraftKcalRecalc" />
+            </View>
+          ) : null}
+          {invalid ? <T size={12} color={t.red}>{C.invalidValue}</T> : null}
+          <Gap h={6} />
+          <Row>
+            <Btn kind="solid" title={C.save} onPress={saveManual} testID="chillSaveNutrition" />
+            <Btn title={C.cancel} onPress={() => setDraft(null)} />
+          </Row>
+        </>
+      ) : null}
+    </Card>
   );
 }
 
@@ -322,7 +491,7 @@ function BarcodeCard({ onFound, onMissing }: { onFound: (f: Food) => void; onMis
     const c = cleanBarcode(raw);
     setErr('');
     // уже искали — берём сохранённый, без сети
-    const saved = (data.customFoods || []).find((x) => x.barcode === c);
+    const saved = data.customFoods?.find((x) => x.barcode === c) ?? FOODS.find((x) => x.barcode === c);
     if (saved) return onFound(saved);
     setBusy(true);
     try {
@@ -331,7 +500,7 @@ function BarcodeCard({ onFound, onMissing }: { onFound: (f: Food) => void; onMis
     } catch (e) {
       const k = e instanceof OffError ? e.code : 'network';
       setErr(C[k]);
-      if (k === 'notFound') onMissing(c);
+      if (k === 'notFound' || k === 'incomplete') onMissing(c);
     } finally {
       setBusy(false);
     }

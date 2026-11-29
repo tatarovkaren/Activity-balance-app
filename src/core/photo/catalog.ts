@@ -17,6 +17,9 @@ export interface RowExtra {
   /** Вес одной штуки, г («1 шт»). */
   piece?: number;
   aliases?: string[];
+  /** Только точная позиция по этикетке. Ссылки на производителя — в docs/food-catalog.md. */
+  barcode?: string;
+  brand?: string;
   oily?: boolean;
   /** Плотность г/мл, если отличается от обычной для категории. */
   density?: number;
@@ -30,10 +33,12 @@ export const CATALOG: Partial<Record<FoodCategory, Row[]>> = {
   grain: [
     ['buckwheat_dry', 'Гречка сухая (ядрица)', 'Buckwheat groats, dry', 313, 12.6, 3.3, 62.1, 'R', { portion: 60 }],
     ['rice_dry', 'Рис белый сухой', 'White rice, dry', 365, 7.1, 0.7, 80, 'U', { portion: 60 }],
+    ['basmati_tilda_dry', 'Рис басмати сухой, Tilda', 'Tilda pure basmati rice, dry', 351, 7.8, 0.8, 77.7, 'L', { brand: 'Tilda', portion: 60 }],
+    ['basmati_tilda_steamed', 'Рис басмати готовый с маслом, Tilda', 'Tilda pure steamed basmati rice with oil', 143, 2.9, 1.9, 28.2, 'L', { brand: 'Tilda', portion: 125 }],
     ['rice_brown', 'Рис бурый отварной', 'Brown rice, cooked', 123, 2.7, 1, 25.6, 'U'],
     ['pasta_dry', 'Макароны сухие', 'Pasta, dry', 371, 13, 1.5, 74.7, 'U', { portion: 70 }],
     ['pasta_whole', 'Макароны цельнозерновые отварные', 'Whole-wheat pasta, cooked', 124, 5.3, 0.5, 26.5, 'U'],
-    ['oats_dry', 'Овсяные хлопья', 'Rolled oats, dry', 379, 13.2, 6.5, 67.7, 'U', { portion: 50, aliases: ['геркулес'] }],
+    ['oats_dry', 'Овсяные хлопья сухие', 'Rolled oats, dry', 379, 13.2, 6.5, 67.7, 'U', { portion: 50, aliases: ['геркулес'] }],
     ['oats_milk', 'Овсянка на молоке', 'Oatmeal with milk', 107, 4.5, 3.2, 15.2, 'C', { portion: 250 }],
     ['semolina_milk', 'Манная каша на молоке', 'Semolina porridge with milk', 98, 3, 3.2, 15.3, 'R', { portion: 250, aliases: ['манка'] }],
     ['rice_porridge', 'Рисовая каша на молоке', 'Rice porridge with milk', 97, 2.9, 3, 15, 'R', { portion: 250 }],
@@ -113,6 +118,7 @@ export const CATALOG: Partial<Record<FoodCategory, Row[]>> = {
     ['caviar_red', 'Икра красная', 'Red caviar', 250, 31.6, 13.8, 0, 'R', { portion: 20 }],
   ],
   dairy: [
+    ['selo_zelenoe_tvorog_grain_5', 'Творог с сохранённой структурой зерна 5%, Село Зелёное', 'Selo Zelyonoe cottage cheese with retained grain structure, 5% fat', 105, 12, 5, 3, 'L', { brand: 'Село Зелёное', barcode: '4607064311774' }],
     ['egg_raw', 'Яйцо куриное сырое', 'Egg, raw', 143, 12.6, 9.5, 0.7, 'U', { portion: 55, piece: 55 }],
     ['egg_fried', 'Яичница-глазунья', 'Fried egg', 196, 13.6, 15, 0.8, 'U', { portion: 110, piece: 50, oily: true, aliases: ['глазунья', 'fried eggs'] }],
     ['egg_white', 'Белок яичный', 'Egg white', 52, 10.9, 0.2, 0.7, 'U', { portion: 33, piece: 33 }],
