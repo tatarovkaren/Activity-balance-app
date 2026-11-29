@@ -174,7 +174,9 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openCharts }: {
     <View testID="chillDay">
       <Row gap={8} style={{ marginBottom: 6 }}>
         <T bold size={16}>Activity Balance</T>
-        <T mono size={12} color={t.violet} style={{ fontStyle: 'italic' }}>Chill mode</T>
+        <View style={{ backgroundColor: '#6252D1', borderRadius: 4, paddingHorizontal: 8, paddingVertical: 3 }}>
+          <T mono bold size={12} color="#FFFFFF" style={{ fontStyle: 'italic' }}>Chill mode</T>
+        </View>
       </Row>
       <Row style={{ justifyContent: 'space-between', marginBottom: 12 }}>
         <T muted size={12} style={{ flexShrink: 1 }}>{f.longDate(sel)}</T>
