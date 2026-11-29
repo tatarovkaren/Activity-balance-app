@@ -34,7 +34,7 @@ h3{font-size:19px;margin:12px 0}.tiles{display:grid;grid-template-columns:1fr 1f
 #send-report-dialog h3{margin-top:0}
 #report-status:empty{display:none}
 </style></head>
-<body><main><div class="security"><b>CHILL 2.0 · ТОЛЬКО UX-ПИЛОТ</b><br>Все примеры вымышлены. Нет запросов к Supabase и другим сервисам, выбора реального файла, авторизации или сохранения. Данные исчезают при обновлении страницы.</div>
+<body><main><div class="security"><b>CHILL 2.0 · ТОЛЬКО UX-ПИЛОТ</b><br>Все примеры вымышлены. Нет запросов к Supabase и другим сервисам, выбора реального файла, авторизации или сохранения. Данные исчезают при обновлении страницы.<br><label><input type="checkbox" id="demo-curator"> Учебный куратор подключён</label></div>
 <header><div><div class="brand">ACTIVITY <b>BALANCE</b></div><h1>Chill mode</h1></div><div class="chip">AB</div></header>
 <div class="modes"><button class="on" data-mode="full">Есть история</button><button data-mode="few">Мало данных</button><button data-mode="none">Первый вход</button></div>
 <section id="home" class="screen active"><div class="overline">ТВОЙ ПРОГРЕСС</div><div class="panel" style="margin-top:10px"><div class="small dim">Вес и процент жира · последние 14 дней</div><h2 id="hero">76,5 кг <span class="delta">−0,7 кг</span></h2>
@@ -222,7 +222,15 @@ function downloadReport() {
   status.textContent = 'Учебный отчёт готов к сохранению.';
 }
 $('download-report').onclick = downloadReport;
+$('demo-curator').onchange = () => {
+  $('report-status').textContent = '';
+};
 $('send-report').onclick = () => {
+  if (!$('demo-curator').checked) {
+    $('report-status').textContent = 'У вас нет подключённого куратора.';
+    return;
+  }
+  $('report-status').textContent = '';
   const dialog = $('send-report-dialog');
   dialog.returnValue = '';
   dialog.showModal();
