@@ -25,10 +25,11 @@ import { useTheme } from '../ui/theme';
 type Section = 'weight' | 'food' | 'activity' | 'feeling' | 'measure';
 type Draft = Pick<DayEntry, 'weight' | 'kcal' | 'protein' | 'fat' | 'carbs' | 'steps' | 'workoutMin' | 'wellbeing' | 'comment' | 'neck' | 'waist' | 'hips' | 'chest' | 'biceps'>;
 
-export function ChillDay({ sel, setSel, openFood, openPhoto, openCharts }: {
+export function ChillDay({ sel, setSel, openFood, openOwnFood, openPhoto, openCharts }: {
   sel: ISODate;
   setSel: (day: ISODate) => void;
   openFood?: () => void;
+  openOwnFood?: () => void;
   openPhoto?: (meal?: MealSlot) => void;
   openCharts?: () => void;
 }) {
@@ -227,16 +228,23 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openCharts }: {
         </View>
       </Modal>
       <Modal visible={menuOpen} transparent animationType="fade" onRequestClose={() => setMenuOpen(false)}>
-        <View style={{ flex: 1, justifyContent: 'center', backgroundColor: '#000000AA', paddingHorizontal: 16 }}>
+        <ScrollView style={{ flex: 1, backgroundColor: '#000000AA' }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 16 }}>
           <Card title={C.add}>
             {sections.map(section => (
-              <View key={section.id} style={{ marginBottom: 8 }}>
-                <Btn title={section.title} onPress={() => open(section.id)} testID={'chill-' + section.id} />
-              </View>
+              <React.Fragment key={section.id}>
+                <View style={{ marginBottom: 8 }}>
+                  <Btn title={section.title} onPress={() => open(section.id)} testID={'chill-' + section.id} />
+                </View>
+                {section.id === 'food' && openOwnFood ? (
+                  <View style={{ marginBottom: 8 }}>
+                    <Btn title={tx.catalog.own} onPress={() => { setMenuOpen(false); openOwnFood(); }} testID="chillOwnFood" />
+                  </View>
+                ) : null}
+              </React.Fragment>
             ))}
             <Btn title={C.cancel} onPress={() => setMenuOpen(false)} />
           </Card>
-        </View>
+        </ScrollView>
       </Modal>
       <Modal visible={active !== null} transparent animationType="fade" onRequestClose={() => setActive(null)}>
         <View style={{ flex: 1, justifyContent: 'center', backgroundColor: '#000000AA', paddingHorizontal: 16 }}>

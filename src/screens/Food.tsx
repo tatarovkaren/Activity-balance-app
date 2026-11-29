@@ -29,7 +29,7 @@ export function displayName(L: I18n, f: Food): string {
   return f.fdcId && L.lang !== 'ru' ? f.nameEn || f.name : f.name;
 }
 
-export function FoodScreen({ sel, meal: mealProp, onBack }: { sel: ISODate; meal?: MealSlot; onBack?: () => void }) {
+export function FoodScreen({ sel, meal: mealProp, onBack, startWithOwnForm }: { sel: ISODate; meal?: MealSlot; onBack?: () => void; startWithOwnForm?: boolean }) {
   const t = useTheme();
   const L = useI18n();
   const { tx, f } = L;
@@ -40,7 +40,8 @@ export function FoodScreen({ sel, meal: mealProp, onBack }: { sel: ISODate; meal
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<PickedFood[]>([]);
   const [done, setDone] = useState<number | null>(null);
-  const [own, setOwn] = useState<OwnDraft | null>(null);
+  const [own, setOwn] = useState<OwnDraft | null>(startWithOwnForm ? {} : null);
+  const [directEntry, setDirectEntry] = useState(!!startWithOwnForm);
   const [info, setInfo] = useState('');
   // магазинные товары из Open Food Facts: ищем только по кнопке (лимит запросов у базы)
   const [shop, setShop] = useState<{ q: string; items: Food[]; busy: boolean; err: string } | null>(null);
@@ -91,6 +92,30 @@ export function FoodScreen({ sel, meal: mealProp, onBack }: { sel: ISODate; meal
     setDone(m.kcal);
     setItems([]);
   };
+
+  const closeOwnForm = () => {
+    setOwn(null);
+    setDirectEntry(false);
+    if (directEntry) onBack?.();
+  };
+  const ownForm = own ? (
+    <OwnFoodForm
+      initial={own}
+      onCancel={closeOwnForm}
+      onSave={(food, andAdd) => {
+        saveFood(food);
+        if (andAdd) {
+          pick(food);
+          setOwn(null);
+          setDirectEntry(false);
+        } else {
+          closeOwnForm();
+        }
+      }}
+    />
+  ) : null;
+
+  if (directEntry && ownForm) return ownForm;
 
   if (done != null)
     return (
@@ -147,17 +172,7 @@ export function FoodScreen({ sel, meal: mealProp, onBack }: { sel: ISODate; meal
         </Row>
       </Card>
 
-      {own ? (
-        <OwnFoodForm
-          initial={own}
-          onCancel={() => setOwn(null)}
-          onSave={(food, andAdd) => {
-            saveFood(food);
-            if (andAdd) pick(food);
-            setOwn(null);
-          }}
-        />
-      ) : null}
+      {ownForm}
 
       <Card title={C.inMeal} accent={t.green}>
         {!items.length ? <T muted size={13}>{C.emptyMeal}</T> : null}
