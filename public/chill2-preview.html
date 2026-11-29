@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>Chill mode — UX-пилот Activity Balance</title>
+<style>
+:root{color-scheme:light;--bg:#F3F5F8;--card:#FFFFFF;--cardBorder:rgba(17,24,32,0.08);--text:#111820;--muted:#5B6B7B;--line:rgba(17,24,32,0.08);--input:#F3F5F8;--blue:#1F7BC4;--green:#1C9455;--chart-fat:#00893E;--amber:#B8720B;--red:#D23A4E;--teal:#12918B;--violet:#6252D1;--onAccent:#FFFFFF}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#080B10;--card:#111820;--cardBorder:rgba(255,255,255,0.08);--text:#ECF2F7;--muted:#8A9CAD;--line:rgba(255,255,255,0.08);--input:#0B1118;--blue:#4FA8E8;--green:#3ECF7E;--chart-fat:#57F46A;--amber:#F0A93B;--red:#EF5D6F;--teal:#3ED9D1;--violet:#8B7CF0;--onAccent:#080B10}}
+
+:root{font:16px system-ui,-apple-system,Arial,sans-serif;color:var(--text);background:var(--bg)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);min-height:100vh}button,input,textarea{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+main{max-width:520px;margin:auto;padding:18px 16px 90px}.security{font-size:12px;line-height:1.45;color:var(--text);background:var(--card);border:1px solid var(--amber);padding:13px;border-radius:13px;margin-bottom:18px}
+header{display:flex;align-items:baseline;gap:10px;margin-bottom:17px}
+.brand{font-size:clamp(13px,4vw,16px);letter-spacing:.06em;color:var(--text);font-weight:800;white-space:nowrap}
+.brand b{color:var(--amber)}
+header h1{margin:0;font:italic 600 12px/1.4 ui-monospace,monospace;color:var(--violet);white-space:nowrap}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.modes{display:flex;gap:5px;margin:0 0 19px}.modes button{flex:1;min-height:42px;background:var(--input);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:6px;font-size:12px}.modes button.on{background:var(--card);border-color:var(--amber)}
+.panel{border-radius:21px;background:var(--card);border:1px solid var(--cardBorder);padding:20px}.panel h2{font-size:32px;margin:10px 0}.delta{font-size:15px;color:var(--green)}.chart{width:100%;height:auto;margin-top:10px}.dim{color:var(--muted)}.small{font-size:12px}.overline{font-size:11px;color:var(--amber);font-weight:800;letter-spacing:.12em}
+.notice{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:15px;margin:12px 0 22px;line-height:1.5}.notice p{margin:7px 0 0;color:var(--muted);font-size:14px}
+h3{font-size:19px;margin:12px 0}.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tile{background:var(--card);color:var(--text);border:1px solid var(--cardBorder);border-radius:15px;padding:15px;text-align:left;min-height:107px}.tile small{display:block;color:var(--muted);margin-bottom:10px}.tile strong{font-size:20px}.tile em{display:block;color:var(--muted);font-style:normal;font-size:11px;margin-top:8px}
+.line{border-bottom:1px solid var(--line);padding:17px 2px;color:var(--text)}
+.primary{width:100%;background:var(--amber);border:0;color:var(--onAccent);font-size:17px;font-weight:800;padding:17px;border-radius:15px;margin-top:18px;min-height:56px}
+.secondary{width:100%;background:var(--input);border:1px solid var(--cardBorder);color:var(--text);font-weight:600;padding:13px;border-radius:13px;margin-top:9px}
+.back{background:transparent;border:0;color:var(--amber);padding:12px 0;font-weight:700}.item{display:flex;width:100%;align-items:center;justify-content:space-between;text-align:left;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:15px;padding:16px;margin:10px 0;min-height:76px}.item b{display:block}.item small{display:block;color:var(--muted);margin-top:5px;font-size:12px}.icon{background:var(--input);padding:9px;border-radius:10px;margin-right:11px}.field{display:block;margin:16px 0;font-size:14px;color:var(--text)}.field input,.field textarea{display:block;background:var(--input);color:var(--text);border:1px solid var(--cardBorder);border-radius:11px;width:100%;padding:14px;margin-top:8px;min-height:49px;font-size:18px}.field textarea{min-height:84px}
+.tip{color:var(--muted);font-size:13px;line-height:1.5}.steps{display:flex;gap:6px;margin:15px 0}.steps i{flex:1;background:var(--line);height:5px;border-radius:5px}.steps i.on{background:var(--amber)}.example{background:var(--input);border-radius:14px;padding:14px;line-height:1.8;font-size:13px}.error{background:var(--card);border:1px solid var(--red);color:var(--text);border-radius:12px;padding:12px;margin:10px 0;font-size:13px}.success{background:var(--card);border:1px solid var(--green);color:var(--text);border-radius:12px;padding:12px;margin:10px 0;font-size:13px}
+.screen{display:none}.screen.active{display:block}.footer{border-top:1px solid var(--line);margin-top:30px;padding-top:15px;text-align:center;color:var(--muted);font-size:12px}#toast{min-height:20px;color:var(--green);text-align:center;font-size:12px}
+
+.chart-key{display:flex;flex-wrap:wrap;gap:8px 15px;margin:8px 0;color:var(--text);font-size:12px}
+.chart-key[hidden]{display:none}
+.chart-key span::before{content:"";display:inline-block;width:18px;margin-right:6px;vertical-align:middle;border-top:3px solid var(--red)}
+.chart-key .fat::before{border-top:3px dashed var(--chart-fat)}
+.chart text{font-size:10px;fill:var(--muted)}
+.chart line{stroke:var(--line)}
+.chart polyline{fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.chart .weight{stroke:var(--red)}
+.chart .fat{stroke:var(--chart-fat);stroke-dasharray:4 3}
+#send-report-dialog{width:min(420px,calc(100% - 32px));padding:18px;border:1px solid var(--cardBorder);border-radius:15px;background:var(--card);color:var(--text)}
+#send-report-dialog::backdrop{background:rgba(0,0,0,.5)}
+#send-report-dialog h3{margin-top:0}
+.report-panel{margin-top:14px}
+.report-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.report-actions .secondary{margin:0;min-height:44px;padding:8px 6px;font-size:13px;line-height:1.25}
+#report-status{margin:8px 0 0}
+#report-status:empty{display:none}
+</style></head>
+<body><main><div class="security"><b>CHILL 2.0 · ТОЛЬКО UX-ПИЛОТ</b><br>Все примеры вымышлены. Нет запросов к Supabase и другим сервисам, выбора реального файла, авторизации или сохранения. Данные исчезают при обновлении страницы.<br><label><input type="checkbox" id="demo-curator"> Учебный куратор подключён</label></div>
+<header><span class="brand">ACTIVITY <b>BALANCE</b></span><h1>Chill mode</h1></header>
+<div class="modes"><button class="on" data-mode="full">Есть история</button><button data-mode="few">Мало данных</button><button data-mode="none">Первый вход</button></div>
+<section id="home" class="screen active"><div class="overline">ТВОЙ ПРОГРЕСС</div><div class="panel" style="margin-top:10px"><div class="small dim">Вес и процент жира · последние 14 дней</div><h2 id="hero">76,5 кг <span class="delta">−0,7 кг</span></h2>
+<div id="chartkey" class="chart-key"><span>Вес, кг</span><span class="fat">Жир, %</span></div>
+<svg id="chart" class="chart" viewBox="0 0 320 150" role="img" aria-label="Учебная динамика веса и процента жира"></svg><div id="chartnote" class="small dim">Динамика веса на примере синтетических данных</div></div>
+<div class="notice"><b>✦ Коротко о прогрессе</b><p id="insight">По демонстрационной истории вес снижается. Продолжай наблюдение.</p></div>
+<div class="panel" style="margin-top:12px">
+  <h3 style="margin-top:0">Прогноз достижения цели</h3>
+  <div id="forecast" class="small" aria-live="polite"></div>
+</div>
+<div class="row"><h3>Сегодня</h3><span class="dim small" id="count">Заполнено 4 показателя</span></div>
+<div class="tiles"><button class="tile" data-action="food"><small>◉ Питание</small><strong id="food">1 781 ккал</strong><em>Нажми для изменения</em></button><button class="tile" data-action="activity"><small>↗ Шаги</small><strong id="steps">8 777</strong><em>Нажми для изменения</em></button></div>
+<div class="line row"><span>♡ Самочувствие</span><strong id="feeling">8/10</strong></div>
+<div id="warn" class="error" hidden>Калории не соответствуют введённым БЖУ. Проверь значения.</div>
+<button id="add" class="primary">＋ Добавить</button><p class="small dim" style="text-align:center">Вес, питание, активность, замеры, самочувствие</p>
+<div class="report-panel">
+  <div class="report-actions">
+    <button id="send-report" class="secondary">Отчёт куратору</button>
+    <button id="download-report" class="secondary">Скачать отчёт (PNG)</button>
+  </div>
+  <p id="report-status" class="tip" role="status"></p>
+  <dialog id="send-report-dialog" aria-labelledby="send-report-title">
+    <h3 id="send-report-title">Отчёт куратору</h3>
+    <p>Это учебная отправка. Данные останутся в Preview.</p>
+    <form method="dialog">
+      <button class="primary" value="confirm">Подтвердить учебную отправку</button>
+      <button class="secondary" value="cancel" autofocus>Отмена</button>
+    </form>
+  </dialog>
+</div></section>
+<section id="menu" class="screen"><button class="back" data-go="home">← Назад</button><h2>Что добавить?</h2><p class="tip">Выбирай только нужное. Остальные поля необязательны.</p>
+<button class="item" data-action="weight"><span><b>⚖ Вес</b><small>Одно число</small></span>›</button><button class="item" data-action="food"><span><b>◉ Питание</b><small>FatSecret, фото или вручную</small></span>›</button><button class="item" data-action="activity"><span><b>↗ Активность</b><small>Шаги</small></span>›</button><button class="item" data-action="measure"><span><b>◎ Замеры тела</b><small>Талия, шея, бёдра и другие</small></span>›</button><button class="item" data-action="feeling"><span><b>♡ Самочувствие</b><small>Оценка и комментарий</small></span>›</button></section>
+<section id="form" class="screen"><button class="back" data-go="menu">← Назад к выбору</button><h2 id="formtitle">Вес</h2><p class="tip">Демо · 27 ноября. Ничего не сохраняется.</p><div id="fields"></div><div id="err" class="error" hidden></div><button id="save" class="primary">Сохранить в макете</button><button class="secondary" data-go="home">Отмена</button></section>
+<section id="import" class="screen"><button class="back" data-go="form">← Назад</button><h2>FatSecret: просто по шагам</h2><p class="tip">Это только интерактивная демонстрация. Реальные файлы не выбираются и не загружаются.</p><div class="steps"><i class="on"></i><i></i><i></i></div><div id="importbody"></div><div id="importmessage"></div><button class="primary" id="next">Далее</button><button class="secondary" id="importBack" hidden>Предыдущий шаг</button><button class="secondary" data-go="home">Вернуться на главную</button></section>
+<div class="footer">Главная · История · Профиль — в настоящем приложении<br><span id="toast"></span></div></main>
+<!-- CHILL_PREVIEW_REPORT -->
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id);let mode='full',action='weight',importStep=0,example=null,saved={},conflict=false;
+const sample={full:{weight:76.5,food:1781,steps:8777,feeling:8,insight:'По демонстрационной истории вес снижается. Продолжай наблюдение.'},few:{weight:76.5,food:null,steps:null,feeling:8,insight:'Есть первый вес, но для достоверной динамики нужны измерения в разные дни.'},none:{weight:null,food:null,steps:null,feeling:null,insight:'Начни с одного замера веса. Другие показатели необязательны.'}};
+const sampleGoal = 74;
+const sampleDate = '2026-11-27';
+const sampleStartWeight = 77.2;
+const sampleSpan = 14;
+const sampleWeights = [[0, 77.2], [2, 77.1], [4, 77.2], [6, 76.9], [8, 77], [10, 76.7], [12, 76.8]];
+const sampleFat = [[0, 24.8], [7, 24.6], [14, 24.2]];
+const chartNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
+
+function renderChart(weight) {
+  const available = mode === 'full' && weight != null;
+  $('chart').style.display = available ? 'block' : 'none';
+  $('chartkey').hidden = !available;
+  $('chartnote').textContent = available
+    ? 'Вес — левая шкала, жир — правая. Последний замер жира: 24,2%.'
+    : 'Динамика появится, когда будут замеры за разные даты.';
+  if (!available) return;
+
+  const weights = [...sampleWeights, [sampleSpan, weight]];
+  const left = 39;
+  const right = 280;
+  const top = 15;
+  const bottom = 120;
+  const toX = day => left + (right - left) * day / sampleSpan;
+  const scale = points => {
+    const values = points.map(([, value]) => value);
+    const low = Math.floor((Math.min(...values) - 0.1) * 2) / 2;
+    const high = Math.ceil((Math.max(...values) + 0.1) * 2) / 2;
+    return { low, high, y: value => bottom - (bottom - top) * (value - low) / (high - low) };
+  };
+  const weightAxis = scale(weights);
+  const fatAxis = scale(sampleFat);
+  const line = (name, points, axis) =>
+    '<polyline class="' + name + '" points="' + points.map(([day, value]) => toX(day) + ',' + axis.y(value)).join(' ') + '"/>';
+  const ticks = (axis, x, anchor) => [axis.high, (axis.high + axis.low) / 2, axis.low]
+    .map(value => '<text x="' + x + '" y="' + (axis.y(value) + 3) + '" text-anchor="' + anchor + '">' + chartNumber.format(value) + '</text>')
+    .join('');
+  const grid = [top, (top + bottom) / 2, bottom]
+    .map(y => '<line x1="' + left + '" x2="' + right + '" y1="' + y + '" y2="' + y + '"/>').join('');
+  $('chart').innerHTML = grid + ticks(weightAxis, left - 5, 'end') + ticks(fatAxis, right + 5, 'start')
+    + line('weight', weights, weightAxis) + line('fat', sampleFat, fatAxis)
+    + '<text x="39" y="141">13 ноя</text><text x="280" y="141" text-anchor="end">27 ноя</text>';
+}
+
+function forecast(weight, goal, slope, date) {
+  if (weight == null) return 'Добавь первый замер веса.';
+  const remaining = goal - weight;
+  if (Math.abs(remaining) < 0.1) return 'Цель достигнута.';
+  if (slope == null) return 'Для прогноза нужны замеры за несколько дней.';
+  const weeklyPace = slope * 7;
+  if (Math.sign(weeklyPace) !== Math.sign(remaining) || Math.abs(weeklyPace) < 0.05) {
+    return 'Текущая динамика пока не ведёт к цели.';
+  }
+  const days = Math.max(1, Math.round(remaining / slope));
+  if (days > 730) return 'При таком темпе прогноз выходит за пределы двух лет.';
+  const estimate = new Date(date + 'T00:00:00Z');
+  estimate.setUTCDate(estimate.getUTCDate() + days);
+  const label = estimate.toLocaleDateString('ru-RU', {
+    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+  });
+  return 'Ориентир — ' + label + ', если текущий темп сохранится.';
+}
+
+function get(k){return Object.hasOwn(saved,k)?saved[k]:sample[mode][k]}
+function page(id){document.querySelectorAll('.screen').forEach(e=>e.classList.toggle('active',e.id===id));window.scrollTo(0,0)}
+function render(){let w=get('weight'),f=get('food'),s=get('steps'),v=get('feeling');let trend=mode==='full'&&!Object.hasOwn(saved,'weight');
+$('hero').innerHTML=w==null?'Пока нет замеров':Number(w).toLocaleString('ru-RU',{maximumFractionDigits:2})+' кг'+(trend?' <span class="delta">−0,7 кг</span>':'');
+renderChart(w);
+$('insight').textContent=Object.keys(saved).length?'Демонстрационная запись обновлена. Вывод о тенденции требует историю за несколько дат.':sample[mode].insight;
+const slope = mode === 'full' && w != null ? (w - sampleStartWeight) / sampleSpan : null;
+$('forecast').textContent = 'Учебная цель: ' + sampleGoal + ' кг. ' + forecast(w, sampleGoal, slope, sampleDate);
+$('food').textContent=f==null?'Нет данных':Number(f).toLocaleString('ru-RU')+' ккал';$('steps').textContent=s==null?'Нет данных':Number(s).toLocaleString('ru-RU');$('feeling').textContent=v==null?'Нет данных':v+'/10';
+$('count').textContent='Заполнено '+[w,f,s,v].filter(x=>x!=null).length+' показателя';$('warn').hidden=!conflict;
+}
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;saved={};conflict=false;document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('on',x===b));render();page('home');$('toast').textContent=''});
+function open(a){action=a;page('form');$('err').hidden=true;$('formtitle').textContent={weight:'Вес',food:'Питание',activity:'Активность',measure:'Замеры тела',feeling:'Самочувствие'}[a];let f='';
+if(a==='weight')f='<label class="field">Вес, кг<input id="value" type="number" inputmode="decimal" min="20" max="400" step=".1" placeholder="Например, 76.5"></label><p class="tip">Для графика понадобятся два замера на разные даты.</p>';
+if(a==='activity')f='<label class="field">Шаги<input id="value" type="number" inputmode="numeric" min="0" max="200000" placeholder="Например, 8000"></label>';
+if(a==='feeling')f='<label class="field">Оценка от 1 до 10<input id="value" type="number" inputmode="numeric" min="1" max="10" placeholder="8"></label><label class="field">Комментарий (необязательно)<textarea id="feeling-comment" placeholder="Как прошёл день?"></textarea></label>';
+if(a==='measure')f='<p class="tip">Достаточно одного поля, остальные можно не заполнять.</p>'+['Талия','Шея','Бёдра','Грудь','Бицепс'].map((n,i)=>'<label class="field">'+n+', см<input class="measurement" type="number" min="1" max="300" step=".1" inputmode="decimal" placeholder="Необязательно"></label>').join('');
+if(a==='food')f='<p class="tip">Выбери самый удобный вариант.</p><button class="item" id="fatbtn">📄 FatSecret — мастер импорта ›</button><button class="item" id="photobtn">📷 Фото еды — неактивно в пилоте ›</button><label class="field">Калории вручную, ккал<input id="value" type="number" inputmode="numeric" min="0" max="12000" placeholder="1800"></label><details><summary>Необязательно: белки, жиры, углеводы</summary>'+['Белки','Жиры','Углеводы'].map((n,i)=>'<label class="field">'+n+', г<input class="macro" type="number" min="0" step=".1" placeholder="Необязательно"></label>').join('')+'</details>';
+$('fields').innerHTML=f;if(a==='food'){$('fatbtn').onclick=()=>{importStep=0;example=null;drawImport();page('import')};$('photobtn').onclick=()=>$('toast').textContent='Фото не обрабатывается в этом автономном пилоте.'}}
+document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>open(b.dataset.action));
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>page(b.dataset.go));$('add').onclick=()=>page('menu');
+$('save').onclick=()=>{let inp=$('value'),n=inp&&inp.value.trim()!==''?Number(inp.value):null,err='';
+if(action==='measure'){let vals=[...document.querySelectorAll('.measurement')].map(x=>x.value.trim());if(!vals.some(Boolean))err='Заполни хотя бы один обхват.';else if(vals.some(x=>x!==''&&(!Number.isFinite(Number(x))||Number(x)<=0||Number(x)>300)))err='Обхват должен быть больше 0 и не более 300 см.';else saved.measurements=Object.fromEntries(['waist','neck','hips','chest','biceps'].flatMap((key,i)=>vals[i]===''?[]:[[key,Number(vals[i])]]));}
+else if(n===null||!Number.isFinite(n))err='Введи число.';
+else if(action==='weight'&&(n<20||n>400))err='Проверь вес (20–400 кг).';
+else if(action==='food'&&(n<0||n>12000))err='Проверь калории.';
+else if(action==='activity'&&(!Number.isInteger(n)||n<0||n>200000))err='Шаги: целое число 0–200 000.';
+else if(action==='feeling'&&(!Number.isInteger(n)||n<1||n>10))err='Оценка: целое число 1–10.';
+if(err){$('err').textContent=err;$('err').hidden=false;return}
+if(action==='weight')saved.weight=n;if(action==='activity')saved.steps=n;if(action==='feeling'){saved.feeling=n;saved.comment=$('feeling-comment').value.trim();}
+if(action==='food'){saved.food=n;let fields=[...document.querySelectorAll('.macro')];saved.macros=fields.map(x=>x.value!==''&&Number(x.value)>=0?Number(x.value):null);if(saved.macros.every(x=>x!=null)){let p=Number(fields[0].value),f=Number(fields[1].value),c=Number(fields[2].value);conflict=Math.abs(n-(4*p+9*f+4*c))>Math.max(100,n*.15)}else conflict=false;}
+render();page('home');$('toast').textContent='Сохранено только в памяти макета. Реальный дневник не изменён.'};
+async function downloadReport() {
+  const [protein, fat, carbs] = saved.macros ?? (mode === 'full' ? [145, 57, 172] : []);
+  const calories = get('food');
+  const entry = {
+    ...(saved.measurements ?? (mode === 'full' ? { waist: 94.2, neck: 37 } : {})),
+    comment: saved.comment || undefined,
+    weight: get('weight') ?? undefined,
+    kcal: calories ?? undefined,
+    kcalManual: calories != null,
+    protein: protein ?? undefined,
+    fat: fat ?? undefined,
+    carbs: carbs ?? undefined,
+    steps: get('steps') ?? undefined,
+    wellbeing: get('feeling') ?? undefined,
+  };
+  const history = mode === 'full'
+    ? sampleWeights.map(([day, weight]) => [sampleSpan - day, weight])
+    : [];
+  const button = $('download-report');
+  const status = $('report-status');
+  button.disabled = true;
+  try {
+    await ChillPreviewReport.downloadPreviewReport(sampleDate, entry, history);
+    status.textContent = 'Учебный отчёт готов к сохранению.';
+  } catch {
+    status.textContent = 'Не удалось подготовить картинку.';
+  } finally {
+    button.disabled = false;
+  }
+}
+$('download-report').onclick = downloadReport;
+$('demo-curator').onchange = () => {
+  $('report-status').textContent = '';
+};
+$('send-report').onclick = () => {
+  if (!$('demo-curator').checked) {
+    $('report-status').textContent = 'У вас нет подключённого куратора.';
+    return;
+  }
+  $('report-status').textContent = '';
+  const dialog = $('send-report-dialog');
+  dialog.returnValue = '';
+  dialog.showModal();
+};
+$('send-report-dialog').onclose = event => {
+  if (event.currentTarget.returnValue === 'confirm') {
+    $('report-status').textContent = 'Учебная отправка подтверждена.';
+  }
+};
+
+function drawImport(){document.querySelectorAll('.steps i').forEach((x,i)=>x.classList.toggle('on',i<=importStep));$('importmessage').innerHTML='';$('next').disabled=false;$('importBack').hidden=importStep===0;
+if(importStep===0){$('importbody').innerHTML='<h3>Шаг 1 · Что понадобится?</h3><p class="tip">Поддерживаемые форматы: <b>CSV-выгрузка с сайта FatSecret</b> или <b>PDF-отчёт из мобильного FatSecret</b>. Скриншот JPG/PNG не подходит.</p><div class="example">✓ CSV с датами и калориями<br>✓ Текстовый PDF с отчётом<br>✕ Фотография или скриншот еды<br>✕ PDF без распознаваемого текста</div><p class="tip">Образцы условные. В настоящем мастере будет актуальная инструкция с примерами.</p>';$('next').textContent='Понятно, далее'}
+else if(importStep===1){$('importbody').innerHTML='<h3>Шаг 2 · Проверим тип файла</h3><p class="tip">Выбери пример. Реальные файлы не загружаются.</p><button class="item" data-example="good">✓ Правильный CSV</button><button class="item" data-example="pdf">✓ PDF-отчёт</button><button class="item" data-example="bad">✕ Неправильный скриншот</button>';document.querySelectorAll('[data-example]').forEach(b=>b.onclick=()=>{example=b.dataset.example;$('next').disabled=example==='bad';$('importmessage').innerHTML=example==='bad'?'<div class="error">Скриншот не подходит. Нужна выгрузка CSV либо текстовый PDF-отчёт FatSecret. Вернись к инструкции.</div>':'<div class="success">Демонстрационный формат подходит. Далее — предпросмотр. Файлы никуда не передавались.</div>'});$('next').textContent='Предпросмотр';$('next').disabled=!example||example==='bad'}
+else{$('importbody').innerHTML=example==='bad'?'<div class="error">Импорт невозможен: выбран неподходящий пример. Вернись к шагу 2.</div>':'<h3>Шаг 3 · Проверка перед сохранением</h3><div class="example"><b>УСЛОВНЫЕ ДАННЫЕ</b><br>Период: 01–14 ноября<br>Найдено дней: 14<br>Заполнено КБЖУ: 14 дней<br>Совпадения с дневником: 2<br>Новых дней: 12</div><p class="tip">В этом примере совпадения пропускаются, уже внесённые данные сохраняются.</p><label><input type="checkbox" id="confirmImport"> Подтверждаю добавление 12 новых дней в учебном примере</label>';$('next').textContent='Завершить демонстрацию';$('next').disabled=true;const confirm=$('confirmImport');if(confirm)confirm.onchange=()=>{$('next').disabled=!confirm.checked};}}
+$('importBack').onclick=()=>{if(importStep>0){importStep--;drawImport()}};
+$('next').onclick=()=>{if(importStep<2){importStep++;drawImport()}else{page('home');$('toast').textContent='Мастер пройден. Настоящий импорт не выполнялся.'}};
+render();
+})();
+</script></body></html>

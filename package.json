@@ -18,6 +18,7 @@
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
+    "rolldown": "1.2.19",
     "typescript": "~6.0.3",
     "vitest": "^5.1.0"
   },
@@ -28,7 +29,7 @@
     "web": "node scripts/build-version.mjs && expo start --web",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "build:web": "node scripts/build-version.mjs && expo export -p web",
+    "build:web": "node scripts/build-version.mjs && expo export -p web && node scripts/build-chill-preview.mjs",
     "version:gen": "node scripts/build-version.mjs",
     "legal": "node scripts/build-legal.mjs",
     "help:shots": "node scripts/help-shots.cjs",
