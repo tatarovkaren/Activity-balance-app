@@ -74,6 +74,7 @@ h3{font-size:19px;margin:12px 0}.tiles{display:grid;grid-template-columns:1fr 1f
 <section id="form" class="screen"><button class="back" data-go="menu">← Назад к выбору</button><h2 id="formtitle">Вес</h2><p class="tip">Демо · 27 ноября. Ничего не сохраняется.</p><div id="fields"></div><div id="err" class="error" hidden></div><button id="save" class="primary">Сохранить в макете</button><button class="secondary" data-go="home">Отмена</button></section>
 <section id="import" class="screen"><button class="back" data-go="form">← Назад</button><h2>FatSecret: просто по шагам</h2><p class="tip">Это только интерактивная демонстрация. Реальные файлы не выбираются и не загружаются.</p><div class="steps"><i class="on"></i><i></i><i></i></div><div id="importbody"></div><div id="importmessage"></div><button class="primary" id="next">Далее</button><button class="secondary" id="importBack" hidden>Предыдущий шаг</button><button class="secondary" data-go="home">Вернуться на главную</button></section>
 <div class="footer">Главная · История · Профиль — в настоящем приложении<br><span id="toast"></span></div></main>
+<!-- CHILL_PREVIEW_REPORT -->
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);let mode='full',action='weight',importStep=0,example=null,saved={},conflict=false;
@@ -155,77 +156,52 @@ document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.datase
 function open(a){action=a;page('form');$('err').hidden=true;$('formtitle').textContent={weight:'Вес',food:'Питание',activity:'Активность',measure:'Замеры тела',feeling:'Самочувствие'}[a];let f='';
 if(a==='weight')f='<label class="field">Вес, кг<input id="value" type="number" inputmode="decimal" min="20" max="400" step=".1" placeholder="Например, 76.5"></label><p class="tip">Для графика понадобятся два замера на разные даты.</p>';
 if(a==='activity')f='<label class="field">Шаги<input id="value" type="number" inputmode="numeric" min="0" max="200000" placeholder="Например, 8000"></label>';
-if(a==='feeling')f='<label class="field">Оценка от 1 до 10<input id="value" type="number" inputmode="numeric" min="1" max="10" placeholder="8"></label><label class="field">Комментарий (необязательно)<textarea placeholder="Как прошёл день?"></textarea></label>';
+if(a==='feeling')f='<label class="field">Оценка от 1 до 10<input id="value" type="number" inputmode="numeric" min="1" max="10" placeholder="8"></label><label class="field">Комментарий (необязательно)<textarea id="feeling-comment" placeholder="Как прошёл день?"></textarea></label>';
 if(a==='measure')f='<p class="tip">Достаточно одного поля, остальные можно не заполнять.</p>'+['Талия','Шея','Бёдра','Грудь','Бицепс'].map((n,i)=>'<label class="field">'+n+', см<input class="measurement" type="number" min="1" max="300" step=".1" inputmode="decimal" placeholder="Необязательно"></label>').join('');
 if(a==='food')f='<p class="tip">Выбери самый удобный вариант.</p><button class="item" id="fatbtn">📄 FatSecret — мастер импорта ›</button><button class="item" id="photobtn">📷 Фото еды — неактивно в пилоте ›</button><label class="field">Калории вручную, ккал<input id="value" type="number" inputmode="numeric" min="0" max="12000" placeholder="1800"></label><details><summary>Необязательно: белки, жиры, углеводы</summary>'+['Белки','Жиры','Углеводы'].map((n,i)=>'<label class="field">'+n+', г<input class="macro" type="number" min="0" step=".1" placeholder="Необязательно"></label>').join('')+'</details>';
 $('fields').innerHTML=f;if(a==='food'){$('fatbtn').onclick=()=>{importStep=0;example=null;drawImport();page('import')};$('photobtn').onclick=()=>$('toast').textContent='Фото не обрабатывается в этом автономном пилоте.'}}
 document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>open(b.dataset.action));
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>page(b.dataset.go));$('add').onclick=()=>page('menu');
 $('save').onclick=()=>{let inp=$('value'),n=inp&&inp.value.trim()!==''?Number(inp.value):null,err='';
-if(action==='measure'){let vals=[...document.querySelectorAll('.measurement')].map(x=>x.value.trim());if(!vals.some(Boolean))err='Заполни хотя бы один обхват.';else if(vals.some(x=>x!==''&&(!Number.isFinite(Number(x))||Number(x)<=0||Number(x)>300)))err='Обхват должен быть больше 0 и не более 300 см.';else saved.measure=true;}
+if(action==='measure'){let vals=[...document.querySelectorAll('.measurement')].map(x=>x.value.trim());if(!vals.some(Boolean))err='Заполни хотя бы один обхват.';else if(vals.some(x=>x!==''&&(!Number.isFinite(Number(x))||Number(x)<=0||Number(x)>300)))err='Обхват должен быть больше 0 и не более 300 см.';else saved.measurements=Object.fromEntries(['waist','neck','hips','chest','biceps'].flatMap((key,i)=>vals[i]===''?[]:[[key,Number(vals[i])]]));}
 else if(n===null||!Number.isFinite(n))err='Введи число.';
 else if(action==='weight'&&(n<20||n>400))err='Проверь вес (20–400 кг).';
 else if(action==='food'&&(n<0||n>12000))err='Проверь калории.';
 else if(action==='activity'&&(!Number.isInteger(n)||n<0||n>200000))err='Шаги: целое число 0–200 000.';
 else if(action==='feeling'&&(!Number.isInteger(n)||n<1||n>10))err='Оценка: целое число 1–10.';
 if(err){$('err').textContent=err;$('err').hidden=false;return}
-if(action==='weight')saved.weight=n;if(action==='activity')saved.steps=n;if(action==='feeling')saved.feeling=n;
+if(action==='weight')saved.weight=n;if(action==='activity')saved.steps=n;if(action==='feeling'){saved.feeling=n;saved.comment=$('feeling-comment').value.trim();}
 if(action==='food'){saved.food=n;let fields=[...document.querySelectorAll('.macro')];saved.macros=fields.map(x=>x.value!==''&&Number(x.value)>=0?Number(x.value):null);if(saved.macros.every(x=>x!=null)){let p=Number(fields[0].value),f=Number(fields[1].value),c=Number(fields[2].value);conflict=Math.abs(n-(4*p+9*f+4*c))>Math.max(100,n*.15)}else conflict=false;}
 render();page('home');$('toast').textContent='Сохранено только в памяти макета. Реальный дневник не изменён.'};
-function downloadReport() {
-  const weight = get('weight');
+async function downloadReport() {
+  const [protein, fat, carbs] = saved.macros ?? (mode === 'full' ? [145, 57, 172] : []);
   const calories = get('food');
-  const steps = get('steps');
-  const feeling = get('feeling');
-  const macros = saved.macros ?? (mode === 'full' ? [145, 57, 172] : [null, null, null]);
-  const value = (number, unit = '') => number == null ? 'Нет данных' : chartNumber.format(number) + unit;
-  const rows = [
-    ['Вес', value(weight, ' кг')],
-    ['Калории', value(calories, ' ккал')],
-    ['Белки / жиры / углеводы', macros.some(item => item != null) ? macros.map(item => item == null ? '—' : value(item, ' г')).join(' / ') : 'Нет данных'],
-    ['Шаги', value(steps)],
-    ['Самочувствие', value(feeling, '/10')],
-  ];
-  const canvas = document.createElement('canvas');
-  canvas.width = 1000;
-  canvas.height = 760;
-  const ctx = canvas.getContext('2d');
-  const status = $('report-status');
-  if (!ctx) {
-    status.textContent = 'Не удалось подготовить картинку.';
-    return;
-  }
-  const palette = getComputedStyle(document.documentElement);
-  const color = token => palette.getPropertyValue('--' + token).trim();
-  const draw = (text, x, y, font, token) => {
-    ctx.font = font + ' system-ui, sans-serif';
-    ctx.fillStyle = color(token);
-    ctx.fillText(text, x, y);
+  const entry = {
+    ...(saved.measurements ?? (mode === 'full' ? { waist: 94.2, neck: 37 } : {})),
+    comment: saved.comment || undefined,
+    weight: get('weight') ?? undefined,
+    kcal: calories ?? undefined,
+    kcalManual: calories != null,
+    protein: protein ?? undefined,
+    fat: fat ?? undefined,
+    carbs: carbs ?? undefined,
+    steps: get('steps') ?? undefined,
+    wellbeing: get('feeling') ?? undefined,
   };
-  ctx.fillStyle = color('card');
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  draw('ACTIVITY BALANCE  /  ДЕМО', 56, 72, 'bold 25px', 'amber');
-  draw('Отчёт за день', 56, 146, 'bold 52px', 'text');
-  draw('27 ноября 2026 · учебные данные', 56, 200, '30px', 'muted');
-  rows.forEach(([label, reading], index) => {
-    const y = 290 + index * 85;
-    ctx.strokeStyle = color('line');
-    ctx.beginPath();
-    ctx.moveTo(56, y + 25);
-    ctx.lineTo(944, y + 25);
-    ctx.stroke();
-    draw(label, 56, y, '32px', 'text');
-    ctx.textAlign = 'right';
-    draw(reading, 944, y, 'bold 34px', 'text');
-    ctx.textAlign = 'left';
-  });
-  const link = document.createElement('a');
-  link.download = 'activity-balance-demo-report-' + sampleDate + '.png';
-  link.href = canvas.toDataURL('image/png');
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  status.textContent = 'Учебный отчёт готов к сохранению.';
+  const history = mode === 'full'
+    ? sampleWeights.map(([day, weight]) => [sampleSpan - day, weight])
+    : [];
+  const button = $('download-report');
+  const status = $('report-status');
+  button.disabled = true;
+  try {
+    await ChillPreviewReport.downloadPreviewReport(sampleDate, entry, history);
+    status.textContent = 'Учебный отчёт готов к сохранению.';
+  } catch {
+    status.textContent = 'Не удалось подготовить картинку.';
+  } finally {
+    button.disabled = false;
+  }
 }
 $('download-report').onclick = downloadReport;
 $('demo-curator').onchange = () => {

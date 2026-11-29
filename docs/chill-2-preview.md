@@ -27,3 +27,6 @@ Production is outside this UX pilot. **Only open the explicit `/chill2-preview.h
 
 ## Restrictions
 This branch contains only a static UX HTML artifact, a supporting unit test and documentation. Full integration with data, real FatSecret validation / deduplication, server-isolated Preview identity and product release must be separately approved following UX review. Do not merge the Draft PR. Do not mark Issue #58 or #61 finished solely from this concept.
+
+## PNG-отчёт
+Кнопка «Скачать отчёт (PNG)» использует общий генератор `src/ui/reportsvg.ts`, который формирует отчёт в Базовом и Продвинутом режимах. В Preview используются вымышленные профиль, цели и дневник. Сборка добавляет код генератора внутрь страницы. Генерация и скачивание выполняются в браузере.
