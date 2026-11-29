@@ -5,12 +5,12 @@ revoke execute on function public.end_link(uuid, uuid, text) from public, anon, 
 revoke execute on function public.link_curator_by_code(text) from public, anon;
 grant execute on function public.link_curator_by_code(text) to authenticated;
 
--- Keep the client's history. A coach can read only entries from the current link.
+-- Reconnecting the same pair restores read access to their history.
 alter policy comments_read on public.day_comments using (
   client_id = auth.uid() or (curator_id = auth.uid() and exists (
     select 1 from public.curator_links l
     where l.curator_id = auth.uid() and l.client_id = day_comments.client_id
-      and l.status = 'active' and day_comments.created_at >= l.created_at
+      and l.status = 'active'
   ))
 );
 
@@ -18,7 +18,7 @@ alter policy goal_proposals_read on public.goal_proposals using (
   client_id = auth.uid() or (curator_id = auth.uid() and exists (
     select 1 from public.curator_links l
     where l.curator_id = auth.uid() and l.client_id = goal_proposals.client_id
-      and l.status = 'active' and goal_proposals.created_at >= l.created_at
+      and l.status = 'active'
   ))
 );
 
@@ -56,7 +56,7 @@ $$;
 revoke execute on function public.curator_clients_snapshot(date) from public, anon;
 grant execute on function public.curator_clients_snapshot(date) to authenticated;
 
--- Previous proposals remain in the client's history but cannot resurface on re-link.
+-- Old proposals remain readable history; a new link does not make them actionable again.
 create or replace function public.my_goal_proposals()
 returns table (id bigint, curator_name text, created_at timestamptz, setting jsonb, note text)
 language sql security definer set search_path = public stable as $$

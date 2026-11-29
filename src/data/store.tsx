@@ -528,8 +528,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const access = (name: string): CuratorAccess => ({ name, code, linkedAt: today, share: { ...DEFAULT_SHARE }, premium: true });
       if (session.mode === 'cloud') {
         try {
-          const name = await linkCurator(code);
-          setData((cur) => ({ ...cur, curator: access(name), invite: undefined }));
+          await linkCurator(code);
+          // A returning client keeps the permissions stored on the previous link.
+          const link = await myCuratorLink();
+          setData((cur) => ({
+            ...cur,
+            curator: link ? { ...link, premium: true } : undefined,
+            invite: undefined,
+          }));
           return null;
         } catch (e) {
           const m = String((e as { message?: string })?.message || e);
