@@ -1,27 +1,41 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>Chill 2.0 — UX пилот Activity Balance</title>
 <style>
-:root{font:16px system-ui,-apple-system,Arial,sans-serif;color:#edfaf9;background:#071b23}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% 0,#135358,#082833 45%,#071a23 95%);min-height:100vh}button,input,textarea{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid #f3d180;outline-offset:2px}
-main{max-width:520px;margin:auto;padding:18px 16px 90px}.security{font-size:12px;line-height:1.45;color:#ffe7a6;background:#3c3524;border:1px solid #a38c4f;padding:13px;border-radius:13px;margin-bottom:18px}
-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:17px}header h1{margin:2px 0;font-size:29px}.brand{font-size:12px;letter-spacing:.11em;color:#6fe0ce;font-weight:800}.brand b{color:#f6ca70}
-.chip{padding:9px;border-radius:50%;background:#15414a;color:#a4e1d7;font-weight:bold}
-.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.modes{display:flex;gap:5px;margin:0 0 19px}.modes button{flex:1;min-height:42px;background:#183941;color:#d7eae9;border:1px solid #34656b;border-radius:10px;padding:6px;font-size:12px}.modes button.on{background:#20645f;border-color:#64dbb8}
-.panel{border-radius:21px;background:linear-gradient(145deg,#164b52,#102c35);border:1px solid #3e7073;padding:20px}.panel h2{font-size:32px;margin:10px 0}.delta{font-size:15px;color:#80e9b7}.chart{width:100%;height:115px;margin-top:10px}.dim{color:#adc9cc}.small{font-size:12px}.overline{font-size:11px;color:#6bdac7;font-weight:800;letter-spacing:.12em}
-.notice{background:#12343d;border:1px solid #2d5961;border-radius:15px;padding:15px;margin:12px 0 22px;line-height:1.5}.notice p{margin:7px 0 0;color:#ccdedf;font-size:14px}
-h3{font-size:19px;margin:12px 0}.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tile{background:#15343d;color:#f3ffff;border:1px solid #2b545b;border-radius:15px;padding:15px;text-align:left;min-height:107px}.tile small{display:block;color:#acd0cd;margin-bottom:10px}.tile strong{font-size:20px}.tile em{display:block;color:#8dc8b9;font-style:normal;font-size:11px;margin-top:8px}
-.line{border-bottom:1px solid #32565d;padding:17px 2px;color:#dceeee}
-.primary{width:100%;background:linear-gradient(90deg,#35d9c7,#8de6ad);border:0;color:#063632;font-size:17px;font-weight:800;padding:17px;border-radius:15px;margin-top:18px;min-height:56px;box-shadow:0 9px 25px #13ccab33}
-.secondary{width:100%;background:#204550;border:1px solid #3b6970;color:#d8f0ed;font-weight:600;padding:13px;border-radius:13px;margin-top:9px}
-.back{background:transparent;border:0;color:#9ce2d4;padding:12px 0;font-weight:700}.item{display:flex;width:100%;align-items:center;justify-content:space-between;text-align:left;background:#14343e;color:white;border:1px solid #32545e;border-radius:15px;padding:16px;margin:10px 0;min-height:76px}.item b{display:block}.item small{display:block;color:#accad0;margin-top:5px;font-size:12px}.icon{background:#23505a;padding:9px;border-radius:10px;margin-right:11px}.field{display:block;margin:16px 0;font-size:14px;color:#d1e5e6}.field input,.field textarea{display:block;background:#f0f6f6;color:#0a2a32;border:1px solid #abc5c9;border-radius:11px;width:100%;padding:14px;margin-top:8px;min-height:49px;font-size:18px}.field textarea{min-height:84px}
-.tip{color:#abcbd0;font-size:13px;line-height:1.5}.steps{display:flex;gap:6px;margin:15px 0}.steps i{flex:1;background:#31575d;height:5px;border-radius:5px}.steps i.on{background:#64dcc6}.example{background:#20454f;border-radius:14px;padding:14px;line-height:1.8;font-size:13px}.error{background:#503036;border:1px solid #d38f87;color:#ffe3dc;border-radius:12px;padding:12px;margin:10px 0;font-size:13px}.success{background:#174537;border:1px solid #45bfa4;color:#c9f5e1;border-radius:12px;padding:12px;margin:10px 0;font-size:13px}
-.screen{display:none}.screen.active{display:block}.footer{border-top:1px solid #34616a;margin-top:30px;padding-top:15px;text-align:center;color:#abc4c8;font-size:12px}#toast{min-height:20px;color:#90dbb6;text-align:center;font-size:12px}
+:root{color-scheme:light;--bg:#F3F5F8;--card:#FFFFFF;--cardBorder:rgba(17,24,32,0.08);--text:#111820;--muted:#5B6B7B;--line:rgba(17,24,32,0.08);--input:#F3F5F8;--blue:#1F7BC4;--green:#1C9455;--amber:#B8720B;--red:#D23A4E;--teal:#12918B;--violet:#6252D1;--onAccent:#FFFFFF}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#080B10;--card:#111820;--cardBorder:rgba(255,255,255,0.08);--text:#ECF2F7;--muted:#8A9CAD;--line:rgba(255,255,255,0.08);--input:#0B1118;--blue:#4FA8E8;--green:#3ECF7E;--amber:#F0A93B;--red:#EF5D6F;--teal:#3ED9D1;--violet:#8B7CF0;--onAccent:#080B10}}
+
+:root{font:16px system-ui,-apple-system,Arial,sans-serif;color:var(--text);background:var(--bg)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);min-height:100vh}button,input,textarea{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+main{max-width:520px;margin:auto;padding:18px 16px 90px}.security{font-size:12px;line-height:1.45;color:var(--text);background:var(--card);border:1px solid var(--amber);padding:13px;border-radius:13px;margin-bottom:18px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:17px}header h1{margin:2px 0;font-size:29px}.brand{font-size:12px;letter-spacing:.11em;color:var(--text);font-weight:800}.brand b{color:var(--amber)}
+.chip{padding:9px;border-radius:50%;background:var(--input);color:var(--amber);font-weight:bold}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.modes{display:flex;gap:5px;margin:0 0 19px}.modes button{flex:1;min-height:42px;background:var(--input);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:6px;font-size:12px}.modes button.on{background:var(--card);border-color:var(--amber)}
+.panel{border-radius:21px;background:var(--card);border:1px solid var(--cardBorder);padding:20px}.panel h2{font-size:32px;margin:10px 0}.delta{font-size:15px;color:var(--green)}.chart{width:100%;height:auto;margin-top:10px}.dim{color:var(--muted)}.small{font-size:12px}.overline{font-size:11px;color:var(--amber);font-weight:800;letter-spacing:.12em}
+.notice{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:15px;margin:12px 0 22px;line-height:1.5}.notice p{margin:7px 0 0;color:var(--muted);font-size:14px}
+h3{font-size:19px;margin:12px 0}.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tile{background:var(--card);color:var(--text);border:1px solid var(--cardBorder);border-radius:15px;padding:15px;text-align:left;min-height:107px}.tile small{display:block;color:var(--muted);margin-bottom:10px}.tile strong{font-size:20px}.tile em{display:block;color:var(--muted);font-style:normal;font-size:11px;margin-top:8px}
+.line{border-bottom:1px solid var(--line);padding:17px 2px;color:var(--text)}
+.primary{width:100%;background:var(--amber);border:0;color:var(--onAccent);font-size:17px;font-weight:800;padding:17px;border-radius:15px;margin-top:18px;min-height:56px}
+.secondary{width:100%;background:var(--input);border:1px solid var(--cardBorder);color:var(--text);font-weight:600;padding:13px;border-radius:13px;margin-top:9px}
+.back{background:transparent;border:0;color:var(--amber);padding:12px 0;font-weight:700}.item{display:flex;width:100%;align-items:center;justify-content:space-between;text-align:left;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:15px;padding:16px;margin:10px 0;min-height:76px}.item b{display:block}.item small{display:block;color:var(--muted);margin-top:5px;font-size:12px}.icon{background:var(--input);padding:9px;border-radius:10px;margin-right:11px}.field{display:block;margin:16px 0;font-size:14px;color:var(--text)}.field input,.field textarea{display:block;background:var(--input);color:var(--text);border:1px solid var(--cardBorder);border-radius:11px;width:100%;padding:14px;margin-top:8px;min-height:49px;font-size:18px}.field textarea{min-height:84px}
+.tip{color:var(--muted);font-size:13px;line-height:1.5}.steps{display:flex;gap:6px;margin:15px 0}.steps i{flex:1;background:var(--line);height:5px;border-radius:5px}.steps i.on{background:var(--amber)}.example{background:var(--input);border-radius:14px;padding:14px;line-height:1.8;font-size:13px}.error{background:var(--card);border:1px solid var(--red);color:var(--text);border-radius:12px;padding:12px;margin:10px 0;font-size:13px}.success{background:var(--card);border:1px solid var(--green);color:var(--text);border-radius:12px;padding:12px;margin:10px 0;font-size:13px}
+.screen{display:none}.screen.active{display:block}.footer{border-top:1px solid var(--line);margin-top:30px;padding-top:15px;text-align:center;color:var(--muted);font-size:12px}#toast{min-height:20px;color:var(--green);text-align:center;font-size:12px}
+
+.chart-key{display:flex;flex-wrap:wrap;gap:8px 15px;margin:8px 0;color:var(--text);font-size:12px}
+.chart-key[hidden]{display:none}
+.chart-key span::before{content:"";display:inline-block;width:18px;margin-right:6px;vertical-align:middle;border-top:3px solid var(--blue)}
+.chart-key .fat::before{border-top:3px dashed var(--teal)}
+.chart text{font-size:10px;fill:var(--muted)}
+.chart line{stroke:var(--line)}
+.chart polyline{fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.chart .weight{stroke:var(--blue)}
+.chart .fat{stroke:var(--teal);stroke-dasharray:4 3}
 </style></head>
 <body><main><div class="security"><b>CHILL 2.0 · ТОЛЬКО UX-ПИЛОТ</b><br>Все примеры вымышлены. Нет запросов к Supabase и другим сервисам, выбора реального файла, авторизации или сохранения. Данные исчезают при обновлении страницы.</div>
 <header><div><div class="brand">ACTIVITY <b>BALANCE</b></div><h1>Chill 2.0</h1></div><div class="chip">AB</div></header>
 <div class="modes"><button class="on" data-mode="full">Есть история</button><button data-mode="few">Мало данных</button><button data-mode="none">Первый вход</button></div>
-<section id="home" class="screen active"><div class="overline">ТВОЙ ПРОГРЕСС</div><div class="panel" style="margin-top:10px"><div class="small dim">Вес · последние 14 дней</div><h2 id="hero">76,5 кг <span class="delta">−0,7 кг</span></h2>
-<svg id="chart" class="chart" viewBox="0 0 320 100" aria-label="Условная динамика веса"><defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#42d4c6" stop-opacity=".3"/><stop offset="1" stop-color="#42d4c6" stop-opacity="0"/></linearGradient></defs><path fill="url(#fill)" d="M0 15L28 28L57 21L85 38L114 32L142 47L172 44L200 60L228 54L256 74L286 66L320 80L320 100H0Z"/><path fill="none" stroke="#52d8ca" stroke-width="3" stroke-linecap="round" d="M0 15L28 28L57 21L85 38L114 32L142 47L172 44L200 60L228 54L256 74L286 66L320 80"/></svg><div id="chartnote" class="small dim">Динамика веса на примере синтетических данных</div></div>
+<section id="home" class="screen active"><div class="overline">ТВОЙ ПРОГРЕСС</div><div class="panel" style="margin-top:10px"><div class="small dim">Вес и процент жира · последние 14 дней</div><h2 id="hero">76,5 кг <span class="delta">−0,7 кг</span></h2>
+<div id="chartkey" class="chart-key"><span>Вес, кг</span><span class="fat">Жир, %</span></div>
+<svg id="chart" class="chart" viewBox="0 0 320 150" role="img" aria-label="Учебная динамика веса и процента жира"></svg><div id="chartnote" class="small dim">Динамика веса на примере синтетических данных</div></div>
 <div class="notice"><b>✦ Коротко о прогрессе</b><p id="insight">По демонстрационной истории вес снижается. Продолжай наблюдение.</p></div>
 <div class="panel" style="margin-top:12px">
   <h3 style="margin-top:0">Прогноз достижения цели</h3>
@@ -45,6 +59,44 @@ const sampleGoal = 74;
 const sampleDate = '2026-11-27';
 const sampleStartWeight = 77.2;
 const sampleSpan = 14;
+const sampleWeights = [[0, 77.2], [2, 77.1], [4, 77.2], [6, 76.9], [8, 77], [10, 76.7], [12, 76.8]];
+const sampleFat = [[0, 24.8], [7, 24.6], [14, 24.2]];
+const chartNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
+
+function renderChart(weight) {
+  const available = mode === 'full' && weight != null;
+  $('chart').style.display = available ? 'block' : 'none';
+  $('chartkey').hidden = !available;
+  $('chartnote').textContent = available
+    ? 'Вес — левая шкала, жир — правая. Последний замер жира: 24,2%.'
+    : 'Динамика появится, когда будут замеры за разные даты.';
+  if (!available) return;
+
+  const weights = [...sampleWeights, [sampleSpan, weight]];
+  const left = 39;
+  const right = 280;
+  const top = 15;
+  const bottom = 120;
+  const toX = day => left + (right - left) * day / sampleSpan;
+  const scale = points => {
+    const values = points.map(([, value]) => value);
+    const low = Math.floor((Math.min(...values) - 0.1) * 2) / 2;
+    const high = Math.ceil((Math.max(...values) + 0.1) * 2) / 2;
+    return { low, high, y: value => bottom - (bottom - top) * (value - low) / (high - low) };
+  };
+  const weightAxis = scale(weights);
+  const fatAxis = scale(sampleFat);
+  const line = (name, points, axis) =>
+    '<polyline class="' + name + '" points="' + points.map(([day, value]) => toX(day) + ',' + axis.y(value)).join(' ') + '"/>';
+  const ticks = (axis, x, anchor) => [axis.high, (axis.high + axis.low) / 2, axis.low]
+    .map(value => '<text x="' + x + '" y="' + (axis.y(value) + 3) + '" text-anchor="' + anchor + '">' + chartNumber.format(value) + '</text>')
+    .join('');
+  const grid = [top, (top + bottom) / 2, bottom]
+    .map(y => '<line x1="' + left + '" x2="' + right + '" y1="' + y + '" y2="' + y + '"/>').join('');
+  $('chart').innerHTML = grid + ticks(weightAxis, left - 5, 'end') + ticks(fatAxis, right + 5, 'start')
+    + line('weight', weights, weightAxis) + line('fat', sampleFat, fatAxis)
+    + '<text x="39" y="141">13 ноя</text><text x="280" y="141" text-anchor="end">27 ноя</text>';
+}
 
 function forecast(weight, goal, slope, date) {
   if (weight == null) return 'Добавь первый замер веса.';
@@ -69,7 +121,7 @@ function get(k){return Object.hasOwn(saved,k)?saved[k]:sample[mode][k]}
 function page(id){document.querySelectorAll('.screen').forEach(e=>e.classList.toggle('active',e.id===id));window.scrollTo(0,0)}
 function render(){let w=get('weight'),f=get('food'),s=get('steps'),v=get('feeling');let trend=mode==='full'&&!Object.hasOwn(saved,'weight');
 $('hero').innerHTML=w==null?'Пока нет замеров':Number(w).toLocaleString('ru-RU',{maximumFractionDigits:2})+' кг'+(trend?' <span class="delta">−0,7 кг</span>':'');
-$('chart').style.display=trend?'block':'none';$('chartnote').textContent=trend?'Демонстрационный тренд за 14 дней':mode==='full'?'Прогноз обновлён с учётом нового веса.': 'Для тренда нужны минимум два замера на разных датах';
+renderChart(w);
 $('insight').textContent=Object.keys(saved).length?'Демонстрационная запись обновлена. Вывод о тенденции требует историю за несколько дат.':sample[mode].insight;
 const slope = mode === 'full' && w != null ? (w - sampleStartWeight) / sampleSpan : null;
 $('forecast').textContent = 'Учебная цель: ' + sampleGoal + ' кг. ' + forecast(w, sampleGoal, slope, sampleDate);
