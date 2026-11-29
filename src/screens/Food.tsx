@@ -10,7 +10,7 @@ import { FOOD_BY_ID, FOODS, typicalPortion, type Food } from '../core/photo/food
 import { searchFoods } from '../core/photo/search';
 import { loadUsda, usdaFoods } from '../core/photo/usda';
 import { customFoodError, foodTotals, kcalMismatch, makeCustomFood, mealFromFoods, type CustomFoodInput, type PickedFood } from '../core/photo/custom';
-import { cleanBarcode, fetchOffProduct, OffError, searchOffProducts } from '../core/photo/off';
+import { cleanBarcode, fetchOffProduct, OffError, searchOffProducts, type OffSearchResult } from '../core/photo/off';
 import { applyFoodDays, type FoodDay } from '../core/importers';
 import { kcalMismatch as diaryKcalMismatch } from '../core/energy';
 import { MEAL_SLOTS, type DayEntry, type MealSlot } from '../core/types';
@@ -53,7 +53,7 @@ export function FoodScreen({ sel, meal: mealProp, onBack, chill }: {
   const [directEntry, setDirectEntry] = useState(false);
   const [info, setInfo] = useState('');
   // магазинные товары из Open Food Facts: ищем только по кнопке (лимит запросов у базы)
-  const [shop, setShop] = useState<{ q: string; items: Food[]; busy: boolean; err: string } | null>(null);
+  const [shop, setShop] = useState<(OffSearchResult & { q: string; busy: boolean; err: string }) | null>(null);
 
   // большая база USDA подгружается отдельным куском при открытии экрана
   const [usda, setUsda] = useState<Food[]>(usdaFoods());
@@ -70,11 +70,23 @@ export function FoodScreen({ sel, meal: mealProp, onBack, chill }: {
 
   const searchShop = async () => {
     const q = query.trim();
-    setShop({ q, items: [], busy: true, err: '' });
+    const empty = { q, foods: [], incomplete: [] };
+    setShop({ ...empty, busy: true, err: '' });
     try {
-      setShop({ q, items: await searchOffProducts(q, L.lang), busy: false, err: '' });
+      const digits = q.replace(/\s/g, '');
+      const results = /^\d{8,14}$/.test(digits)
+        ? { foods: [await fetchOffProduct(digits, L.lang)], incomplete: [] }
+        : await searchOffProducts(q, L.lang);
+      const existingCodes = new Set(hits.map(food => food.barcode).filter(Boolean));
+      setShop({
+        q,
+        foods: results.foods.filter(food => !existingCodes.has(food.barcode)),
+        incomplete: results.incomplete.filter(food => !existingCodes.has(food.barcode)),
+        busy: false,
+        err: '',
+      });
     } catch (e) {
-      setShop({ q, items: [], busy: false, err: C[e instanceof OffError ? e.code : 'network'] });
+      setShop({ ...empty, busy: false, err: C[e instanceof OffError ? e.code : 'network'] });
     }
   };
 
@@ -170,14 +182,21 @@ export function FoodScreen({ sel, meal: mealProp, onBack, chill }: {
             onRemove={food.source === 'user' || food.source === 'off' ? () => removeFood(food.id) : undefined}
           />
         ))}
-        {query.trim() && !hits.length ? <Note>{C.nothing}</Note> : null}
+        {query.trim() && !hits.length && shop?.q !== query.trim() ? <Note>{C.nothing}</Note> : null}
         {info ? <Note color={t.green}>{info}</Note> : null}
         {shop && shop.q === query.trim() && !shop.busy ? (
           <>
             <Gap h={6} />
-            <T muted size={12}>{shop.err || (shop.items.length ? C.shopFound : C.shopNothing)}</T>
-            {shop.items.map((food) => (
+            <T muted size={12}>{shop.err || (shop.foods.length || shop.incomplete.length ? C.shopFound : C.shopNothing)}</T>
+            {shop.foods.map((food) => (
               <FoodRow key={food.id} food={food} onPick={() => pick(food)} />
+            ))}
+            {shop.incomplete.slice(0, 5).map(({ name, barcode }) => (
+              <View key={barcode} style={{ borderBottomWidth: 1, borderColor: t.line, paddingVertical: 6 }}>
+                <T bold>{name}</T>
+                <T muted size={12}>{C.incomplete}</T>
+                <Btn small kind="link" title={C.ownTitle} onPress={() => { setOwn({ name, barcode }); setDirectEntry(true); }} testID="shopIncompleteFood" />
+              </View>
             ))}
           </>
         ) : null}
@@ -246,9 +265,8 @@ export function FoodScreen({ sel, meal: mealProp, onBack, chill }: {
       </Card>
       <BarcodeCard
         onFound={(food) => {
-          saveFood(food);
           pick(food);
-          setInfo(C.foundOff);
+          if (food.source === 'off') setInfo(C.foundOff);
         }}
         onMissing={(code) => setOwn({ name: '', barcode: code })}
       />
@@ -468,7 +486,7 @@ function BarcodeCard({ onFound, onMissing }: { onFound: (f: Food) => void; onMis
     const c = cleanBarcode(raw);
     setErr('');
     // уже искали — берём сохранённый, без сети
-    const saved = (data.customFoods || []).find((x) => x.barcode === c);
+    const saved = data.customFoods?.find((x) => x.barcode === c) ?? FOODS.find((x) => x.barcode === c);
     if (saved) return onFound(saved);
     setBusy(true);
     try {
@@ -477,7 +495,7 @@ function BarcodeCard({ onFound, onMissing }: { onFound: (f: Food) => void; onMis
     } catch (e) {
       const k = e instanceof OffError ? e.code : 'network';
       setErr(C[k]);
-      if (k === 'notFound') onMissing(c);
+      if (k === 'notFound' || k === 'incomplete') onMissing(c);
     } finally {
       setBusy(false);
     }

@@ -597,6 +597,7 @@ export const en: Dict = {
     noDetector: 'This browser cannot read barcodes from photos (Safari on iPhone, for example). Type the digits under the barcode.',
     notRead: 'Could not read the barcode in the photo. Shoot closer and straighter, or type the digits.',
     badCode: 'Looks like a typo in the number: check the digits under the barcode.',
+    incomplete: 'Nutrition data are incomplete. Enter the values from the label.',
     notFound: 'This product is not in Open Food Facts (or has no calories there). Add it as your own food: the barcode will be saved.',
     network: 'Cannot reach Open Food Facts. Check the internet or add the food manually.',
     shopSearch: '🛒 Search store products',

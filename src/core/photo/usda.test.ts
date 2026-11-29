@@ -51,4 +51,16 @@ describe('база USDA', () => {
     expect(a).toBe(b);
     expect(usdaFoods().length).toBe(usda.length);
   });
+
+  it('находит продукты из контрольных запросов и отличает общий продукт от марки', () => {
+    expect(ids('яичный желток')).toContain('usda_172184');
+    expect(ids('желток').every(id => all.find(food => food.id === id)?.name.includes('желток'))).toBe(true);
+    expect(ids('фейхоа')[0]).toBe('usda_168176');
+    expect(ids('говяжья голяшка').slice(0, 3)).toEqual(expect.arrayContaining(['usda_169441', 'usda_169442']));
+    expect(ids('овсяные хлопья сухие')[0]).toBe('oats_dry');
+    expect(ids('рис басмати')).toEqual(expect.arrayContaining(['basmati_tilda_dry', 'basmati_tilda_steamed']));
+    expect(ids('творог село зеленое')[0]).toBe('selo_zelenoe_tvorog_grain_5');
+    expect(ids('4607064311774')).toEqual(['selo_zelenoe_tvorog_grain_5']);
+    expect(ids('желток Окское')).toEqual([]);
+  });
 });

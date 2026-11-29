@@ -27,6 +27,17 @@
 - `user` — свой продукт пользователя (или куратора, поле `author`).
 - `off` — Open Food Facts по штрихкоду. Лицензия ODbL: в приложении подпись источника.
 
+Точные карточки маркировки из пилота:
+
+| ID | Источник КБЖУ |
+|---|---|
+| `basmati_tilda_dry` | [Tilda, сухой басмати](https://www.tilda.com/products/pure-basmati-rice/) |
+| `basmati_tilda_steamed` | [Tilda, готовый басмати с рисовым маслом](https://www.tilda.com/en-ie/products/pure-steamed-basmati-rice/) |
+| `selo_zelenoe_tvorog_grain_5` | [«Село Зелёное», творог 5% с сохранённой структурой зерна, 500 г](https://www.selo-zelenoe.ru/catalog/tvorog_s_sohranennoj_strukturoj_zerna_5_pr_500_g/) |
+
+Open Food Facts: поиск по названию использует [Search-a-licious](https://openfoodfacts.github.io/search-a-licious/users/ref-openapi/), точный поиск — API карточки по штрихкоду. Для добавления из результатов требуются название и все четыре значения КБЖУ.
+При неполных данных по штрихкоду открывается ручной ввод с исходным кодом.
+
 Значения внесены вручную. Тест `src/core/photo/catalog.test.ts` проверяет, что ккал сходятся с
 Б×4 + Ж×9 + У×4 (до 16 %, у низкокалорийных овощей до 25 %, алкоголь исключён), id уникальные,
 у всех есть английское название и источник.
