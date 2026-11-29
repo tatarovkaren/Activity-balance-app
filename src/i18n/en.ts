@@ -683,6 +683,7 @@ export const en: Dict = {
     importing: 'Importing…',
     importFailed: 'Could not import file. Please try again.',
     foodCatalog: 'Foods',
+    manualFood: 'Enter calories and macros',
     photo: 'Food photo',
     safeNote: 'All entries use the same diary. Change mode any time in Profile.',
     mismatchTitle: 'Check calories',

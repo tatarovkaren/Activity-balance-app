@@ -5,7 +5,7 @@ import { todayISO, type ISODate } from './src/core/dates';
 import type { MealSlot } from './src/core/types';
 import { StoreProvider, useStore } from './src/data/store';
 import { TextSizeProvider, ThemeProvider, useFs, useTheme } from './src/ui/theme';
-import { T } from './src/ui/kit';
+import { Btn, T } from './src/ui/kit';
 import { I18nProvider, useI18n } from './src/i18n';
 import { LoginScreen } from './src/screens/Login';
 import { DayScreen } from './src/screens/Day';
@@ -22,9 +22,9 @@ import { WikiScreen } from './src/screens/Wiki';
 import { OnboardingScreen } from './src/screens/Onboarding';
 import { reloadApp, useUpdateAvailable } from './src/ui/update';
 
-type Tab = 'day' | 'fact' | 'charts' | 'photo' | 'profile' | 'hand' | 'help' | 'wiki' | 'food' | 'ownFood';
+type Tab = 'day' | 'fact' | 'charts' | 'photo' | 'profile' | 'hand' | 'help' | 'wiki' | 'food' | 'foodPhoto';
 
-const TABS: { id: Exclude<Tab, 'hand' | 'help' | 'wiki' | 'food' | 'ownFood'>; icon: string }[] = [
+const TABS: { id: Exclude<Tab, 'hand' | 'help' | 'wiki' | 'food' | 'foodPhoto'>; icon: string }[] = [
   { id: 'day', icon: '◉' },
   { id: 'fact', icon: '⚖' },
   { id: 'charts', icon: '📈' },
@@ -96,11 +96,21 @@ function Shell() {
           <OnboardingScreen />
         ) : (
           <>
-            {tab === 'day' ? data.profile.uiMode === 'chill' ? <ChillDay sel={sel} setSel={setSel} openCharts={() => setTab('charts')} openPhoto={(m) => { setPhotoMeal(m); setTab('photo'); }} openFood={() => setTab('food')} openOwnFood={() => setTab('ownFood')} /> : <DayScreen sel={sel} setSel={setSel} openFact={() => setTab('fact')} openPhoto={(m) => { setPhotoMeal(m); setTab('photo'); }} openFood={() => setTab('food')} /> : null}
-            {tab === 'food' || tab === 'ownFood' ? <FoodScreen key={tab} sel={sel} startWithOwnForm={tab === 'ownFood'} onBack={() => setTab('day')} /> : null}
+            {tab === 'day' ? data.profile.uiMode === 'chill' ? <ChillDay sel={sel} setSel={setSel} openCharts={() => setTab('charts')} openFood={() => setTab('food')} /> : <DayScreen sel={sel} setSel={setSel} openFact={() => setTab('fact')} openPhoto={(m) => { setPhotoMeal(m); setTab('photo'); }} openFood={() => setTab('food')} /> : null}
+            {tab === 'food' ? (
+              <FoodScreen
+                sel={sel}
+                onBack={() => setTab('day')}
+                chill={data.profile.uiMode === 'chill' ? {
+                  setSel,
+                  openPhoto: (meal) => { setPhotoMeal(meal); setTab('foodPhoto'); },
+                } : undefined}
+              />
+            ) : null}
             {tab === 'fact' ? <FactScreen sel={sel} /> : null}
             {tab === 'charts' ? <ChartsScreen sel={sel} /> : null}
-            {tab === 'photo' ? <PhotoScreen key={photoMeal || 'any'} sel={sel} meal={photoMeal} onBack={() => setTab('day')} /> : null}
+            {tab === 'foodPhoto' ? <Btn small kind="link" title={'‹ ' + tx.chill.food} onPress={() => setTab('food')} testID="photoBackToFood" /> : null}
+            {tab === 'photo' || tab === 'foodPhoto' ? <PhotoScreen key={photoMeal || 'any'} sel={sel} meal={photoMeal} onBack={() => setTab('day')} /> : null}
             {tab === 'profile' ? <ProfileScreen openHand={() => setTab('hand')} openHelp={() => setTab('help')} openWiki={() => setTab('wiki')} /> : null}
             {tab === 'help' ? <HelpScreen onClose={() => setTab('profile')} /> : null}
             {tab === 'wiki' ? <WikiScreen onClose={() => setTab('profile')} /> : null}
@@ -115,7 +125,7 @@ function Shell() {
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: t.card, borderTopWidth: 1, borderColor: t.line }}>
           <View style={{ flexDirection: 'row', maxWidth: maxW, width: '100%', alignSelf: 'center' }}>
             {TABS.filter((x) => data.profile.uiMode !== 'chill' || x.id === 'day' || x.id === 'charts' || x.id === 'profile').map((x) => {
-              const on = tab === x.id || (x.id === 'day' && (tab === 'food' || tab === 'ownFood')) || (x.id === 'profile' && (tab === 'hand' || tab === 'help' || tab === 'wiki'));
+              const on = tab === x.id || (x.id === 'day' && (tab === 'food' || tab === 'foodPhoto')) || (x.id === 'profile' && (tab === 'hand' || tab === 'help' || tab === 'wiki'));
               return (
                 <Pressable
                   key={x.id}

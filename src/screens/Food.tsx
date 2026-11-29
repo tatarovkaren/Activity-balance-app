@@ -11,12 +11,16 @@ import { searchFoods } from '../core/photo/search';
 import { loadUsda, usdaFoods } from '../core/photo/usda';
 import { customFoodError, foodTotals, kcalMismatch, makeCustomFood, mealFromFoods, type CustomFoodInput, type PickedFood } from '../core/photo/custom';
 import { cleanBarcode, fetchOffProduct, OffError, searchOffProducts } from '../core/photo/off';
-import { MEAL_SLOTS, type MealSlot } from '../core/types';
+import { applyFoodDays, type FoodDay } from '../core/importers';
+import { kcalMismatch as diaryKcalMismatch } from '../core/energy';
+import { MEAL_SLOTS, type DayEntry, type MealSlot } from '../core/types';
 import { useStore } from '../data/store';
 import { Btn, Card, Fields, Gap, Note, NumField, Row, Seg, T, TextField } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 import { canDetectBarcode, detectBarcode } from '../ui/barcode';
-import { foodName, useI18n, type I18n } from '../i18n';
+import { importFatSecretFile } from '../ui/fatsecret';
+import { importSummaryText } from '../ui/format';
+import { errorText, foodName, useI18n, type I18n } from '../i18n';
 import { mealByTime } from './Photo';
 
 /** Что показать без запроса: самые частые продукты дневника. */
@@ -29,7 +33,12 @@ export function displayName(L: I18n, f: Food): string {
   return f.fdcId && L.lang !== 'ru' ? f.nameEn || f.name : f.name;
 }
 
-export function FoodScreen({ sel, meal: mealProp, onBack, startWithOwnForm }: { sel: ISODate; meal?: MealSlot; onBack?: () => void; startWithOwnForm?: boolean }) {
+export function FoodScreen({ sel, meal: mealProp, onBack, chill }: {
+  sel: ISODate;
+  meal?: MealSlot;
+  onBack?: () => void;
+  chill?: { setSel: (day: ISODate) => void; openPhoto: (meal: MealSlot) => void };
+}) {
   const t = useTheme();
   const L = useI18n();
   const { tx, f } = L;
@@ -40,8 +49,8 @@ export function FoodScreen({ sel, meal: mealProp, onBack, startWithOwnForm }: { 
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<PickedFood[]>([]);
   const [done, setDone] = useState<number | null>(null);
-  const [own, setOwn] = useState<OwnDraft | null>(startWithOwnForm ? {} : null);
-  const [directEntry, setDirectEntry] = useState(!!startWithOwnForm);
+  const [own, setOwn] = useState<OwnDraft | null>(null);
+  const [directEntry, setDirectEntry] = useState(false);
   const [info, setInfo] = useState('');
   // магазинные товары из Open Food Facts: ищем только по кнопке (лимит запросов у базы)
   const [shop, setShop] = useState<{ q: string; items: Food[]; busy: boolean; err: string } | null>(null);
@@ -96,7 +105,6 @@ export function FoodScreen({ sel, meal: mealProp, onBack, startWithOwnForm }: { 
   const closeOwnForm = () => {
     setOwn(null);
     setDirectEntry(false);
-    if (directEntry) onBack?.();
   };
   const ownForm = own ? (
     <OwnFoodForm
@@ -134,7 +142,17 @@ export function FoodScreen({ sel, meal: mealProp, onBack, startWithOwnForm }: { 
 
   return (
     <View>
-      <Title />
+      {chill ? (
+        <>
+          <T size={22} bold>{tx.chill.food}</T>
+          <ChillFoodActions
+            sel={sel}
+            setSel={chill.setSel}
+            onOwn={() => { setOwn({ name: query.trim() }); setDirectEntry(true); }}
+            onPhoto={() => chill.openPhoto(meal)}
+          />
+        </>
+      ) : <Title />}
       <Card title={C.mealFor(f.dm(sel))} accent={t.amber}>
         <Seg<MealSlot> value={meal} onChange={setMeal} options={MEAL_SLOTS.map((m) => ({ v: m, label: tx.meals[m] }))} testID="foodMeal" />
       </Card>
@@ -168,7 +186,7 @@ export function FoodScreen({ sel, meal: mealProp, onBack, startWithOwnForm }: { 
           {query.trim().length >= 2 ? (
             <Btn small title={shop?.busy ? C.finding : C.shopSearch} onPress={searchShop} disabled={!!shop?.busy} testID="shopSearch" />
           ) : null}
-          <Btn small title={C.own} onPress={() => setOwn({ name: query.trim() })} testID="ownFood" />
+          {chill ? null : <Btn small title={C.own} onPress={() => setOwn({ name: query.trim() })} testID="ownFood" />}
         </Row>
       </Card>
 
@@ -237,6 +255,119 @@ export function FoodScreen({ sel, meal: mealProp, onBack, startWithOwnForm }: { 
 
       <T muted size={11}>{C.sourcesNote}</T>
     </View>
+  );
+}
+
+type NutritionDraft = Pick<DayEntry, 'kcal' | 'protein' | 'fat' | 'carbs'>;
+
+function nutritionDraft(entry: DayEntry = {}): NutritionDraft {
+  return { kcal: entry.kcal, protein: entry.protein, fat: entry.fat, carbs: entry.carbs };
+}
+
+function ChillFoodActions({ sel, setSel, onOwn, onPhoto }: {
+  sel: ISODate;
+  setSel: (day: ISODate) => void;
+  onOwn: () => void;
+  onPhoto: () => void;
+}) {
+  const L = useI18n();
+  const { tx, f } = L;
+  const C = tx.chill;
+  const t = useTheme();
+  const { data: { days }, replaceDays, setDay } = useStore();
+  const [draft, setDraft] = useState<NutritionDraft | null>(null);
+  const [invalid, setInvalid] = useState(false);
+  const [importReview, setImportReview] = useState<{ days: FoodDay[]; skipped: number } | null>(null);
+  const [importMsg, setImportMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const [importing, setImporting] = useState(false);
+  const mismatch = draft && diaryKcalMismatch({ ...draft, kcalManual: draft.kcal != null });
+
+  const importFile = async () => {
+    if (importing) return;
+    setImporting(true);
+    try {
+      const result = await importFatSecretFile();
+      if (!result) return;
+      if (!result.ok) return setImportMsg({ text: errorText(L, result.error), ok: false });
+      if (!result.days.length) return setImportMsg({ text: C.importFailed, ok: false });
+      setImportReview(result);
+      setImportMsg(null);
+    } catch {
+      setImportMsg({ text: C.importFailed, ok: false });
+    } finally {
+      setImporting(false);
+    }
+  };
+  const newFoodDays = importReview?.days.filter(({ date }) =>
+    Object.values(nutritionDraft(days[date])).every(value => value == null),
+  ) ?? [];
+  const confirmImport = () => {
+    if (!importReview || !newFoodDays.length) return;
+    const skipped = importReview.skipped + importReview.days.length - newFoodDays.length;
+    const merged = applyFoodDays(days, newFoodDays, skipped);
+    replaceDays(merged.days);
+    const target = newFoodDays.length === 1 ? newFoodDays[0].date : sel;
+    if (target !== sel) setSel(target);
+    setDraft(previous => previous ? nutritionDraft(merged.days[target]) : null);
+    setInvalid(false);
+    setImportMsg({ text: importSummaryText(L, merged), ok: true });
+    setImportReview(null);
+  };
+  const saveManual = () => {
+    if (!draft) return;
+    if (Object.values(draft).some(value => value != null && (!Number.isFinite(value) || value < 0 || value > 12000))) {
+      setInvalid(true);
+      return;
+    }
+    setDay(sel, { ...draft, kcalManual: draft.kcal != null });
+    setDraft(null);
+  };
+
+  return (
+    <Card>
+      <Row>
+        <Btn small title={tx.catalog.ownTitle} onPress={onOwn} testID="chillOwnFood" />
+        <Btn small title={importing ? C.importing : C.importFs} onPress={importFile} disabled={importing} testID="chillImportFsDialog" />
+        <Btn small title={C.photo} onPress={onPhoto} testID="chillFoodPhoto" />
+      </Row>
+      {draft ? null : <Btn small kind="link" title={C.manualFood} onPress={() => { setInvalid(false); setDraft(nutritionDraft(days[sel])); }} testID="chillManualFood" />}
+      {importReview ? (
+        <Card title={C.importReview} accent={t.blue}>
+          <T>{f.dm(importReview.days[0].date)} – {f.dm(importReview.days[importReview.days.length - 1].date)}</T>
+          <T>{C.importCounts(newFoodDays.length, importReview.days.length - newFoodDays.length)}</T>
+          <Gap h={6} />
+          <Row>
+            <Btn kind="solid" title={C.save} disabled={!newFoodDays.length} onPress={confirmImport} testID="chillConfirmImport" />
+            <Btn title={C.cancel} onPress={() => setImportReview(null)} />
+          </Row>
+        </Card>
+      ) : null}
+      {importMsg ? <T size={12} color={importMsg.ok ? t.green : t.red} testID="chillImportResult">{importMsg.text}</T> : null}
+      {draft ? (
+        <>
+          <Gap h={10} />
+          <Fields>
+            <NumField label={C.calories} value={draft.kcal} digits={0} onChange={kcal => setDraft({ ...draft, kcal })} testID="chillKcalInput" />
+            <NumField label={C.protein} value={draft.protein} digits={1} onChange={protein => setDraft({ ...draft, protein })} />
+            <NumField label={C.fat} value={draft.fat} digits={1} onChange={fat => setDraft({ ...draft, fat })} />
+            <NumField label={C.carbs} value={draft.carbs} digits={1} onChange={carbs => setDraft({ ...draft, carbs })} />
+          </Fields>
+          <T muted size={12}>{C.foodNote}</T>
+          {mismatch ? (
+            <View style={{ borderColor: t.amber, borderWidth: 1, borderRadius: 10, padding: 10, marginTop: 8 }} testID="chillDraftKcalMismatch">
+              <T color={t.amber}>{tx.day.food.mismatch(f.int(mismatch.kcal), f.int(mismatch.macro), (mismatch.diff > 0 ? '+' : '−') + f.int(Math.abs(mismatch.diff)))}</T>
+              <Btn small title={tx.day.food.recalc(f.int(mismatch.macro))} onPress={() => setDraft({ ...draft, kcal: undefined })} testID="chillDraftKcalRecalc" />
+            </View>
+          ) : null}
+          {invalid ? <T size={12} color={t.red}>{C.invalidValue}</T> : null}
+          <Gap h={6} />
+          <Row>
+            <Btn kind="solid" title={C.save} onPress={saveManual} testID="chillSaveNutrition" />
+            <Btn title={C.cancel} onPress={() => setDraft(null)} />
+          </Row>
+        </>
+      ) : null}
+    </Card>
   );
 }
 
