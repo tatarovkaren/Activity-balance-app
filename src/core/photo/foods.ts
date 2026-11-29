@@ -133,6 +133,8 @@ export const CORE: Food[] = FOOD_CATEGORIES.flatMap((category) =>
     if (x.piece) food.piece = x.piece;
     if (x.oily) food.oily = true;
     if (x.aliases) food.aliases = x.aliases;
+    if (x.barcode) food.barcode = x.barcode;
+    if (x.brand) food.brand = x.brand;
     return food;
   }),
 );

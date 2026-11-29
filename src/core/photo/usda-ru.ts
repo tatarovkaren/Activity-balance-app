@@ -204,8 +204,22 @@ export const PARTS: Record<string, string> = {
 export function ruFromUsda(desc: string): string | null {
   const parts = desc.split(',').map((x) => x.trim()).filter(Boolean);
   if (!parts.length) return null;
-  const head = HEADS[parts[0].toLowerCase()];
+  const group = parts.shift()!.toLowerCase();
+  const subtype = parts[0]?.toLowerCase();
+  let head = HEADS[group];
+  if (group === 'egg' && (subtype === 'yolk' || subtype === 'white')) {
+    head = subtype === 'yolk' ? 'Яичный желток' : 'Яичный белок';
+    parts.shift();
+  } else if (group === 'beef' && subtype === 'shank crosscuts') {
+    head = 'Говяжья голяшка';
+    parts.shift();
+  } else if (group === 'oil' && subtype === 'sunflower') {
+    head = 'Масло подсолнечное';
+    parts.shift();
+  } else if (group === 'feijoa') {
+    return 'Фейхоа (сырой плод)';
+  }
   if (!head) return null;
-  const rest = parts.slice(1).map((p) => PARTS[p.toLowerCase()] || p.toLowerCase());
+  const rest = parts.map((p) => p.toLowerCase()).map(p => p === 'pasteurized' ? 'пастеризованный' : PARTS[p] || p);
   return [head, ...rest].join(', ');
 }

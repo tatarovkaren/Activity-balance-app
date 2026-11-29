@@ -4,7 +4,7 @@ import { dayDiff, shiftDate, todayISO, ageAt, type ISODate } from '../core/dates
 import { bodyFatNorm, carriedMeasure, extraMeasureKeys, measureHint, missingFatFields, navyBodyFat } from '../core/body';
 import { classifyWorkout, KCAL_PER_KG, kcalMismatch, macroKcal } from '../core/energy';
 import { applyFoodDays } from '../core/importers';
-import { ANOMALY_REASONS, MEAL_SLOTS, type AnomalyReason, type MealSlot } from '../core/types';
+import { ANOMALY_REASONS, MEAL_SLOTS, type AnomalyReason } from '../core/types';
 import { useStore } from '../data/store';
 import { useDerived } from '../data/derived';
 import { Bar, Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, TextField, Fields } from '../ui/kit';
@@ -34,14 +34,11 @@ export function DayScreen({
   sel,
   setSel,
   openFact,
-  openPhoto,
   openFood,
 }: {
   sel: ISODate;
   setSel: (d: ISODate) => void;
   openFact: () => void;
-  /** «Сфотографировать» в приёме пищи: экран фото с выбранным приёмом. */
-  openPhoto?: (meal?: MealSlot) => void;
   /** Добавить продукт из справочника (ручной ввод). */
   openFood?: () => void;
 }) {
@@ -52,7 +49,6 @@ export function DayScreen({
   const { dm, int } = f;
   const kg = f.num;
   const { data, session, setDay, clearDay, replaceDays, setKeep, removeMeal } = useStore();
-  const [askMeal, setAskMeal] = useState(false);
   const { profile, days, keep } = data;
   const e = days[sel] || {};
   const d = useDerived(profile, days, keep, sel);
@@ -252,19 +248,8 @@ export function DayScreen({
       <Card title={D.food.title} accent={t.amber} right={score ? <DayLabel s={score} testID="dayLabel" /> : null}>
         <Row gap={6} style={{ marginBottom: 10 }}>
           {openFood ? <Btn small kind="solid" title={D.food.addFood} onPress={openFood} testID="addFood" /> : null}
-          {openPhoto ? <Btn small kind="solid" title={D.food.photo} onPress={() => setAskMeal(!askMeal)} testID="photoMeal" /> : null}
           <Btn small title={D.food.importFs} onPress={importCsv} testID="importCsv" />
         </Row>
-        {askMeal && openPhoto ? (
-          <View style={{ marginBottom: 10, gap: 6 }}>
-            <T muted size={12}>{D.food.whichMeal}</T>
-            <Row gap={6}>
-              {MEAL_SLOTS.map((m) => (
-                <Btn key={m} small kind="solid" title={'📷 ' + tx.meals[m]} onPress={() => openPhoto(m)} testID={'photoMeal-' + m} />
-              ))}
-            </Row>
-          </View>
-        ) : null}
         <NumField big label={D.food.kcal} value={kcalShown} onChange={(v) => set({ kcal: v == null ? undefined : Math.round(v), kcalManual: v != null })} placeholder="0" testID="kcal" />
         {score ? <ScoreRow m={score.kcal} kind="kcal" unit={tx.common.kcal} testID="kcalScore" /> : null}
         <Gap h={6} />
