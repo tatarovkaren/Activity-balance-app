@@ -23,6 +23,10 @@ h3{font-size:19px;margin:12px 0}.tiles{display:grid;grid-template-columns:1fr 1f
 <section id="home" class="screen active"><div class="overline">ТВОЙ ПРОГРЕСС</div><div class="panel" style="margin-top:10px"><div class="small dim">Вес · последние 14 дней</div><h2 id="hero">76,5 кг <span class="delta">−0,7 кг</span></h2>
 <svg id="chart" class="chart" viewBox="0 0 320 100" aria-label="Условная динамика веса"><defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#42d4c6" stop-opacity=".3"/><stop offset="1" stop-color="#42d4c6" stop-opacity="0"/></linearGradient></defs><path fill="url(#fill)" d="M0 15L28 28L57 21L85 38L114 32L142 47L172 44L200 60L228 54L256 74L286 66L320 80L320 100H0Z"/><path fill="none" stroke="#52d8ca" stroke-width="3" stroke-linecap="round" d="M0 15L28 28L57 21L85 38L114 32L142 47L172 44L200 60L228 54L256 74L286 66L320 80"/></svg><div id="chartnote" class="small dim">Динамика веса на примере синтетических данных</div></div>
 <div class="notice"><b>✦ Коротко о прогрессе</b><p id="insight">По демонстрационной истории вес снижается. Продолжай наблюдение.</p></div>
+<div class="panel" style="margin-top:12px">
+  <h3 style="margin-top:0">Прогноз достижения цели</h3>
+  <div id="forecast" class="small" aria-live="polite"></div>
+</div>
 <div class="row"><h3>Сегодня</h3><span class="dim small" id="count">Заполнено 4 показателя</span></div>
 <div class="tiles"><button class="tile" data-action="food"><small>◉ Питание</small><strong id="food">1 781 ккал</strong><em>Нажми для изменения</em></button><button class="tile" data-action="activity"><small>↗ Шаги</small><strong id="steps">8 777</strong><em>Нажми для изменения</em></button></div>
 <div class="line row"><span>♡ Самочувствие</span><strong id="feeling">8/10</strong></div>
@@ -31,18 +35,44 @@ h3{font-size:19px;margin:12px 0}.tiles{display:grid;grid-template-columns:1fr 1f
 <section id="menu" class="screen"><button class="back" data-go="home">← Назад</button><h2>Что добавить?</h2><p class="tip">Выбирай только нужное. Остальные поля необязательны.</p>
 <button class="item" data-action="weight"><span><b>⚖ Вес</b><small>Одно число</small></span>›</button><button class="item" data-action="food"><span><b>◉ Питание</b><small>FatSecret, фото или вручную</small></span>›</button><button class="item" data-action="activity"><span><b>↗ Активность</b><small>Шаги</small></span>›</button><button class="item" data-action="measure"><span><b>◎ Замеры тела</b><small>Талия, шея, бёдра и другие</small></span>›</button><button class="item" data-action="feeling"><span><b>♡ Самочувствие</b><small>Оценка и комментарий</small></span>›</button></section>
 <section id="form" class="screen"><button class="back" data-go="menu">← Назад к выбору</button><h2 id="formtitle">Вес</h2><p class="tip">Демо · 27 ноября. Ничего не сохраняется.</p><div id="fields"></div><div id="err" class="error" hidden></div><button id="save" class="primary">Сохранить в макете</button><button class="secondary" data-go="home">Отмена</button></section>
-<section id="import" class="screen"><button class="back" data-go="form">← Назад</button><h2>FatSecret: просто по шагам</h2><p class="tip">Это только интерактивная демонстрация. Реальные файлы не выбираются и не загружаются.</p><div class="steps"><i class="on"></i><i></i><i></i></div><div id="importbody"></div><div id="importmessage"></div><button class="primary" id="next">Далее</button><button class="secondary" data-go="home">Вернуться на главную</button></section>
+<section id="import" class="screen"><button class="back" data-go="form">← Назад</button><h2>FatSecret: просто по шагам</h2><p class="tip">Это только интерактивная демонстрация. Реальные файлы не выбираются и не загружаются.</p><div class="steps"><i class="on"></i><i></i><i></i></div><div id="importbody"></div><div id="importmessage"></div><button class="primary" id="next">Далее</button><button class="secondary" id="importBack" hidden>Предыдущий шаг</button><button class="secondary" data-go="home">Вернуться на главную</button></section>
 <div class="footer">Главная · История · Профиль — в настоящем приложении<br><span id="toast"></span></div></main>
 <script>
 (()=>{'use strict';
-const $=id=>document.getElementById(id);let mode='full',action='weight',importStep=0,example='good',saved={},conflict=false;
+const $=id=>document.getElementById(id);let mode='full',action='weight',importStep=0,example=null,saved={},conflict=false;
 const sample={full:{weight:76.5,food:1781,steps:8777,feeling:8,insight:'По демонстрационной истории вес снижается. Продолжай наблюдение.'},few:{weight:76.5,food:null,steps:null,feeling:8,insight:'Есть первый вес, но для достоверной динамики нужны измерения в разные дни.'},none:{weight:null,food:null,steps:null,feeling:null,insight:'Начни с одного замера веса. Другие показатели необязательны.'}};
+const sampleGoal = 74;
+const sampleDate = '2026-11-27';
+const sampleStartWeight = 77.2;
+const sampleSpan = 14;
+
+function forecast(weight, goal, slope, date) {
+  if (weight == null) return 'Добавь первый замер веса.';
+  const remaining = goal - weight;
+  if (Math.abs(remaining) < 0.1) return 'Цель достигнута.';
+  if (slope == null) return 'Для прогноза нужны замеры за несколько дней.';
+  const weeklyPace = slope * 7;
+  if (Math.sign(weeklyPace) !== Math.sign(remaining) || Math.abs(weeklyPace) < 0.05) {
+    return 'Текущая динамика пока не ведёт к цели.';
+  }
+  const days = Math.max(1, Math.round(remaining / slope));
+  if (days > 730) return 'При таком темпе прогноз выходит за пределы двух лет.';
+  const estimate = new Date(date + 'T00:00:00Z');
+  estimate.setUTCDate(estimate.getUTCDate() + days);
+  const label = estimate.toLocaleDateString('ru-RU', {
+    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+  });
+  return 'Ориентир — ' + label + ', если текущий темп сохранится.';
+}
+
 function get(k){return Object.hasOwn(saved,k)?saved[k]:sample[mode][k]}
 function page(id){document.querySelectorAll('.screen').forEach(e=>e.classList.toggle('active',e.id===id));window.scrollTo(0,0)}
 function render(){let w=get('weight'),f=get('food'),s=get('steps'),v=get('feeling');let trend=mode==='full'&&!Object.hasOwn(saved,'weight');
 $('hero').innerHTML=w==null?'Пока нет замеров':Number(w).toLocaleString('ru-RU',{maximumFractionDigits:2})+' кг'+(trend?' <span class="delta">−0,7 кг</span>':'');
-$('chart').style.display=trend?'block':'none';$('chartnote').textContent=trend?'Демонстрационный тренд за 14 дней':'Для тренда нужны минимум два замера на разных датах';
+$('chart').style.display=trend?'block':'none';$('chartnote').textContent=trend?'Демонстрационный тренд за 14 дней':mode==='full'?'Прогноз обновлён с учётом нового веса.': 'Для тренда нужны минимум два замера на разных датах';
 $('insight').textContent=Object.keys(saved).length?'Демонстрационная запись обновлена. Вывод о тенденции требует историю за несколько дат.':sample[mode].insight;
+const slope = mode === 'full' && w != null ? (w - sampleStartWeight) / sampleSpan : null;
+$('forecast').textContent = 'Учебная цель: ' + sampleGoal + ' кг. ' + forecast(w, sampleGoal, slope, sampleDate);
 $('food').textContent=f==null?'Нет данных':Number(f).toLocaleString('ru-RU')+' ккал';$('steps').textContent=s==null?'Нет данных':Number(s).toLocaleString('ru-RU');$('feeling').textContent=v==null?'Нет данных':v+'/10';
 $('count').textContent='Заполнено '+[w,f,s,v].filter(x=>x!=null).length+' показателя';$('warn').hidden=!conflict;
 }
@@ -53,7 +83,7 @@ if(a==='activity')f='<label class="field">Шаги<input id="value" type="number
 if(a==='feeling')f='<label class="field">Оценка от 1 до 10<input id="value" type="number" inputmode="numeric" min="1" max="10" placeholder="8"></label><label class="field">Комментарий (необязательно)<textarea placeholder="Как прошёл день?"></textarea></label>';
 if(a==='measure')f='<p class="tip">Достаточно одного поля, остальные можно не заполнять.</p>'+['Талия','Шея','Бёдра','Грудь','Бицепс'].map((n,i)=>'<label class="field">'+n+', см<input class="measurement" type="number" min="1" max="300" step=".1" inputmode="decimal" placeholder="Необязательно"></label>').join('');
 if(a==='food')f='<p class="tip">Выбери самый удобный вариант.</p><button class="item" id="fatbtn">📄 FatSecret — мастер импорта ›</button><button class="item" id="photobtn">📷 Фото еды — неактивно в пилоте ›</button><label class="field">Калории вручную, ккал<input id="value" type="number" inputmode="numeric" min="0" max="12000" placeholder="1800"></label><details><summary>Необязательно: белки, жиры, углеводы</summary>'+['Белки','Жиры','Углеводы'].map((n,i)=>'<label class="field">'+n+', г<input class="macro" type="number" min="0" step=".1" placeholder="Необязательно"></label>').join('')+'</details>';
-$('fields').innerHTML=f;if(a==='food'){$('fatbtn').onclick=()=>{importStep=0;example='good';drawImport();page('import')};$('photobtn').onclick=()=>$('toast').textContent='Фото не обрабатывается в этом автономном пилоте.'}}
+$('fields').innerHTML=f;if(a==='food'){$('fatbtn').onclick=()=>{importStep=0;example=null;drawImport();page('import')};$('photobtn').onclick=()=>$('toast').textContent='Фото не обрабатывается в этом автономном пилоте.'}}
 document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>open(b.dataset.action));
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>page(b.dataset.go));$('add').onclick=()=>page('menu');
 $('save').onclick=()=>{let inp=$('value'),n=inp&&inp.value.trim()!==''?Number(inp.value):null,err='';
@@ -67,10 +97,11 @@ if(err){$('err').textContent=err;$('err').hidden=false;return}
 if(action==='weight')saved.weight=n;if(action==='activity')saved.steps=n;if(action==='feeling')saved.feeling=n;
 if(action==='food'){saved.food=n;let fields=[...document.querySelectorAll('.macro')];if(fields.every(x=>x.value!=='')){let p=Number(fields[0].value),f=Number(fields[1].value),c=Number(fields[2].value);conflict=Math.abs(n-(4*p+9*f+4*c))>Math.max(100,n*.15)}else conflict=false;}
 render();page('home');$('toast').textContent='Сохранено только в памяти макета. Реальный дневник не изменён.'};
-function drawImport(){document.querySelectorAll('.steps i').forEach((x,i)=>x.classList.toggle('on',i<=importStep));$('importmessage').innerHTML='';$('next').disabled=false;
-if(importStep===0){$('importbody').innerHTML='<h3>Шаг 1 · Что понадобится?</h3><p class="tip">В Activity Balance 0.45.0 поддерживаются <b>CSV-выгрузка с сайта FatSecret</b> или <b>PDF-отчёт из мобильного FatSecret</b>. Скриншот JPG/PNG не подходит.</p><div class="example">✓ CSV с датами и калориями<br>✓ Текстовый PDF с отчётом<br>✕ Фотография или скриншот еды<br>✕ PDF без распознаваемого текста</div><p class="tip">Образцы условные. В настоящем мастере будет актуальная инструкция с примерами.</p>';$('next').textContent='Понятно, далее'}
-else if(importStep===1){$('importbody').innerHTML='<h3>Шаг 2 · Проверим тип файла</h3><p class="tip">Выбери пример. Реальные файлы не загружаются.</p><button class="item" data-example="good">✓ Правильный CSV</button><button class="item" data-example="pdf">✓ PDF-отчёт</button><button class="item" data-example="bad">✕ Неправильный скриншот</button>';document.querySelectorAll('[data-example]').forEach(b=>b.onclick=()=>{example=b.dataset.example;$('importmessage').innerHTML=example==='bad'?'<div class="error">Скриншот не подходит. Нужна выгрузка CSV либо текстовый PDF-отчёт FatSecret. Вернись к инструкции.</div>':'<div class="success">Демонстрационный формат подходит. Далее — предпросмотр. Файлы никуда не передавались.</div>'});$('next').textContent='Предпросмотр'}
-else{$('importbody').innerHTML=example==='bad'?'<div class="error">Импорт невозможен: выбран неподходящий пример. Вернись к шагу 2.</div>':'<h3>Шаг 3 · Проверка перед сохранением</h3><div class="example"><b>УСЛОВНЫЕ ДАННЫЕ</b><br>Период: 01–14 ноября<br>Найдено дней: 14<br>Заполнено КБЖУ: 14 дней<br>Совпадения с дневником: 2 — нужен выбор действий<br>Запись в сервер: НЕТ</div><p class="tip">В реальном приложении будет явное подтверждение и обработка дублей.</p>';$('next').textContent='Завершить демонстрацию';$('next').disabled=example==='bad';}}
+function drawImport(){document.querySelectorAll('.steps i').forEach((x,i)=>x.classList.toggle('on',i<=importStep));$('importmessage').innerHTML='';$('next').disabled=false;$('importBack').hidden=importStep===0;
+if(importStep===0){$('importbody').innerHTML='<h3>Шаг 1 · Что понадобится?</h3><p class="tip">Поддерживаемые форматы: <b>CSV-выгрузка с сайта FatSecret</b> или <b>PDF-отчёт из мобильного FatSecret</b>. Скриншот JPG/PNG не подходит.</p><div class="example">✓ CSV с датами и калориями<br>✓ Текстовый PDF с отчётом<br>✕ Фотография или скриншот еды<br>✕ PDF без распознаваемого текста</div><p class="tip">Образцы условные. В настоящем мастере будет актуальная инструкция с примерами.</p>';$('next').textContent='Понятно, далее'}
+else if(importStep===1){$('importbody').innerHTML='<h3>Шаг 2 · Проверим тип файла</h3><p class="tip">Выбери пример. Реальные файлы не загружаются.</p><button class="item" data-example="good">✓ Правильный CSV</button><button class="item" data-example="pdf">✓ PDF-отчёт</button><button class="item" data-example="bad">✕ Неправильный скриншот</button>';document.querySelectorAll('[data-example]').forEach(b=>b.onclick=()=>{example=b.dataset.example;$('next').disabled=example==='bad';$('importmessage').innerHTML=example==='bad'?'<div class="error">Скриншот не подходит. Нужна выгрузка CSV либо текстовый PDF-отчёт FatSecret. Вернись к инструкции.</div>':'<div class="success">Демонстрационный формат подходит. Далее — предпросмотр. Файлы никуда не передавались.</div>'});$('next').textContent='Предпросмотр';$('next').disabled=!example||example==='bad'}
+else{$('importbody').innerHTML=example==='bad'?'<div class="error">Импорт невозможен: выбран неподходящий пример. Вернись к шагу 2.</div>':'<h3>Шаг 3 · Проверка перед сохранением</h3><div class="example"><b>УСЛОВНЫЕ ДАННЫЕ</b><br>Период: 01–14 ноября<br>Найдено дней: 14<br>Заполнено КБЖУ: 14 дней<br>Совпадения с дневником: 2<br>Новых дней: 12</div><p class="tip">В этом примере совпадения пропускаются, уже внесённые данные сохраняются.</p><label><input type="checkbox" id="confirmImport"> Подтверждаю добавление 12 новых дней в учебном примере</label>';$('next').textContent='Завершить демонстрацию';$('next').disabled=true;const confirm=$('confirmImport');if(confirm)confirm.onchange=()=>{$('next').disabled=!confirm.checked};}}
+$('importBack').onclick=()=>{if(importStep>0){importStep--;drawImport()}};
 $('next').onclick=()=>{if(importStep<2){importStep++;drawImport()}else{page('home');$('toast').textContent='Мастер пройден. Настоящий импорт не выполнялся.'}};
 render();
 })();
