@@ -30,7 +30,7 @@ import {
   type CuratorPlan,
   type ReferralOffer,
 } from '../core/promo';
-import { load, save, clearAll } from './storage';
+import { load, save, clearAll, discardLegacyDemo } from './storage';
 import {
   clientEndLink,
   currentUser,
@@ -60,6 +60,7 @@ export interface Session {
   userId: string;
   email?: string;
   role: Role;
+  temporaryDemo?: true;
 }
 
 export interface CuratorAccess {
@@ -255,7 +256,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (ready) save('session', session);
+    if (ready && session.mode !== 'demo') save('session', session);
   }, [session, ready]);
 
   // ---- код из ссылки-приглашения (#/invite/КОД) ----
@@ -296,7 +297,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   // ---- сохранение локально ----
   useEffect(() => {
-    if (!ready || session.mode === 'none') return;
+    if (!ready || session.mode === 'none' || session.mode === 'demo') return;
     const id = setTimeout(() => save('data', data), 250);
     return () => clearTimeout(id);
   }, [data, ready, session.mode]);
@@ -428,10 +429,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   // ---- действия ----
   const touchDays = (dates: ISODate[]) => {
+    if (session.mode === 'demo') return;
     dates.forEach((d) => pendingDays.current.add(d));
     schedulePush();
   };
   const touchProfile = () => {
+    if (session.mode === 'demo') return;
     pendingProfile.current = true;
     schedulePush();
   };
@@ -644,7 +647,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         invite: cur.invite,
         consent: { health: today, terms: today, privacy: today, version: LEGAL_VERSION },
       }));
-      setSession({ mode: 'demo', userId: 'demo', role });
+      setSession({ mode: 'demo', userId: 'demo', role, temporaryDemo: true });
     },
     startCloud: async () => {
       const u = await currentUser();
@@ -652,6 +655,28 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     setRole: (role) => setSession((s) => ({ ...s, role })),
     logout: async () => {
+      if (session.mode === 'demo') {
+        const signedOut: Session = { mode: 'none', userId: '', role: 'client' };
+        const previous = session.temporaryDemo ? await load<AppData>('data', EMPTY) : EMPTY;
+        if (!session.temporaryDemo) {
+          // The recovery screen requires explicit confirmation before discarding a legacy diary.
+          await discardLegacyDemo(signedOut, EMPTY);
+          pendingDays.current.clear();
+          pendingProfile.current = false;
+        }
+        setData({
+          ...previous,
+          profile: {
+            ...DEFAULT_PROFILE,
+            ...previous.profile,
+            lang: data.profile.lang,
+            theme: data.profile.theme,
+            textSize: data.profile.textSize,
+          },
+        });
+        setSession(signedOut);
+        return;
+      }
       if (session.mode === 'cloud') {
         await pushNow();
         // этот браузер больше не получает уведомления вышедшего пользователя
@@ -660,7 +685,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       // после выхода из аккаунта копия на устройстве не нужна (всё на сервере), и следующий вошедший
       // не получит чужой дневник. Если отправить не удалось — копию оставляем, чтобы ничего не потерять.
-      const wipe = session.mode === 'demo' || (session.mode === 'cloud' && !pendingDays.current.size && !pendingProfile.current);
+      const wipe = session.mode === 'cloud' && !pendingDays.current.size && !pendingProfile.current;
       if (wipe) await clearAll();
       pendingDays.current.clear();
       pendingProfile.current = false;
@@ -671,7 +696,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     importBackup: (inc) => {
       setData((cur) => {
         const days = mergeDays(cur.days, inc.days || {});
-        Object.keys(inc.days || {}).forEach((d) => pendingDays.current.add(d));
+        if (session.mode !== 'demo') Object.keys(inc.days || {}).forEach((d) => pendingDays.current.add(d));
         return {
           ...cur,
           days,

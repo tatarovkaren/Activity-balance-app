@@ -84,6 +84,7 @@ export function LoginScreen() {
       <Gap h={28} />
       {cloud ? (
         <View style={{ marginBottom: 12 }}>
+          <T muted size={12} style={{ textAlign: 'center', marginBottom: 6 }}>{tx.login.cloudNote}</T>
           <T muted size={12} style={{ textAlign: 'center', marginBottom: 6 }}>{tx.login.roleTitle}</T>
           <Row style={{ justifyContent: 'center' }}>
             <Seg
