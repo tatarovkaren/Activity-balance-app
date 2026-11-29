@@ -128,8 +128,8 @@ export function ChillDay({ sel, setSel, openFood, openCharts }: {
     <View testID="chillDay">
       <Row gap={8} style={{ marginBottom: 6 }}>
         <T bold size={16}>Activity Balance</T>
-        <View style={{ backgroundColor: '#6252D1', borderRadius: 4, paddingHorizontal: 8, paddingVertical: 3 }}>
-          <T mono bold size={12} color="#FFFFFF" style={{ fontStyle: 'italic' }}>Chill mode</T>
+        <View style={{ backgroundColor: '#6252D1', borderRadius: 4, paddingHorizontal: 13, paddingVertical: 3 }}>
+          <T size={12} color="#FFFFFF" style={{ fontWeight: '800', transform: [{ scaleX: 1.16 }] }}>Chill mode</T>
         </View>
       </Row>
       <Row style={{ justifyContent: 'space-between', marginBottom: 12 }}>
