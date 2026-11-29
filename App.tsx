@@ -95,10 +95,13 @@ function Shell() {
           </View>
         </Pressable>
       ) : null}
-      {demo && !legacyDemo ? (
-        <View style={{ paddingHorizontal: 16, paddingVertical: 8, backgroundColor: t.card, alignItems: 'center' }}>
+      {demo ? (
+        <View style={{ paddingHorizontal: 16, paddingVertical: 8, backgroundColor: t.card, borderBottomWidth: 1, borderColor: t.amber, alignItems: 'center' }}>
           <T bold color={t.amber} testID="demoBanner">{tx.login.demoBanner}</T>
-          <Btn small kind="link" title={cloudConfigured() ? tx.login.demoSignIn : tx.login.demoExit} onPress={leaveDemo} testID="demoSignIn" />
+          <T size={13} style={{ textAlign: 'center' }}>{tx.login.demoAccountHint}</T>
+          {!legacyDemo ? (
+            <Btn small kind="link" title={cloudConfigured() ? tx.login.demoSignIn : tx.login.demoExit} onPress={leaveDemo} testID="demoSignIn" />
+          ) : null}
         </View>
       ) : null}
       <ScrollView ref={scroll} contentContainerStyle={{ padding: 16, paddingBottom: 112, width: '100%', maxWidth: maxW, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
