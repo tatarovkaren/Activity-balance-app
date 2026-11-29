@@ -9,6 +9,19 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.46.0',
+    ru: [
+      'Chill mode показывает вес и процент жира на одном графике, а также прогноз достижения цели.',
+      'Под кнопкой «Добавить» доступны отдельные действия для отчёта куратору и скачивания общего отчёта в PNG.',
+      'Импорт CSV и PDF из FatSecret показывает даты перед сохранением и пропускает дни, где питание уже есть.',
+    ],
+    en: [
+      'Chill mode shows weight and body fat on one chart, along with a forecast for your goal.',
+      'Use the separate actions below Add to report to a coach or download the standard daily report as a PNG.',
+      'FatSecret CSV and PDF imports show the dates before saving and skip days that already have nutrition entries.',
+    ],
+  },
+  {
     v: '0.45.1',
     ru: ['Исправлен импорт CSV из FatSecret в режиме «Чиловый»: калории, белки, жиры и углеводы сразу отображаются в открытом диалоге питания.'],
     en: ['Fixed FatSecret CSV import in Chill mode: calories, protein, fat and carbs now appear immediately in the open nutrition dialog.'],
