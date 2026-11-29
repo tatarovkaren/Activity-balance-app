@@ -3,7 +3,7 @@
 ## Safety
 This is an **isolated static HTML UX pilot** at `/chill2-preview.html`. It is **not** the app's Production Chill. It contains no external scripts, imports, service workers, localStorage, cookies, authentication, Supabase, API calls or file upload inputs. All sample and entered data are synthetic / in-memory and disappear on reload. Do **not** use sensitive personal data in the pilot; it is unnecessary.
 
-The main application remains version 0.45.0 on Production. **Only open the explicit `/chill2-preview.html` URL on the Vercel Preview branch.** The branch's standard `/` application still shares some of the normal application code and may refer to existing Supabase configuration; it is outside the pilot. No backend migrations, server functions or user data changes were made.
+Production is outside this UX pilot. **Only open the explicit `/chill2-preview.html` URL on the Vercel Preview branch.** The branch's standard `/` application still shares some of the normal application code and may refer to existing Supabase configuration; it is outside the pilot. No backend migrations, server functions or user data changes were made.
 
 ## Approved concept (27.11.2026)
 1. Results first, with clear empty/partial/full history states and no invented trend from one weight.
@@ -19,6 +19,11 @@ The main application remains version 0.45.0 on Production. **Only open the expli
 - Open Activity, Wellbeing, Body measurements; cancel is harmless; empty required value errors are concise.
 - Unfold/fold the Xiaomi. Check tap targets, keyboard, scrolling, 320px through expanded window.
 - Compare number of taps and confusion with 0.45.0 Chill and collect qualitative feedback.
+
+## Forecast and import confirmation
+
+- The weight forecast uses a fictional goal of 74 kg and a sample 14-day weight change. Check the date in the full-history view, the missing-data messages, and what happens when the latest demo weight reaches the goal or moves away from it. The date is conditional on maintaining the sample pace.
+- The simulated file wizard waits for a supported example and explicit confirmation. Its sample file includes 14 days, of which two match existing records and are skipped. The preview adds no real entries.
 
 ## Restrictions
 This branch contains only a static UX HTML artifact, a supporting unit test and documentation. Full integration with data, real FatSecret validation / deduplication, server-isolated Preview identity and product release must be separately approved following UX review. Do not merge the Draft PR. Do not mark Issue #58 or #61 finished solely from this concept.
