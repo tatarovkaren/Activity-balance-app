@@ -32,6 +32,7 @@ export function searchWords(text: string): string[] {
 function tokenScore(q: string, w: string): number {
   if (w === q) return 4;
   if (/^\d/.test(q)) return 0; // 2,5% не должно совпадать с 2,55% или 25%.
+  if (q === 'морс' && w.startsWith('морск')) return 0; // «морс» — напиток, «морск…» — отдельный запрос.
   if (w.startsWith(q)) return 3; // набирает дальше: «греч» → «гречка»
   if (BOILED_FORM.test(q) && BOILED_FORM.test(w)) return 2;
   if (!/^[а-я]+$/u.test(q) || !/^[а-я]+$/u.test(w)) return 0;

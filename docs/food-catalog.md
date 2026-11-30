@@ -132,3 +132,7 @@ Open Food Facts: поиск по названию использует [Search-a
 | Черника свежая (*Vaccinium myrtillus*) | 53 | 0,7 | 0,8 | 9,1 | [555](https://soknaringsinnehall.livsmedelsverket.se/Home/FoodDetailsMeta/555) |
 | Брусника свежая (*Vaccinium vitis-idaea*) | 56 | 0,5 | 0,7 | 10,7 | [573](https://soknaringsinnehall.livsmedelsverket.se/Home/FoodDetailsMeta/573) |
 | Облепиха свежая (*Hippophae rhamnoides*) | 65 | 1,5 | 3,2 | 5,7 | [4456](https://soknaringsinnehall.livsmedelsverket.se/Home/FoodDetailsMeta/4456) |
+
+### Морепродукты и икра
+
+КБЖУ зависят от вида, способа обработки и заливки. Уточнённые названия USDA привязаны к FDC ID. Для новых позиций КБЖУ взяты из спецификаций, справочников или маркировки конкретного продукта. [Контрольные запросы и источники](food-catalog-seafood-check.md).

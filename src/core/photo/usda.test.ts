@@ -3,7 +3,7 @@ import { loadUsda, parseUsda, usdaFoods } from './usda';
 import { USDA_ROWS } from './usda.gen';
 import { ruFromUsda } from './usda-ru';
 import { FOODS } from './foods';
-import { searchFoods } from './search';
+import { searchFoods, searchWords } from './search';
 
 const usda = parseUsda(USDA_ROWS);
 const all = [...FOODS, ...usda];
@@ -43,6 +43,13 @@ describe('база USDA', () => {
     expect(ids('говядина фарш').some((id) => id.startsWith('usda_'))).toBe(true);
     expect(ids('quinoa').length).toBeGreaterThan(1);
     expect(ids('брюссельская капуста').some((id) => id.startsWith('usda_'))).toBe(true);
+  });
+
+  it('по запросу «морс» находит напитки, а по «морск» — морепродукты', () => {
+    const drinks = searchFoods('морс', all, 30).map(({ food }) => food);
+    expect(drinks[0]?.name).toBe('Морс');
+    expect(drinks.every((food) => searchWords(food.name).includes('морс'))).toBe(true);
+    expect(ids('морск коктейль')[0]).toBe('seafood_mix_fishmore');
   });
 
   it('загрузка отдельным куском — один раз', async () => {
