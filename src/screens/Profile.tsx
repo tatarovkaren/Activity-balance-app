@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { clampWorkoutGoal, WORKOUT_GOAL_DEFAULT } from '../core/workouts';
 import { View } from 'react-native';
-import { ageAt, isISODate, todayISO, toLocalISO } from '../core/dates';
+import { ageAt, isISODate, parseISO, todayISO, toLocalISO } from '../core/dates';
 import { MEASURE_FREQS } from '../core/body';
 import {
   applyFoodDays,
@@ -12,7 +12,7 @@ import {
 } from '../core/importers';
 import { applyReport, isReportBackup, parseReportBackup } from '../core/import-report';
 import { DEFAULT_PROFILE, PALETTES, TEXT_SIZES, type PalettePref, UI_MODES, type MeasureFreq, type Profile, type Sex, type TextSize, type ThemePref, type UiMode } from '../core/types';
-import { useStore } from '../data/store';
+import { useStore, type CuratorAccess } from '../data/store';
 import { cloudConfigured } from '../data/cloud';
 import { Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, TextField, DateField, Fields } from '../ui/kit';
 import { useTheme } from '../ui/theme';
@@ -32,6 +32,59 @@ import { WikiCard } from './Wiki';
 import { CodeEntry, OfferCard } from './Promo';
 import { NotifyCard } from './Notify';
 import { CuratorRequestBlock } from './CuratorRequest';
+
+function CuratorPeriod({ curator }: { curator: CuratorAccess }) {
+  const { tx, f } = useI18n();
+  const P = tx.profile;
+  const t = useTheme();
+  const { setCuratorDiaryFrom } = useStore();
+  const [draft, setDraft] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(false);
+  const current = curator.diaryFrom ?? curator.linkedAt;
+  const date = normDate(draft ?? '');
+  const valid = isISODate(date) && date >= '0100-01-01' && date <= todayISO() && toLocalISO(parseISO(date)) === date;
+
+  const save = async () => {
+    if (saving || !valid || date === current) return;
+    if (date < current && !confirm) {
+      setConfirm(true);
+      return;
+    }
+    setSaving(true);
+    setError(false);
+    try {
+      await setCuratorDiaryFrom(curator, date);
+      setDraft(null);
+      setConfirm(false);
+    } catch {
+      setError(true);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return draft === null ? (
+    <Btn small kind="link" title={P.curatorPeriodEdit} testID="curatorPeriodEdit" onPress={() => setDraft(f.dateInput(current))} />
+  ) : (
+    <View>
+      <DateField label={P.curatorPeriodFrom} value={draft} testID="curatorPeriodDate" onChange={(value) => {
+        if (saving) return;
+        setDraft(value);
+        setConfirm(false);
+        setError(false);
+      }} />
+      {!valid ? <T muted size={12}>{P.curatorPeriodInvalid}</T> : null}
+      {confirm ? <Note color={t.amber}>{P.curatorPeriodConfirm(f.dmy(date))}</Note> : null}
+      {error ? <Note color={t.red}>{P.curatorPeriodError}</Note> : null}
+      <Row gap={8}>
+        <Btn small kind="solid" testID="curatorPeriodSave" title={confirm ? P.curatorPeriodAccept : P.curatorPeriodSave} disabled={!valid || date === current || saving} onPress={() => { void save(); }} />
+        <Btn small title={tx.common.cancel} disabled={saving} onPress={() => { setDraft(null); setConfirm(false); setError(false); }} />
+      </Row>
+    </View>
+  );
+}
 
 export function ProfileScreen({ openHand, openHelp, openWiki }: { openHand: () => void; openHelp: () => void; openWiki: () => void }) {
   const t = useTheme();
@@ -234,8 +287,9 @@ export function ProfileScreen({ openHand, openHelp, openWiki }: { openHand: () =
       <Card title={P.curator} accent={t.blue}>
         {data.curator ? (
           <>
-            <T size={14}>{P.curatorLinked(data.curator.name, f.dmy(data.curator.linkedAt))}</T>
+            <T size={14}>{P.curatorLinked(data.curator.name, f.dmy(data.curator.diaryFrom ?? data.curator.linkedAt))}</T>
             <T muted size={12} mono>{data.curator.code}</T>
+            <CuratorPeriod key={`${data.curator.code}:${data.curator.linkedAtExact ?? data.curator.linkedAt}`} curator={data.curator} />
             <Gap h={6} />
             <T muted size={12}>{P.curatorSees}</T>
             {(['food', 'workouts', 'measurements', 'comments', 'photos'] as const).map((k) => (

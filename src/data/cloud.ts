@@ -137,7 +137,7 @@ export interface CuratorClientRow {
   days: DayMap;
 }
 
-export async function curatorClients(sinceISO: ISODate): Promise<CuratorClientRow[]> {
+export async function curatorClients(sinceISO: ISODate | null): Promise<CuratorClientRow[]> {
   const sb = supabase();
   if (!sb) return [];
   const { data, error } = await sb.rpc('curator_clients_snapshot', { since: sinceISO });
@@ -324,6 +324,8 @@ export interface CloudCuratorLink {
   name: string;
   code: string;
   linkedAt: ISODate;
+  linkedAtExact: string;
+  diaryFrom?: ISODate;
   share: { food: boolean; workouts: boolean; measurements: boolean; comments: boolean; photos: boolean };
 }
 
@@ -331,10 +333,19 @@ export interface CloudCuratorLink {
 export async function myCuratorLink(): Promise<CloudCuratorLink | null> {
   const sb = supabase();
   if (!sb) return null;
-  const { data, error } = await sb.rpc('my_curator_link');
+  let { data, error } = await sb.rpc('my_curator_link_with_period');
+  if (error?.code === 'PGRST202') ({ data, error } = await sb.rpc('my_curator_link'));
   if (error) throw error;
-  const r = ((data || []) as { curator_name: string; invite_code: string; linked_at: string; share: CloudCuratorLink['share'] }[])[0];
-  return r ? { name: r.curator_name, code: r.invite_code, linkedAt: r.linked_at.slice(0, 10), share: r.share } : null;
+  const r = ((data || []) as { curator_name: string; invite_code: string; linked_at: string; diary_from?: ISODate; share: CloudCuratorLink['share'] }[])[0];
+  return r ? { name: r.curator_name, code: r.invite_code, linkedAt: r.linked_at.slice(0, 10), linkedAtExact: r.linked_at, diaryFrom: r.diary_from, share: r.share } : null;
+}
+
+export async function saveCuratorDiaryPeriod(code: string, linkedAt: string, start: ISODate): Promise<ISODate> {
+  const sb = supabase();
+  if (!sb) throw new AppError('serverNotConnected');
+  const { data, error } = await sb.rpc('set_curator_diary_period', { curator_code: code, linked_at: linkedAt, start_date: start });
+  if (error) throw error;
+  return data as ISODate;
 }
 
 /** Клиент меняет, что видит куратор. */

@@ -814,6 +814,13 @@ export const en: Dict = {
     handNone: 'Not measured',
     curator: 'Coach',
     curatorLinked: (name, since) => `${name} · sees your log and charts since ${since}`,
+    curatorPeriodEdit: 'Change access date',
+    curatorPeriodFrom: 'Show entries from',
+    curatorPeriodInvalid: 'Enter a valid date on or before today.',
+    curatorPeriodConfirm: (date) => `Your coach will be able to see earlier entries from ${date} onward in the categories you share.`,
+    curatorPeriodAccept: 'Share earlier entries',
+    curatorPeriodSave: 'Save date',
+    curatorPeriodError: 'The date could not be saved. Check your connection and try again.',
     curatorSees: 'What your coach sees (you can revoke access at any time):',
     share: {
       food: 'nutrition',
@@ -1011,6 +1018,8 @@ export const en: Dict = {
     },
   },
   curator: {
+    diaryDate: 'Entry date',
+    diaryDateMissing: 'No accessible entry for this date.',
     brand: (app) => `${app} · coach`,
     menu: ['Clients', 'Daily reports', 'Chat (soon)', 'Plan templates (soon)'],
     invite: 'Invite code: ',
