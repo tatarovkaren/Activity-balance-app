@@ -9,6 +9,17 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.49.0',
+    ru: [
+      'В профиле можно выбрать дату, с которой куратор видит дневник и графики. Чтобы открыть старые записи, подтвердите выбранную дату.',
+      'В кабинете куратора можно открыть разрешённые записи дневника по дате.',
+    ],
+    en: [
+      'Choose the date from which your coach can see your diary and charts. Confirm the date to share earlier entries.',
+      'Coaches can open shared diary entries by date.',
+    ],
+  },
+  {
     v: '0.48.0',
     ru: [
       'В каталоге питания больше привычных продуктов, фруктов, ягод, морепродуктов и разных видов икры.',
