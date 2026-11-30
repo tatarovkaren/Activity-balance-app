@@ -9,6 +9,17 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.48.0',
+    ru: [
+      'В каталоге питания больше привычных продуктов, фруктов, ягод, морепродуктов и разных видов икры.',
+      'Поиск учитывает вид продукта и способ обработки. При русскоязычном запросе в английском интерфейсе видно и русское название.',
+    ],
+    en: [
+      'The food catalog now includes more everyday foods, fruits, berries, seafood, and roe.',
+      'Search distinguishes food varieties and preparation methods. Russian queries in the English interface also show the Russian food name.',
+    ],
+  },
+  {
     v: '0.47.0',
     ru: [
       'В разделе «Питание» теперь видны КБЖУ за день и четыре приёма пищи. Фото еды, штрихкод и другие способы ввода открываются из выбранного приёма.',

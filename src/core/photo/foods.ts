@@ -12,9 +12,10 @@ export const FOOD_CATEGORIES: FoodCategory[] = ['grain', 'meat', 'fish', 'veg', 
 /**
  * Откуда цифры: usda — USDA FoodData Central (общественное достояние); ru — российские таблицы химического состава;
  * label — типичная маркировка; recipe — расчёт по рецептуре; user — продукт пользователя или куратора;
+ * se — Livsmedelsverket (Swedish Food Agency, CC BY 4.0);
  * off — Open Food Facts по штрихкоду (лицензия ODbL, нужна ссылка на источник).
  */
-export type FoodSource = 'usda' | 'ru' | 'label' | 'recipe' | 'user' | 'off';
+export type FoodSource = 'usda' | 'ru' | 'label' | 'recipe' | 'user' | 'off' | 'se';
 
 export interface Food {
   id: string;
@@ -85,7 +86,7 @@ export function typicalPortion(f: Food): number {
 }
 
 const BASE: Food[] = [
-  { id: 'buckwheat', name: 'Гречка отварная', nameEn: 'Buckwheat, boiled', source: 'ru', category: 'grain', kcal: 110, p: 4.2, f: 1.1, c: 21.3, density: 0.75, cookYield: 2.7, aliases: ['гречневая', 'гречку'] },
+  { id: 'buckwheat', name: 'Гречка отварная', nameEn: 'Buckwheat, boiled', source: 'ru', category: 'grain', kcal: 110, p: 4.2, f: 1.1, c: 21.3, density: 0.75, cookYield: 2.7, aliases: ['гречневая каша на воде', 'гречку'] },
   { id: 'rice', name: 'Рис отварной', nameEn: 'Rice, boiled', source: 'usda', category: 'grain', kcal: 130, p: 2.7, f: 0.3, c: 28.2, density: 0.8, cookYield: 3.0, aliases: ['рисом'] },
   { id: 'pasta', name: 'Макароны отварные', nameEn: 'Pasta, boiled', source: 'ru', category: 'grain', kcal: 140, p: 5, f: 1.1, c: 27.5, density: 0.65, cookYield: 2.3, aliases: ['спагетти', 'паста', 'spaghetti', 'noodles'] },
   { id: 'oats', name: 'Овсянка на воде', nameEn: 'Oatmeal with water', source: 'ru', category: 'grain', kcal: 88, p: 3, f: 1.7, c: 15, density: 0.95, cookYield: 3.5, aliases: ['каша', 'овсяная', 'oatmeal', 'porridge'] },
@@ -123,7 +124,7 @@ const BASE: Food[] = [
   { id: 'cake', name: 'Торт / пирожное', nameEn: 'Cake / pastry', source: 'recipe', category: 'sweet', kcal: 380, p: 5, f: 20, c: 45, density: 0.7, portion: 100, aliases: ['пирожное', 'десерт', 'наполеон', 'медовик', 'dessert', 'pastry'] },
 ];
 
-const SRC: Record<SrcCode, FoodSource> = { U: 'usda', R: 'ru', L: 'label', C: 'recipe' };
+const SRC: Record<SrcCode, FoodSource> = { U: 'usda', R: 'ru', L: 'label', C: 'recipe', S: 'se' };
 
 /** Ядро справочника из компактных строк catalog.ts. */
 export const CORE: Food[] = FOOD_CATEGORIES.flatMap((category) =>

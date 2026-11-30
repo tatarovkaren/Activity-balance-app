@@ -569,6 +569,7 @@ export const en: Dict = {
     more: 'Add more',
     sources: {
       usda: 'USDA',
+      se: 'Livsmedelsverket',
       ru: 'RU tables',
       label: 'label',
       recipe: 'recipe',

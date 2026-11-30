@@ -14,7 +14,7 @@ describe('ядро справочника', () => {
     expect(new Set(FOODS.map((f) => f.id)).size).toBe(FOODS.length);
     for (const f of FOODS) {
       expect(f.nameEn, f.id).toBeTruthy();
-      expect(['usda', 'ru', 'label', 'recipe'], f.id).toContain(f.source);
+      expect(['usda', 'ru', 'label', 'recipe', 'se'], f.id).toContain(f.source);
       expect(f.density, f.id).toBeGreaterThan(0);
     }
     // справочник фото-подсчёта не изменился: на эти id ссылаются старые записи и сервер
