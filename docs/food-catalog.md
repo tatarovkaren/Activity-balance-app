@@ -87,6 +87,8 @@ Open Food Facts: поиск по названию использует [Search-a
 
 | Карточка | Источник |
 |---|---|
+| Молоко Parmalat 1,8% ультрапастеризованное | [«Азбука вкуса», упаковка 1 л](https://av.ru/i/003774) |
+| Молоко Parmalat 3,5% ультрапастеризованное | [«Перекрёсток», упаковка 1 л](https://www.perekrestok.ru/cat/114/p/moloko-parmalat-ultrapasterizovannoe-3-5-1l-70709) |
 | Бастурма говяжья выдержанная | [ВкусВилл, продукт ООО «Сытный дом»](https://vkusvill.ru/goods/basturma-iz-govyadiny-118486/) |
 | Хамон сыровяленый Serrano | [Noel](https://www.noel.es/en/products/serrano-ham/). Углеводы маркированы как <0,5 г на 100 г, в числовом поле используется верхняя граница. |
 | Форель слабосолёная, филе | [Перекрёсток, собственное производство](https://www.perekrestok.ru/cat/812/p/file-foreli-slabosolenoe-2023601) |

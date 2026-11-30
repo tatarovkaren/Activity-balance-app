@@ -138,6 +138,8 @@ export const CATALOG: Partial<Record<FoodCategory, Row[]>> = {
     ['milk_15', 'Молоко 1,5%', 'Milk 1.5%', 44, 2.8, 1.5, 4.7, 'L', { portion: 200, density: 1.03 }],
     ['milk_25', 'Молоко 2,5%', 'Milk 2.5%', 52, 2.8, 2.5, 4.7, 'L', { portion: 200, density: 1.03 }],
     ['milk_32', 'Молоко 3,2%', 'Milk 3.2%', 59, 2.9, 3.2, 4.7, 'L', { portion: 200, density: 1.03 }],
+    ['milk_parmalat_18', 'Молоко Parmalat 1,8% ультрапастеризованное', 'Parmalat UHT milk 1.8%', 47, 3, 1.8, 4.7, 'L', { brand: 'Parmalat', aliases: ['Пармалат'], portion: 200, density: 1.03 }],
+    ['milk_parmalat_35', 'Молоко Parmalat 3,5% ультрапастеризованное', 'Parmalat UHT milk 3.5%', 62, 3, 3.5, 4.7, 'L', { brand: 'Parmalat', aliases: ['Пармалат'], portion: 200, density: 1.03 }],
     ['kefir_1', 'Кефир 1%', 'Kefir 1%', 40, 2.8, 1, 4, 'L', { portion: 200 }],
     ['kefir_25', 'Кефир 2,5%', 'Kefir 2.5%', 53, 2.9, 2.5, 4, 'L', { portion: 200 }],
     ['ryazhenka', 'Ряженка 4%', 'Ryazhenka (baked kefir) 4%', 67, 2.8, 4, 4.2, 'L', { portion: 200 }],
