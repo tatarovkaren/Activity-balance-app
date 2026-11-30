@@ -122,3 +122,13 @@ Open Food Facts: поиск по названию использует [Search-a
 | Облепиха замороженная, ВкусВилл | [ВкусВилл](https://vkusvill.ru/goods/oblepikha-19688/) |
 | Клубника замороженная без добавленного сахара | [USDA FoodData Central, SR Legacy, FDC 168173](https://fdc.nal.usda.gov/food-details/168173/nutrients) |
 | Хурма королёк свежая | [Перекрёсток](https://www.perekrestok.ru/cat/153/p/hurma-korolek-3022932), сверено с [МЕТРО](https://online.metro-cc.ru/products/hurma-korolek-644608) |
+
+### Свежая черника, брусника и облепиха
+
+Данные на 100 г съедобной части — Livsmedelsverket (Swedish Food Agency), Livsmedelsdatabasen, версия 2026-07-01, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Углеводы приведены без пищевых волокон. По названию ягоды первой показывается свежая карточка. Уточнение «замороженная» или «свежезамороженная» находит замороженный товар.
+
+| Карточка | ккал | Белки, г | Жиры, г | Углеводы, г | Запись Livsmedelsverket |
+|---|---:|---:|---:|---:|---|
+| Черника свежая (*Vaccinium myrtillus*) | 53 | 0,7 | 0,8 | 9,1 | [555](https://soknaringsinnehall.livsmedelsverket.se/Home/FoodDetailsMeta/555) |
+| Брусника свежая (*Vaccinium vitis-idaea*) | 56 | 0,5 | 0,7 | 10,7 | [573](https://soknaringsinnehall.livsmedelsverket.se/Home/FoodDetailsMeta/573) |
+| Облепиха свежая (*Hippophae rhamnoides*) | 65 | 1,5 | 3,2 | 5,7 | [4456](https://soknaringsinnehall.livsmedelsverket.se/Home/FoodDetailsMeta/4456) |

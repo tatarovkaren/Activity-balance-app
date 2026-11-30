@@ -103,14 +103,25 @@ describe('база USDA', () => {
     ['хурма', 'persimmon'],
     ['хурма королек', 'persimmon_korolek'],
     ['хурма сушёная', 'usda_169942'],
-    ['черника', 'bilberry_frozen_market'],
-    ['брусника', 'lingonberry_frozen_vkusvill'],
-    ['облепиха', 'sea_buckthorn_frozen_vkusvill'],
+    ['черника', 'bilberry_fresh'],
+    ['брусника', 'lingonberry_fresh'],
+    ['облепиха', 'sea_buckthorn_fresh'],
     ['финики меджул', 'usda_168191'],
     ['клубника замороженная с сахаром', 'usda_168174'],
     ['клубника замороженная без сахара', 'strawberry_frozen_unsweetened'],
   ])('находит первым нужный фрукт или ягоду для «%s»', (query, id) => {
     expect(ids(query)[0]).toBe(id);
+  });
+
+  it.each([
+    ['черника', 'bilberry_fresh', 'bilberry_frozen_market'],
+    ['брусника', 'lingonberry_fresh', 'lingonberry_frozen_vkusvill'],
+    ['облепиха', 'sea_buckthorn_fresh', 'sea_buckthorn_frozen_vkusvill'],
+  ])('по запросу «%s» различает свежие и замороженные ягоды', (name, fresh, frozen) => {
+    expect(ids(`${name} свежая`)).toEqual([fresh]);
+    expect(ids(`${name} сырая`)).toEqual([fresh]);
+    expect(ids(`${name} замороженная`)).toEqual([frozen]);
+    expect(ids(`${name} свежезамороженная`)).toEqual([frozen]);
   });
 
   it('различает виды ягод, нектарин и персик, заморозку с сахаром и без него', () => {

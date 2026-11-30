@@ -590,6 +590,7 @@ export const ru = {
     more: 'Добавить ещё',
     sources: {
       usda: 'USDA',
+      se: 'Livsmedelsverket',
       ru: 'таблицы РФ',
       label: 'маркировка',
       recipe: 'по рецепту',

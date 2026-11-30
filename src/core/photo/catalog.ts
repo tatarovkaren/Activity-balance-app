@@ -1,6 +1,7 @@
 // Ядро справочника продуктов: ккал и Б/Ж/У на 100 г (напитки — на 100 мл) в том виде, в каком едят.
 // Источник у каждой записи (FoodSource в foods.ts):
 //   U — USDA FoodData Central (SR Legacy), общественное достояние; значения округлены;
+//   S — Livsmedelsverket (Swedish Food Agency), CC BY 4.0;
 //   R — средние значения российских таблиц химического состава продуктов;
 //   L — типичная маркировка продукта этой жирности/вида в магазинах РФ;
 //   C — расчёт по типовой домашней рецептуре (блюда), ориентир ±15 %.
@@ -9,7 +10,7 @@
 
 import type { FoodCategory } from './foods';
 
-export type SrcCode = 'U' | 'R' | 'L' | 'C';
+export type SrcCode = 'U' | 'R' | 'L' | 'C' | 'S';
 
 export interface RowExtra {
   /** Типичная порция, г (иначе — по категории). */
@@ -230,9 +231,12 @@ export const CATALOG: Partial<Record<FoodCategory, Row[]>> = {
     ['sweet_cherry', 'Черешня', 'Sweet cherries', 63, 1.1, 0.2, 16, 'U'],
     ['currant', 'Смородина чёрная', 'Blackcurrant', 63, 1.4, 0.4, 15.4, 'U', { portion: 100 }],
     ['cranberry', 'Клюква', 'Cranberries', 46, 0.4, 0.1, 12.2, 'U', { portion: 50 }],
-    ['bilberry_frozen_market', 'Черника замороженная, Маркет Перекрёсток', 'Frozen bilberries, Market Perekrestok', 38.8, 1.1, 0, 8.6, 'L', { brand: 'Маркет Перекрёсток' }],
-    ['lingonberry_frozen_vkusvill', 'Брусника замороженная, ВкусВилл', 'Frozen lingonberries, VkusVill', 40.1, 0.7, 0.5, 8.2, 'L', { brand: 'ВкусВилл' }],
-    ['sea_buckthorn_frozen_vkusvill', 'Облепиха замороженная, ВкусВилл', 'Frozen sea buckthorn berries, VkusVill', 76.2, 1.2, 5.4, 5.7, 'L', { brand: 'ВкусВилл' }],
+    ['bilberry_fresh', 'Черника свежая', 'Fresh bilberries', 53, 0.7, 0.8, 9.1, 'S', { aliases: ['черника сырая'], portion: 100 }],
+    ['lingonberry_fresh', 'Брусника свежая', 'Fresh lingonberries', 56, 0.5, 0.7, 10.7, 'S', { aliases: ['брусника сырая'], portion: 100 }],
+    ['sea_buckthorn_fresh', 'Облепиха свежая', 'Fresh sea buckthorn berries', 65, 1.5, 3.2, 5.7, 'S', { aliases: ['облепиха сырая'], portion: 100 }],
+    ['bilberry_frozen_market', 'Черника замороженная, Маркет Перекрёсток', 'Frozen bilberries, Market Perekrestok', 38.8, 1.1, 0, 8.6, 'L', { brand: 'Маркет Перекрёсток', aliases: ['черника свежезамороженная'] }],
+    ['lingonberry_frozen_vkusvill', 'Брусника замороженная, ВкусВилл', 'Frozen lingonberries, VkusVill', 40.1, 0.7, 0.5, 8.2, 'L', { brand: 'ВкусВилл', aliases: ['брусника свежезамороженная'] }],
+    ['sea_buckthorn_frozen_vkusvill', 'Облепиха замороженная, ВкусВилл', 'Frozen sea buckthorn berries, VkusVill', 76.2, 1.2, 5.4, 5.7, 'L', { brand: 'ВкусВилл', aliases: ['облепиха свежезамороженная'] }],
     ['strawberry_frozen_unsweetened', 'Клубника замороженная без добавленного сахара', 'Frozen strawberries, unsweetened', 35, 0.43, 0.11, 9.13, 'U'],
     ['persimmon_korolek', 'Хурма королёк свежая', 'Fresh Korolek persimmon', 66, 0.5, 0.3, 15.3, 'L'],
     ['dates', 'Финики', 'Dates, dried', 282, 2.5, 0.4, 75, 'U', { portion: 30, piece: 8 }],
