@@ -37,6 +37,7 @@ import {
   myCuratorLink,
   myDayComments,
   setCuratorShare,
+  saveCuratorDiaryPeriod,
   type DayComment,
   linkCurator,
   myGoalProposals,
@@ -66,6 +67,8 @@ export interface CuratorAccess {
   name: string;
   code: string;
   linkedAt: ISODate;
+  linkedAtExact?: string;
+  diaryFrom?: ISODate;
   share: { food: boolean; workouts: boolean; measurements: boolean; comments: boolean; photos: boolean };
   /** Премиум бесплатно, пока идёт ведение (платит куратор своим тарифом). Нет поля у старых связей — тоже да. */
   premium?: boolean;
@@ -170,6 +173,7 @@ interface StoreApi {
   saveFood: (f: Food) => void;
   removeFood: (id: string) => void;
   setCurator: (c: CuratorAccess | undefined) => void;
+  setCuratorDiaryFrom: (c: CuratorAccess, date: ISODate) => Promise<void>;
   /** Клиент вводит код куратора. Возвращает ошибку или null, если привязка прошла. */
   linkByCode: (code: string, selfName: string) => Promise<CodeError | null>;
   /** Клиент сам отключает куратора: ведение закончилось, появляется предложение со скидкой. */
@@ -379,7 +383,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           setData((cur) => {
             if (!link) return cur.curator ? { ...cur, curator: undefined } : cur;
             const keep = cur.curator?.code === link.code ? cur.curator : undefined;
-            return { ...cur, curator: { ...keep, name: link.name, code: link.code, linkedAt: link.linkedAt, share: { ...DEFAULT_SHARE, ...link.share }, premium: keep?.premium ?? true } };
+            return { ...cur, curator: { ...link, share: { ...DEFAULT_SHARE, ...link.share }, premium: keep?.premium ?? true } };
           }),
         )
         .catch(() => {});
@@ -519,8 +523,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     saveFood: (f) => setData((cur) => ({ ...cur, customFoods: upsertCustomFood(cur.customFoods, { ...f, updatedAt: Date.now() }) })),
     removeFood: (id) => setData((cur) => ({ ...cur, customFoods: (cur.customFoods || []).filter((x) => x.id !== id) })),
     setCurator: (c) => {
-      setData((cur) => ({ ...cur, curator: c }));
+      setData((cur) => ({ ...cur, curator: c && cur.curator?.code === c.code ? { ...cur.curator, share: c.share } : c }));
       if (session.mode === 'cloud' && c) setCuratorShare(c.share).catch(() => {});
+    },
+    setCuratorDiaryFrom: async (c, date) => {
+      const linkedAt = c.linkedAtExact;
+      if (session.mode === 'cloud' && !linkedAt) throw new Error('curator_link_changed');
+      const diaryFrom = linkedAt && session.mode === 'cloud' ? await saveCuratorDiaryPeriod(c.code, linkedAt, date) : date;
+      setData((cur) => {
+        const link = cur.curator;
+        if (!link || link.code !== c.code || link.linkedAt !== c.linkedAt || link.linkedAtExact !== linkedAt) return cur;
+        return { ...cur, curator: { ...link, diaryFrom } };
+      });
     },
     linkByCode: async (input, selfName) => {
       const code = normalizeCode(input);
@@ -529,7 +543,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (session.mode === 'cloud') {
         try {
           const name = await linkCurator(code);
-          setData((cur) => ({ ...cur, curator: access(name), invite: undefined }));
+          const link = await myCuratorLink().catch(() => null);
+          const curator = link?.code === code ? { ...access(name), ...link, share: { ...DEFAULT_SHARE, ...link.share } } : access(name);
+          setData((cur) => ({ ...cur, curator, invite: undefined }));
           return null;
         } catch (e) {
           const m = String((e as { message?: string })?.message || e);

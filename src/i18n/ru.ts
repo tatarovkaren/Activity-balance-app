@@ -838,6 +838,13 @@ export const ru = {
     handNone: 'Не замерена',
     curator: 'Куратор',
     curatorLinked: (name: string, since: string) => `${name} · видит дневник и графики с ${since}`,
+    curatorPeriodEdit: 'Изменить дату доступа',
+    curatorPeriodFrom: 'Показывать записи с',
+    curatorPeriodInvalid: 'Укажите существующую дату, не позднее сегодняшней.',
+    curatorPeriodConfirm: (date: string) => `Куратор получит доступ к более ранним записям с ${date} включительно по разрешённым категориям.`,
+    curatorPeriodAccept: 'Открыть архив',
+    curatorPeriodSave: 'Сохранить дату',
+    curatorPeriodError: 'Дата не сохранена. Проверьте подключение и попробуйте снова.',
     curatorSees: 'Что видит куратор (доступ можно отозвать в любой момент):',
     share: {
       food: 'питание',
@@ -1048,6 +1055,8 @@ export const ru = {
     },
   },
   curator: {
+    diaryDate: 'Дата записи',
+    diaryDateMissing: 'За эту дату нет доступной записи.',
     brand: (app: string) => `${app} · куратор`,
     menu: ['Клиенты', 'Отчёты дня', 'Чат (скоро)', 'Шаблоны планов (скоро)'],
     invite: 'Код приглашения: ',

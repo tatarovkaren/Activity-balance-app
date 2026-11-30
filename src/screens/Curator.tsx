@@ -8,6 +8,7 @@ import { dayDiff, shiftDate, todayISO, type ISODate } from '../core/dates';
 import { adaptiveTDEE, goalForecast, type AdaptiveResult } from '../core/adaptive';
 import { demoClients } from '../core/demo';
 import { makeDayModel } from '../core/adaptive';
+import { normDate } from '../core/importers';
 import type { DayMap, Profile } from '../core/types';
 import { SELF_ID, useStore } from '../data/store';
 import {
@@ -24,7 +25,7 @@ import type { CuratorAccount } from '../core/promo';
 import { PromoPanel, PromoSidebar, type PromoActions } from './Promo';
 import { dayPlan, GOAL_MODES, validateSetting, type DayPlan, type GoalMode } from '../core/targets';
 import { historyLine, planLine, settingErrorText } from '../ui/targets';
-import { Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, TextField, Fields } from '../ui/kit';
+import { Btn, Card, DateField, Divider, Gap, Note, NumField, Row, Seg, T, TextField, Fields } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 import { goalShort, reasonText, workoutName } from '../ui/format';
 import { errorText, useI18n, type I18n } from '../i18n';
@@ -87,14 +88,22 @@ export function CuratorScreen() {
 
   useEffect(() => {
     if (!cloud) return;
-    curatorClients(shiftDate(today, -120))
-      .then((rows) => setRaw(rows.map((r) => ({ id: r.client_id, name: r.name, profile: r.profile, days: r.days }))))
-      .catch((e) => setErr(errorText(L, e)));
+    let current = true;
+    curatorClients(null)
+      .then((rows) => {
+        if (current) setRaw(rows.map((r) => ({ id: r.client_id, name: r.name, profile: r.profile, days: r.days })));
+      })
+      .catch((e) => {
+        if (!current) return;
+        setRaw([]);
+        setErr(errorText(L, e));
+      });
     Promise.all([myCuratorAccount(), curatorReferrals().catch(() => [])])
       .then(([a, refs]) =>
         setCloudAcc(a ? { surname: a.surname, displayName: a.display_name, code: a.invite_code, plan: a.plan, createdAt: today, referrals: refs } : undefined),
       )
       .catch((e) => setPromoErr(errorText(L, e)));
+    return () => { current = false; };
   }, [cloud, today, L, reload]);
 
   // вернулись в приложение — подтянуть свежие дневники клиентов
@@ -112,10 +121,12 @@ export function CuratorScreen() {
     const list = session.mode === 'demo' ? demoClients(today, tx.demo).filter((c) => active.has(c.id)) : [];
     if (self && active.has(SELF_ID)) {
       const name = acc!.referrals.find((r) => r.id === SELF_ID)?.name || tx.curatorPromo.selfName;
-      list.push({ id: SELF_ID, name, profile: data.profile, days: data.days });
+      const from = data.curator!.diaryFrom ?? data.curator!.linkedAt;
+      const days = Object.fromEntries(Object.entries(data.days).filter(([date]) => date >= from));
+      list.push({ id: SELF_ID, name, profile: data.profile, days });
     }
     return list;
-  }, [cloud, acc, session.mode, today, tx.demo, tx.curatorPromo.selfName, self, data.profile, data.days]);
+  }, [cloud, acc, session.mode, today, tx.demo, tx.curatorPromo.selfName, self, data.curator, data.profile, data.days]);
   useEffect(() => {
     if (localRaw) setRaw(localRaw);
   }, [localRaw]);
@@ -232,7 +243,7 @@ export function CuratorScreen() {
           </ScrollView>
         </Card>
 
-        {sel ? <ClientDay c={sel} today={today} comments={comments[sel.id] || []} onComment={async (text) => {
+        {sel ? <ClientDay key={sel.id} c={sel} today={today} comments={comments[sel.id] || []} onComment={async (text) => {
           if (session.mode === 'cloud') await addCuratorComment(sel.id, today, text).catch((e) => setErr(errorText(L, e)));
           setComments({ ...comments, [sel.id]: [...(comments[sel.id] || []), { date: today, text }] });
         }} comment={comment} setComment={setComment} /> : null}
@@ -250,23 +261,26 @@ function ClientDay({ c, today, comments, onComment, comment, setComment }: { c: 
   const L = useI18n();
   const { tx, f } = L;
   const C = tx.curator;
-  let d = today;
-  for (let i = 0; i < 7 && !c.days[d]; i++) d = shiftDate(d, -1);
-  const e = c.days[d] || {};
+  const [draft, setDraft] = useState<string | null>(null);
+  const dates = Object.keys(c.days).sort();
+  const latest = dates[dates.length - 1] ?? today;
+  const d = draft === null ? latest : normDate(draft);
+  const e = c.days[d];
   const model = makeDayModel({ profile: c.profile, days: c.days });
-  const m = model(e, d);
+  const m = e ? model(e, d) : null;
   const r = c.r;
   const n = (v: number | undefined) => (v != null ? f.input(v) : '—');
-  const weights = Object.keys(c.days).filter((x) => x >= shiftDate(today, -55) && c.days[x].weight).sort().map((x) => ({ d: x, v: c.days[x].weight! }));
+  const weights = dates.filter((x) => c.days[x].weight != null).map((x) => ({ d: x, v: c.days[x].weight! }));
   return (
-    <Card title={C.dayTitle(c.name, f.dm(d))} accent={t.amber}>
-      <T size={13}>
+    <Card title={C.dayTitle(c.name, f.dm(e ? d : latest))} accent={t.amber}>
+      <DateField label={C.diaryDate} value={draft ?? f.dateInput(latest)} onChange={setDraft} testID="curatorDiaryDate" />
+      {e ? <T size={13}>
         {m?.intake ? C.eaten(f.int(m.intake), f.int(m.total)) : ''}
         {C.macros(n(e.protein), n(e.fat), n(e.carbs))} · {e.steps ? C.steps(f.int(e.steps)) : C.noSteps}
         {e.workoutMin ? C.workout(workoutName(L, e.workoutType, e.workoutKind), e.workoutMin) : ''}
         {e.wellbeing ? C.wellbeing(e.wellbeing) : ''}
-      </T>
-      {e.comment ? <T muted size={13}>{C.comment(e.comment)}</T> : null}
+      </T> : <T muted size={13}>{C.diaryDateMissing}</T>}
+      {e?.comment ? <T muted size={13}>{C.comment(e.comment)}</T> : null}
       {r?.exclList.length ? (
         <T muted size={12}>{C.excluded(r.exclList.map((x) => `${f.dm(x.d)} ${reasonText(L, x.why)}${x.auto ? C.autoMark : ''}`).join(', '))}</T>
       ) : null}
