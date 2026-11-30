@@ -7,7 +7,6 @@ import { AppState, ScrollView, useWindowDimensions, View } from 'react-native';
 import { dayDiff, shiftDate, todayISO, type ISODate } from '../core/dates';
 import { adaptiveTDEE, goalForecast, type AdaptiveResult } from '../core/adaptive';
 import { demoClients } from '../core/demo';
-import { makeDayModel } from '../core/adaptive';
 import { normDate } from '../core/importers';
 import type { DayMap, Profile } from '../core/types';
 import { SELF_ID, useStore } from '../data/store';
@@ -17,6 +16,7 @@ import {
   curatorClients,
   curatorCommentsFor,
   curatorReferrals,
+  type DayComment,
   endCuratorLink,
   myCuratorAccount,
   proposeGoal,
@@ -27,10 +27,11 @@ import { dayPlan, GOAL_MODES, validateSetting, type DayPlan, type GoalMode } fro
 import { historyLine, planLine, settingErrorText } from '../ui/targets';
 import { Btn, Card, DateField, Divider, Gap, Note, NumField, Row, Seg, T, TextField, Fields } from '../ui/kit';
 import { useTheme } from '../ui/theme';
-import { goalShort, reasonText, workoutName } from '../ui/format';
+import { goalShort, reasonText } from '../ui/format';
 import { errorText, useI18n, type I18n } from '../i18n';
 import { Chart } from '../ui/Chart';
 import { CuratorAdvice } from './Advice';
+import { CuratorDailyReport } from './CuratorDailyReport';
 
 interface ClientRow {
   id: string;
@@ -77,8 +78,7 @@ export function CuratorScreen() {
   const [raw, setRaw] = useState<{ id: string; name: string; profile: Profile; days: DayMap }[]>([]);
   const [err, setErr] = useState('');
   const [selId, setSelId] = useState<string | null>(null);
-  const [comment, setComment] = useState('');
-  const [comments, setComments] = useState<Record<string, { date: ISODate; text: string }[]>>({});
+  const [demoComments, setDemoComments] = useState<Record<string, DayComment[]>>({});
   const [cloudAcc, setCloudAcc] = useState<CuratorAccount | undefined>(undefined);
   const [reload, setReload] = useState(0);
   const [promoErr, setPromoErr] = useState('');
@@ -158,15 +158,6 @@ export function CuratorScreen() {
   const attention = rows.filter((r) => r.status.tone === 'warn' || r.r?.reliability === 'low').length;
   const sel = rows.find((r) => r.id === selId) || rows[0];
 
-  // комментарии, оставленные раньше (в облаке они хранятся на сервере)
-  const selKey = sel?.id;
-  useEffect(() => {
-    if (!cloud || !selKey) return;
-    curatorCommentsFor(selKey, shiftDate(today, -14))
-      .then((list) => setComments((cur) => ({ ...cur, [selKey]: list.map((x) => ({ date: x.date, text: x.text })) })))
-      .catch(() => {});
-  }, [cloud, selKey, today, reload]);
-
   const cols = C.cols;
 
   const sidebar = (
@@ -243,10 +234,13 @@ export function CuratorScreen() {
           </ScrollView>
         </Card>
 
-        {sel ? <ClientDay key={sel.id} c={sel} today={today} comments={comments[sel.id] || []} onComment={async (text) => {
-          if (session.mode === 'cloud') await addCuratorComment(sel.id, today, text).catch((e) => setErr(errorText(L, e)));
-          setComments({ ...comments, [sel.id]: [...(comments[sel.id] || []), { date: today, text }] });
-        }} comment={comment} setComment={setComment} /> : null}
+        {sel ? (
+          <ClientDay key={sel.id} c={sel} today={today} cloud={cloud} reload={reload}
+            demoComments={demoComments[sel.id] || []} onDemoComment={(entry) => {
+              setDemoComments((cur) => ({ ...cur, [sel.id]: [...(cur[sel.id] || []), entry] }));
+            }}
+          />
+        ) : null}
 
         <View testID="promoPanel">
           <PromoPanel acc={acc} actions={promoActions} err={promoErr} />
@@ -256,58 +250,128 @@ export function CuratorScreen() {
   );
 }
 
-function ClientDay({ c, today, comments, onComment, comment, setComment }: { c: ClientRow; today: ISODate; comments: { date: ISODate; text: string }[]; onComment: (t: string) => void; comment: string; setComment: (s: string) => void }) {
+function ClientDay({ c, today, cloud, reload, demoComments, onDemoComment }: {
+  c: ClientRow;
+  today: ISODate;
+  cloud: boolean;
+  reload: number;
+  demoComments: DayComment[];
+  onDemoComment: (entry: DayComment) => void;
+}) {
   const t = useTheme();
   const L = useI18n();
   const { tx, f } = L;
   const C = tx.curator;
+  const R = C.daily;
   const [draft, setDraft] = useState<string | null>(null);
+  const [panel, setPanel] = useState<'comment' | 'proposal' | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const [drafts, setDrafts] = useState<Record<ISODate, string>>({});
+  const [loaded, setLoaded] = useState<Record<ISODate, DayComment[]>>({});
+  const [saving, setSaving] = useState(false);
+  const [sendError, setSendError] = useState<{ date: ISODate; text: string }>();
+  const [readError, setReadError] = useState<ISODate>();
   const dates = Object.keys(c.days).sort();
   const latest = dates[dates.length - 1] ?? today;
   const d = draft === null ? latest : normDate(draft);
   const e = c.days[d];
-  const model = makeDayModel({ profile: c.profile, days: c.days });
-  const m = e ? model(e, d) : null;
-  const r = c.r;
-  const n = (v: number | undefined) => (v != null ? f.input(v) : '—');
+  const historyPlan = showHistory && e && d !== today ? dayPlan(c.profile, c.days, {}, d) : c.plan;
+  const comments = cloud ? loaded[d] || [] : demoComments.filter((x) => x.date === d);
+  const comment = drafts[d] || '';
+
+  useEffect(() => {
+    if (!cloud || !e) return;
+    let current = true;
+    curatorCommentsFor(c.id, d)
+      .then((list) => {
+        if (!current) return;
+        setReadError((cur) => cur === d ? undefined : cur);
+        setLoaded((cur) => ({ ...cur, [d]: mergeDayComments(list, cur[d] || []) }));
+      })
+      .catch(() => { if (current) setReadError(d); });
+    return () => { current = false; };
+  }, [cloud, c.id, d, e, reload]);
+
+  const sendComment = async () => {
+    const value = comment.trim();
+    if (!e || !value || saving) return;
+    setSaving(true);
+    setSendError(undefined);
+    try {
+      if (cloud) {
+        const entry = await addCuratorComment(c.id, d, value);
+        setLoaded((cur) => ({ ...cur, [d]: mergeDayComments(cur[d] || [], [entry]) }));
+      } else {
+        const createdAt = new Date().toISOString();
+        onDemoComment({ id: createdAt, date: d, text: value, createdAt });
+      }
+      setDrafts((cur) => cur[d] === comment ? { ...cur, [d]: '' } : cur);
+    } catch (err) {
+      setSendError({ date: d, text: errorText(L, err) });
+    } finally {
+      setSaving(false);
+    }
+  };
   const weights = dates.filter((x) => c.days[x].weight != null).map((x) => ({ d: x, v: c.days[x].weight! }));
+
   return (
-    <Card title={C.dayTitle(c.name, f.dm(e ? d : latest))} accent={t.amber}>
+    <Card title={C.dayTitle(c.name, f.dm(/^\d{4}-\d{2}-\d{2}$/.test(d) ? d : latest))} accent={t.amber}>
       <DateField label={C.diaryDate} value={draft ?? f.dateInput(latest)} onChange={setDraft} testID="curatorDiaryDate" />
-      {e ? <T size={13}>
-        {m?.intake ? C.eaten(f.int(m.intake), f.int(m.total)) : ''}
-        {C.macros(n(e.protein), n(e.fat), n(e.carbs))} · {e.steps ? C.steps(f.int(e.steps)) : C.noSteps}
-        {e.workoutMin ? C.workout(workoutName(L, e.workoutType, e.workoutKind), e.workoutMin) : ''}
-        {e.wellbeing ? C.wellbeing(e.wellbeing) : ''}
-      </T> : <T muted size={13}>{C.diaryDateMissing}</T>}
-      {e?.comment ? <T muted size={13}>{C.comment(e.comment)}</T> : null}
-      {r?.exclList.length ? (
-        <T muted size={12}>{C.excluded(r.exclList.map((x) => `${f.dm(x.d)} ${reasonText(L, x.why)}${x.auto ? C.autoMark : ''}`).join(', '))}</T>
+      {e ? <CuratorDailyReport date={d} entry={e} days={c.days} profile={c.profile}
+        todayPlan={d === today ? c.plan : undefined} todayTrend={d === today ? c.r : undefined} /> : <T muted size={13}>{C.diaryDateMissing}</T>}
+      {e && (comments.length > 0 || readError === d) ? (
+        <View testID="curatorDayComments">
+          <Divider />
+          <T size={13} bold>{R.coachComments}</T>
+          {readError === d ? <Note color={t.amber}>{R.commentReadError}</Note> : null}
+          {comments.map((x) => <T key={x.id} size={13} color={t.violet}>{C.you(x.text)}</T>)}
+        </View>
       ) : null}
-      {weights.length >= 3 ? (
+      <Divider />
+      <Fields>
+        {e ? <Btn title={C.commentPh} kind="solid" testID="curatorCommentToggle"
+          onPress={() => setPanel((cur) => cur === 'comment' ? null : 'comment')} /> : null}
+        <Btn title={C.proposeTitle} testID="curatorProposalToggle"
+          onPress={() => setPanel((cur) => cur === 'proposal' ? null : 'proposal')} />
+      </Fields>
+      {e && panel === 'comment' ? (
         <>
-          <Gap h={6} />
-          <Chart height={120} spec={{ from: weights[0].d, to: weights[weights.length - 1].d, legend: false, series: [{ label: C.weight, color: t.blue, dots: true, points: weights }] }} />
+          <Gap h={8} />
+          <T muted size={12}>{R.commentDestination(f.dmy(d))}</T>
+          <Fields>
+            <TextField value={comment} onChange={(value) => setDrafts((cur) => ({ ...cur, [d]: value }))}
+              placeholder={C.commentPh} testID="curatorCommentInput" />
+            <Btn small title={C.send} disabled={saving || !comment.trim()} onPress={sendComment} testID="curatorCommentSend" />
+          </Fields>
+          {sendError?.date === d ? <Note color={t.red}>{sendError.text}</Note> : null}
         </>
       ) : null}
-      <Divider />
-      <T size={13} bold={c.plan.kind === 'ok'}>{c.plan.kind === 'none' ? C.goalNone : planLine(L, c.plan, true)}</T>
-      {c.profile.goals?.length ? (
-        <T muted size={12}>{C.goalHistory([...c.profile.goals].reverse().slice(0, 6).map((g) => historyLine(L, g)).join('; '))}</T>
+      <View style={{ display: panel === 'proposal' ? 'flex' : 'none' }}><ProposeGoal c={c} /></View>
+      <Gap h={10} />
+      <Btn small kind="link" title={R.history} onPress={() => setShowHistory((cur) => !cur)} />
+      {showHistory ? (
+        <>
+          <Gap h={6} />
+          {c.r?.exclList.length ? (
+            <T muted size={12}>{C.excluded(c.r.exclList.map((x) => `${f.dm(x.d)} ${reasonText(L, x.why)}${x.auto ? C.autoMark : ''}`).join(', '))}</T>
+          ) : null}
+          {weights.length >= 3 ? (
+            <Chart height={120} spec={{ from: weights[0].d, to: weights[weights.length - 1].d, legend: false, series: [{ label: C.weight, color: t.blue, dots: true, points: weights }] }} />
+          ) : null}
+          <T size={13} bold={historyPlan.kind === 'ok'}>{historyPlan.kind === 'none' ? C.goalNone : planLine(L, historyPlan, true)}</T>
+          {c.profile.goals?.length ? (
+            <T muted size={12}>{C.goalHistory([...c.profile.goals].reverse().slice(0, 6).map((g) => historyLine(L, g)).join('; '))}</T>
+          ) : null}
+        </>
       ) : null}
       <CuratorAdvice id={c.id} profile={c.profile} days={c.days} />
-      <ProposeGoal c={c} />
-      <Divider />
-      {comments.map((x, i) => (
-        <T key={i} size={13} color={t.violet}>{x.date === today ? C.you(x.text) : C.youOn(f.dm(x.date), x.text)}</T>
-      ))}
-      <Gap h={6} />
-      <Fields>
-        <TextField value={comment} onChange={setComment} placeholder={C.commentPh} />
-        <Btn small title={C.send} disabled={!comment.trim()} onPress={() => { onComment(comment.trim()); setComment(''); }} />
-      </Fields>
     </Card>
   );
+}
+
+function mergeDayComments(entries: DayComment[], added: DayComment[]) {
+  const byId = new Map([...entries, ...added].map((entry) => [entry.id, entry]));
+  return [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
 /** Куратор предлагает режим цели; у клиента он применится только после подтверждения. */
@@ -325,14 +389,6 @@ function ProposeGoal({ c }: { c: ClientRow }) {
   const [workouts, setWorkouts] = useState<number | undefined>(undefined);
   const [note, setNote] = useState('');
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
-  useEffect(() => {
-    setMode(undefined);
-    setPace(undefined);
-    setProtein(undefined);
-    setWorkouts(undefined);
-    setNote('');
-    setMsg(null);
-  }, [c.id]);
   const m = mode || cur?.mode;
   const send = async () => {
     if (!m) return;
@@ -350,7 +406,6 @@ function ProposeGoal({ c }: { c: ClientRow }) {
   return (
     <>
       <Gap h={6} />
-      <T muted size={12}>{C.proposeTitle}</T>
       <Seg<GoalMode> value={m} onChange={setMode} options={GOAL_MODES.map((x) => ({ v: x, label: G.mode[x] }))} />
       <Gap h={6} />
       <Fields>

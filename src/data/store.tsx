@@ -388,7 +388,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         )
         .catch(() => {});
       // комментарии куратора к дням (миграция 0006)
-      myDayComments(shiftDate(todayISO(), -60))
+      const commentStart = Object.keys(snap.days).reduce((first, date) => date < first ? date : first, shiftDate(todayISO(), -60));
+      myDayComments(commentStart)
         .then((curatorComments) => setData((cur) => ({ ...cur, curatorComments })))
         .catch(() => {});
       // предложение со скидкой после ведения (миграция 0004; нет таблицы — пропускаем)
