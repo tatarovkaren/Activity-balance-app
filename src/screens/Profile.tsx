@@ -47,6 +47,19 @@ export function ProfileScreen({ openHand, openHelp, openWiki }: { openHand: () =
   useEffect(() => setBirth(f.dateInput(p.birthDate)), [f]); // eslint-disable-line react-hooks/exhaustive-deps
   const age = ageAt(p.birthDate, todayISO());
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const [curatorBusy, setCuratorBusy] = useState(false);
+  const curatorAction = async (action: () => Promise<void>) => {
+    if (curatorBusy) return;
+    setCuratorBusy(true);
+    setMsg(null);
+    try {
+      await action();
+    } catch (e) {
+      setMsg({ text: errorText(L, e), ok: false });
+    } finally {
+      setCuratorBusy(false);
+    }
+  };
   const set = (patch: Partial<Profile>) => setProfile(patch);
 
   const importWeights = async () => {
@@ -243,7 +256,12 @@ export function ProfileScreen({ openHand, openHelp, openWiki }: { openHand: () =
                 <T size={13} style={{ flex: 1 }}>{P.share[k]}</T>
                 <Seg
                   value={data.curator!.share[k] ? 'y' : 'n'}
-                  onChange={(v) => setCurator({ ...data.curator!, share: { ...data.curator!.share, [k]: v === 'y' } })}
+                  onChange={(v) => {
+                    const curator = data.curator;
+                    if (curator && curator.share[k] !== (v === 'y')) {
+                      void curatorAction(() => setCurator({ ...curator, share: { ...curator.share, [k]: v === 'y' } }));
+                    }
+                  }}
                   options={[{ v: 'y', label: tx.common.yes }, { v: 'n', label: tx.common.no }]}
                 />
               </Row>
@@ -251,7 +269,7 @@ export function ProfileScreen({ openHand, openHelp, openWiki }: { openHand: () =
             <Gap h={6} />
             <T muted size={12}>{tx.promo.unlinkNote}</T>
             <Gap h={4} />
-            <Btn small title={P.unlink} color={t.red} onPress={unlinkCurator} testID="curatorUnlink" />
+            <Btn small title={P.unlink} color={t.red} disabled={curatorBusy} onPress={() => curatorAction(unlinkCurator)} testID="curatorUnlink" />
           </>
         ) : (
           <>

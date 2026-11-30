@@ -233,8 +233,15 @@ export function CuratorScreen() {
         </Card>
 
         {sel ? <ClientDay c={sel} today={today} comments={comments[sel.id] || []} onComment={async (text) => {
-          if (session.mode === 'cloud') await addCuratorComment(sel.id, today, text).catch((e) => setErr(errorText(L, e)));
-          setComments({ ...comments, [sel.id]: [...(comments[sel.id] || []), { date: today, text }] });
+          setErr('');
+          try {
+            if (cloud) await addCuratorComment(sel.id, today, text);
+            setComments((cur) => ({ ...cur, [sel.id]: [...(cur[sel.id] || []), { date: today, text }] }));
+            return true;
+          } catch (e) {
+            setErr(errorText(L, e));
+            return false;
+          }
         }} comment={comment} setComment={setComment} /> : null}
 
         <View testID="promoPanel">
@@ -245,11 +252,12 @@ export function CuratorScreen() {
   );
 }
 
-function ClientDay({ c, today, comments, onComment, comment, setComment }: { c: ClientRow; today: ISODate; comments: { date: ISODate; text: string }[]; onComment: (t: string) => void; comment: string; setComment: (s: string) => void }) {
+function ClientDay({ c, today, comments, onComment, comment, setComment }: { c: ClientRow; today: ISODate; comments: { date: ISODate; text: string }[]; onComment: (t: string) => Promise<boolean>; comment: string; setComment: (s: string) => void }) {
   const t = useTheme();
   const L = useI18n();
   const { tx, f } = L;
   const C = tx.curator;
+  const [sending, setSending] = useState(false);
   let d = today;
   for (let i = 0; i < 7 && !c.days[d]; i++) d = shiftDate(d, -1);
   const e = c.days[d] || {};
@@ -290,7 +298,12 @@ function ClientDay({ c, today, comments, onComment, comment, setComment }: { c: 
       <Gap h={6} />
       <Fields>
         <TextField value={comment} onChange={setComment} placeholder={C.commentPh} />
-        <Btn small title={C.send} disabled={!comment.trim()} onPress={() => { onComment(comment.trim()); setComment(''); }} />
+        <Btn small title={C.send} disabled={sending || !comment.trim()} onPress={async () => {
+          setSending(true);
+          const sent = await onComment(comment.trim());
+          if (sent) setComment('');
+          setSending(false);
+        }} />
       </Fields>
     </Card>
   );
