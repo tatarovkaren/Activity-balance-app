@@ -74,4 +74,35 @@ Open Food Facts: поиск по названию использует [Search-a
 Не берём детское питание, фастфуд и рестораны США, блюда коренных народов Аляски и товары марок.
 Русские названия — `usda-ru.ts`: первая часть описания (продукт) и уточнения через запятую;
 непереведённая часть остаётся по-английски. Пополнить перевод — добавить строку в словарь.
-В поиске база USDA ниже ядра при равном совпадении.
+В поиске база USDA ниже ядра при равном совпадении. Для отдельных записей есть
+уточнённые русские названия по неизменному FDC ID в `USDA_RU_NAMES`. Они уточняют
+состояние, разновидность или способ приготовления и сохраняют исходные КБЖУ.
+Источник этих данных — [USDA FoodData Central](https://fdc.nal.usda.gov/api-guide/).
+
+## Классический набор
+
+[Контрольный список и результаты поиска](food-catalog-classic-check.md).
+
+Для точных магазинных позиций КБЖУ относятся к указанному товару. Дата сверки — 30.11.2026.
+
+| Карточка | Источник |
+|---|---|
+| Бастурма говяжья выдержанная | [ВкусВилл, продукт ООО «Сытный дом»](https://vkusvill.ru/goods/basturma-iz-govyadiny-118486/) |
+| Хамон сыровяленый Serrano | [Noel](https://www.noel.es/en/products/serrano-ham/). Углеводы маркированы как <0,5 г на 100 г, в числовом поле используется верхняя граница. |
+| Форель слабосолёная, филе | [Перекрёсток, собственное производство](https://www.perekrestok.ru/cat/812/p/file-foreli-slabosolenoe-2023601) |
+| Скумбрия холодного копчения | [UFS, продукция VICI](https://ufs.ru/product/skumbriya-kusochki-kholodnogo-kopcheniya-6362) |
+| Эмменталь AOP | [Emmentaler AOP Switzerland](https://www.emmentaler.ch/de/ist-kaese-gesund). Углеводы маркированы как <0,1 г на 100 г, в числовом поле используется верхняя граница. |
+| Маасдам 45% | [Перекрёсток, продукт «Великие Луки»](https://www.perekrestok.ru/cat/122/p/syr-velikie-luki-maasdam-polutverdyj-45-125g-4264626) |
+| Сыр российский 50% | [Перекрёсток, «Зелёная Линия»](https://www.perekrestok.ru/cat/1729/p/syr-rossijskij-narezka-50-zelenaa-linia-150g-3668842) |
+| Брынза сербская 40% | [Перекрёсток, продукт Mlekara Šabac](https://www.perekrestok.ru/cat/371/p/syr-mlekara-sabac-serbskaa-brynza-40-230g-4394485) |
+| Сулугуни 45% | [Veras, продукт «Умалат»](https://veras.biz/catalog/syry/motsarella-suluguni-ves/syr-suluguni-45-280g-t-f-tm-umalat/) |
+| Чечил копчёный | [«Сыроварня»](https://www.syrovarnya.com/catalog/product/38457) |
+| Маскарпоне | [Спецификация Lactalis для Galbani 500 г](https://wedl.scanner.popscan.ch/dta.php/vendfiles/wedl/prodspecs/de/390024.pdf) |
+| Буррата | [Granarolo](https://www.granarolo.com/brand/granarolo/fresh-cheese/burrata) |
+| Медовик бисквитный | [Каталог Белореченского хлебозавода](https://belor.ru/pictures/katalog-hlebnoj-produkcii-6.pdf) |
+| Плов с курицей (филе бедра) | [ТТК 6719](https://tekhnolog.com/2021/04/01/plov-s-kuricej-ttk6719/). Рецептурная оценка, 163 ккал на 100 г готового блюда. |
+
+Шашлык из куриного филе остаётся открытым. Опубликованные КБЖУ одного готового
+[шашлыка из грудки](https://vkusvill.ru/goods/shashlyk-iz-kurinoy-grudki-368535/)
+дают 108 ккал при пересчёте против 140 ккал в карточке. Существующий общий
+«Шашлык куриный» не привязан к конкретной части птицы.

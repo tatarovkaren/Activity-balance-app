@@ -3,7 +3,7 @@
 // кусок входит в сборку приложения. Русское название собирается из описания USDA (usda-ru.ts).
 
 import { DENSITY_BY_CATEGORY, type Food, type FoodCategory } from './foods';
-import { ruFromUsda } from './usda-ru';
+import { ruFromUsda, USDA_RU_NAMES } from './usda-ru';
 
 const CAT: Record<string, FoodCategory> = { g: 'grain', m: 'meat', f: 'fish', v: 'veg', u: 'fruit', d: 'dairy', b: 'bakery', o: 'fat', h: 'dish', s: 'sweet', k: 'drink' };
 
@@ -16,7 +16,7 @@ export function parseUsda(rows: string): Food[] {
     if (!id || !category || !desc) continue;
     const food: Food = {
       id: 'usda_' + id,
-      name: ruFromUsda(desc) || desc,
+      name: USDA_RU_NAMES[id] ?? ruFromUsda(desc) ?? desc,
       nameEn: desc,
       source: 'usda',
       category,
