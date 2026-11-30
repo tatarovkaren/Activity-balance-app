@@ -33,14 +33,14 @@ function pacePart(L: I18n, t: Pick<Targets, 'mode' | 'pct' | 'kgPerWeek' | 'manu
 }
 
 /** «План: дефицит 0,5 %/нед (−0,36 кг) → 1870 ккал · Б 116 · Ж 57 · У 223 · с 17.11». */
-export function planLine(L: I18n, p: DayPlan): string {
+export function planLine(L: I18n, p: DayPlan, macrosOnNewLine = false): string {
   const T = L.tx.target;
   if (p.kind === 'none') return T.noGoal;
   if (p.kind === 'noData') return T.noData;
   if (p.kind === 'error') return settingErrorText(L, p.error);
   const t = p.targets;
   const { int } = L.f;
-  return T.planLine(T.modeLower[t.mode], pacePart(L, t), int(t.kcal), int(t.protein), int(t.fat), int(t.carbs), L.f.dm(p.anchor));
+  return T.planLine(T.modeLower[t.mode], pacePart(L, t), int(t.kcal), int(t.protein), int(t.fat), int(t.carbs), L.f.dm(p.anchor), macrosOnNewLine);
 }
 
 /** Пояснения к планке: темп от даты, белок, предупреждения. */

@@ -291,7 +291,7 @@ function ClientDay({ c, today, comments, onComment, comment, setComment }: { c: 
         </>
       ) : null}
       <Divider />
-      <T size={13} bold={c.plan.kind === 'ok'}>{c.plan.kind === 'none' ? C.goalNone : planLine(L, c.plan)}</T>
+      <T size={13} bold={c.plan.kind === 'ok'}>{c.plan.kind === 'none' ? C.goalNone : planLine(L, c.plan, true)}</T>
       {c.profile.goals?.length ? (
         <T muted size={12}>{C.goalHistory([...c.profile.goals].reverse().slice(0, 6).map((g) => historyLine(L, g)).join('; '))}</T>
       ) : null}

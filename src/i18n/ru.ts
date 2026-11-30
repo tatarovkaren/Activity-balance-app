@@ -960,8 +960,11 @@ export const ru = {
     },
     pacePart: (pct: string, kg: string) => ` ${pct} %/нед (${kg} кг)`,
     paceOnly: (pct: string) => ` ${pct} %/нед`,
-    planLine: (mode: string, pace: string, kcal: string, p: string, f: string, c: string, since: string) =>
-      `План: ${mode}${pace} → ${kcal} ккал · Б ${p} · Ж ${f} · У ${c} · с ${since}`,
+    planLine: (mode: string, pace: string, kcal: string, p: string, f: string, c: string, since: string, macrosOnNewLine = false) => {
+      const separator = macrosOnNewLine ? '\n' : ' · ';
+      const space = macrosOnNewLine ? '\u00a0' : ' ';
+      return `План: ${mode}${pace} → ${kcal} ккал${separator}Б${space}${p} · Ж${space}${f} · У${space}${c} · с ${since}`;
+    },
     planShort: (kcal: string, p: string, f: string, c: string) => `${kcal} ккал · Б ${p} · Ж ${f} · У ${c}`,
     noGoal: 'План по калориям и БЖУ не задан — выберите режим в профиле',
     noData: 'План: заполните профиль (дата рождения, рост) и внесите вес',

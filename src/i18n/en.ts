@@ -934,7 +934,11 @@ export const en: Dict = {
     },
     pacePart: (pct, kg) => ` ${pct}%/wk (${kg} kg)`,
     paceOnly: (pct) => ` ${pct}%/wk`,
-    planLine: (mode, pace, kcal, p, f, c, since) => `Plan: ${mode}${pace} → ${kcal} kcal · P ${p} · F ${f} · C ${c} · since ${since}`,
+    planLine: (mode, pace, kcal, p, f, c, since, macrosOnNewLine = false) => {
+      const separator = macrosOnNewLine ? '\n' : ' · ';
+      const space = macrosOnNewLine ? '\u00a0' : ' ';
+      return `Plan: ${mode}${pace} → ${kcal} kcal${separator}P${space}${p} · F${space}${f} · C${space}${c} · since ${since}`;
+    },
     planShort: (kcal, p, f, c) => `${kcal} kcal · P ${p} · F ${f} · C ${c}`,
     noGoal: 'No calorie and macro target yet: choose a mode in your profile',
     noData: 'Plan: fill in your profile (birth date, height) and log your weight',
