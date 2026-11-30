@@ -97,6 +97,30 @@ describe('база USDA', () => {
     expect(ids(query)[0]).toBe(id);
   });
 
+  it.each([
+    ['маракуйя', 'usda_169108'],
+    ['помело', 'usda_167754'],
+    ['хурма', 'persimmon'],
+    ['хурма королек', 'persimmon_korolek'],
+    ['хурма сушёная', 'usda_169942'],
+    ['черника', 'bilberry_frozen_market'],
+    ['брусника', 'lingonberry_frozen_vkusvill'],
+    ['облепиха', 'sea_buckthorn_frozen_vkusvill'],
+    ['финики меджул', 'usda_168191'],
+    ['клубника замороженная с сахаром', 'usda_168174'],
+    ['клубника замороженная без сахара', 'strawberry_frozen_unsweetened'],
+  ])('находит первым нужный фрукт или ягоду для «%s»', (query, id) => {
+    expect(ids(query)[0]).toBe(id);
+  });
+
+  it('различает виды ягод, нектарин и персик, заморозку с сахаром и без него', () => {
+    expect(ids('брусника')).not.toContain('cranberry');
+    expect(ids('черника')).not.toContain('blueberry');
+    expect(ids('нектарин')).not.toContain('peach');
+    expect(ids('клубника замороженная с сахаром')).not.toContain('strawberry_frozen_unsweetened');
+    expect(ids('клубника замороженная без сахара')).not.toContain('usda_168174');
+  });
+
   it('сохраняет ограничения по маслу, состоянию и бренду', () => {
     expect(ids('гречка с маслом')).not.toContain('buckwheat');
     expect(ids('мясо мидий сырое')).not.toContain('mussels');

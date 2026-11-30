@@ -66,6 +66,7 @@ export function FoodScreen({ sel, setSel, meal: mealProp, onBack, openPhoto }: {
     };
   }, []);
   const all = useMemo(() => [...mine, ...FOODS, ...usda], [mine, usda]);
+  const showRussianName = /[а-яё]/i.test(query);
   const hits = useMemo(() => searchFoods(query, all, 25).map((h) => h.food), [query, all]);
   const shown = query.trim() ? hits : [...mine.slice(0, 10), ...POPULAR.map((id) => FOOD_BY_ID[id]).filter(Boolean)];
 
@@ -178,6 +179,7 @@ export function FoodScreen({ sel, setSel, meal: mealProp, onBack, openPhoto }: {
           <FoodRow
             key={food.id}
             food={food}
+            showRussianName={showRussianName}
             onPick={() => pick(food)}
             onEdit={food.source === 'user' || food.source === 'off' ? () => setOwn({ ...food, source: food.source === 'off' ? 'off' : 'user' }) : undefined}
             onRemove={food.source === 'user' || food.source === 'off' ? () => removeFood(food.id) : undefined}
@@ -190,7 +192,7 @@ export function FoodScreen({ sel, setSel, meal: mealProp, onBack, openPhoto }: {
             <Gap h={6} />
             <T muted size={12}>{shop.err || (shop.foods.length || shop.incomplete.length ? C.shopFound : C.shopNothing)}</T>
             {shop.foods.map((food) => (
-              <FoodRow key={food.id} food={food} onPick={() => pick(food)} />
+              <FoodRow key={food.id} food={food} showRussianName={showRussianName} onPick={() => pick(food)} />
             ))}
             {shop.incomplete.slice(0, 5).map(({ name, barcode }) => (
               <View key={barcode} style={{ borderBottomWidth: 1, borderColor: t.line, paddingVertical: 6 }}>
@@ -404,19 +406,29 @@ function Title() {
   );
 }
 
-function FoodRow({ food, onPick, onEdit, onRemove }: { food: Food; onPick: () => void; onEdit?: () => void; onRemove?: () => void }) {
+function FoodRow({ food, showRussianName, onPick, onEdit, onRemove }: {
+  food: Food;
+  showRussianName: boolean;
+  onPick: () => void;
+  onEdit?: () => void;
+  onRemove?: () => void;
+}) {
   const t = useTheme();
   const L = useI18n();
   const C = L.tx.catalog;
   const n = L.f.num;
+  const name = displayName(L, food);
+  const secondaryName = L.lang === 'ru' && food.fdcId
+    ? food.nameEn
+    : L.lang !== 'ru' && showRussianName && /[а-яё]/i.test(food.name) ? food.name : undefined;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderColor: t.line, paddingVertical: 6, gap: 8 }}>
       <Pressable onPress={onPick} style={{ flex: 1 }} testID="foodHit">
         <T size={14}>
-          {displayName(L, food)}
+          {name}
           {food.brand && !food.name.includes(food.brand) ? <T muted size={12}>{' · ' + food.brand}</T> : null}
         </T>
-        {food.fdcId && L.lang === 'ru' && food.nameEn !== food.name ? <T muted size={11}>{food.nameEn}</T> : null}
+        {secondaryName && secondaryName !== name ? <T muted size={11}>{secondaryName}</T> : null}
         <T muted size={12}>
           {C.per100(L.f.int(food.kcal), n(food.p), n(food.f), n(food.c))}
           <T size={11} color={food.source === 'user' || food.source === 'off' ? t.teal : t.muted}>{'  ' + (C.sources[food.source] || food.source)}</T>

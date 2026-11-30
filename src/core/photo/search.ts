@@ -7,6 +7,8 @@ import { normalizeWord } from './match';
 
 const CONNECTING_WORDS = new Set(['с', 'со', 'из', 'в', 'во', 'на', 'по', 'и']);
 const russianStem = (word: string) => word.replace(/(?:ыми|ими|ого|ему|ому|ая|яя|ый|ий|ой|ою|ую|юю|ые|ие|ым|им|ом|ем|ам|ям|ах|ях|а|я|ы|и|у|ю|е|о)$/u, '');
+const WITH_SUGAR = /(?:^| )с (?:добавленным )?сахаром(?: |$)/u;
+const WITHOUT_SUGAR = /(?:^| )без (?:добавленного )?сахара(?: |$)/u;
 const BOILED_FORM = /^(?:отварн|отварен|варен)(?:ый|ая|ое|ые|ого|ой|ую|ых|ым|ыми|ом)$/u;
 // Название без уточнения: свежий продукт выше порошка и замороженных вариантов.
 const FRESH_EGG_PARTS = new Map([
@@ -68,10 +70,14 @@ export function searchFoods(query: string, foods: Food[], limit = 30): FoodHit[]
   const digits = query.replace(/\s/g, '');
   if (/^\d{8,14}$/.test(digits)) return foods.filter((f) => f.barcode === digits).map((food) => ({ food, score: 100 }));
   const qNorm = normalizeWord(query.trim());
+  const queryPhrase = words.join(' ');
+  const incompatibleSugar = WITH_SUGAR.test(queryPhrase) ? WITHOUT_SUGAR
+    : WITHOUT_SUGAR.test(queryPhrase) ? WITH_SUGAR : null;
   const preferred = FRESH_EGG_PARTS.get([...qs].sort().join(' '));
   const hits: FoodHit[] = [];
   for (const food of foods) {
     const { name, en, other } = indexOf(food);
+    if (incompatibleSugar?.test(name.join(' '))) continue;
     let score = 0;
     let ok = true;
     for (const q of qs) {
