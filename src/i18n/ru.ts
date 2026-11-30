@@ -319,11 +319,11 @@ export const ru = {
     },
     balance: {
       title: 'Баланс энергии',
-      today: 'Сегодня: съедено ',
+      eaten: 'Съедено ',
       spent: ' · расход ',
-      deficit: (v: string) => `дефицит ${v} ккал`,
-      surplus: (v: string) => `профицит ${v} ккал`,
-      todayEmpty: 'Сегодня: — (нужны калории и вес)',
+      deficit: (v: string) => `дефицит\u00a0${v}\u00a0ккал`,
+      surplus: (v: string) => `профицит\u00a0${v}\u00a0ккал`,
+      empty: 'Нужны калории и вес',
       week: (n: number, intake: string, total: string, deficit: boolean, diff: string, kgWeek: string) =>
         `7 дней (${n} дн.): ср. съедено ${intake} · ср. расход ${total} → ${deficit ? 'дефицит' : 'профицит'} ${diff} ккал/день · ожидаемо ${kgWeek} кг/нед`,
       weekEmpty: '7 дней: нужно минимум 3 дня с калориями',

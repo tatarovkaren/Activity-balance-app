@@ -301,11 +301,11 @@ export const en: Dict = {
     },
     balance: {
       title: 'Energy balance',
-      today: 'Today: eaten ',
+      eaten: 'Eaten ',
       spent: ' · burned ',
-      deficit: (v) => `deficit ${v} kcal`,
-      surplus: (v) => `surplus ${v} kcal`,
-      todayEmpty: 'Today: — (calories and weight needed)',
+      deficit: (v) => `deficit\u00a0${v}\u00a0kcal`,
+      surplus: (v) => `surplus\u00a0${v}\u00a0kcal`,
+      empty: 'Calories and weight needed',
       week: (n, intake, total, deficit, diff, kgWeek) =>
         `7 days (${pl(n, 'day')}): avg eaten ${intake} · avg burned ${total} → ${deficit ? 'deficit' : 'surplus'} ${diff} kcal/day · expected ${kgWeek} kg/wk`,
       weekEmpty: '7 days: at least 3 days with calories needed',

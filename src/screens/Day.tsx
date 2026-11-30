@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { dayDiff, shiftDate, todayISO, ageAt, type ISODate } from '../core/dates';
 import { bodyFatNorm, carriedMeasure, extraMeasureKeys, measureHint, missingFatFields, navyBodyFat } from '../core/body';
 import { classifyWorkout, KCAL_PER_KG, kcalMismatch, macroKcal } from '../core/energy';
@@ -43,6 +43,8 @@ export function DayScreen({
   openFood?: () => void;
 }) {
   const t = useTheme();
+  const { width } = useWindowDimensions();
+  const balanceSize = width < 360 ? 11 : width < 400 ? 12 : 13;
   const L = useI18n();
   const { tx, f } = L;
   const D = tx.day;
@@ -371,19 +373,19 @@ export function DayScreen({
       {/* Баланс */}
       <Card title={D.balance.title} accent={t.amber}>
         {en && en.intake ? (
-          <T>
-            {D.balance.today}
-            <T bold>{int(en.intake)}</T>
+          <T size={balanceSize} style={width < 340 ? { letterSpacing: -0.25 } : undefined}>
+            {D.balance.eaten}
+            <T bold size={balanceSize}>{int(en.intake)}</T>
             {D.balance.spent}
-            <T bold>{int(en.total)}</T> →{' '}
+            <T bold size={balanceSize}>{int(en.total)}</T> →{' '}
             {en.total - en.intake >= 0 ? (
-              <T color={balanceColor(t, mode, en.total - en.intake, en.total)} bold>{D.balance.deficit(int(en.total - en.intake))}</T>
+              <T size={balanceSize} color={balanceColor(t, mode, en.total - en.intake, en.total)} bold>{D.balance.deficit(int(en.total - en.intake))}</T>
             ) : (
-              <T color={balanceColor(t, mode, en.total - en.intake, en.total)} bold>{D.balance.surplus(int(en.intake - en.total))}</T>
+              <T size={balanceSize} color={balanceColor(t, mode, en.total - en.intake, en.total)} bold>{D.balance.surplus(int(en.intake - en.total))}</T>
             )}
           </T>
         ) : (
-          <T muted>{D.balance.todayEmpty}</T>
+          <T muted>{D.balance.empty}</T>
         )}
         <Gap h={4} />
         {d.week && d.week.n >= 3 ? (
@@ -401,7 +403,7 @@ export function DayScreen({
           <T muted size={13}>{D.balance.weekEmpty}</T>
         )}
         <Divider />
-        <T size={13} bold={!!tg} color={tg ? t.text : t.muted}>{planLine(L, plan)}</T>
+        <T size={13} bold={!!tg} color={tg ? t.text : t.muted}>{planLine(L, plan, true)}</T>
         {tg ? planNotes(L, tg).map((n, i) => <T key={i} size={12} color={n.warn ? t.amber : t.muted}>{n.text}</T>) : null}
         <Divider />
         <Pressable onPress={openFact} testID="openFact">
