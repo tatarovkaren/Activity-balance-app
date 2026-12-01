@@ -3,14 +3,13 @@
 // с флагом — объединение, где заполненные локальные поля побеждают; пустое не затирает заполненное.
 
 import { clampWorkoutGoal } from '../core/workouts';
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { addMonthsClamped, shiftDate, todayISO, type ISODate } from '../core/dates';
 import { compactEntry, mergeDays, mergeEntry } from '../core/merge';
-import { DEFAULT_PROFILE, type DayEntry, type DayMap, type KeepMap, type Plan, type Profile } from '../core/types';
+import { DEFAULT_PROFILE, type DayEntry, type DayMap, type KeepMap, type PhotoMeal, type Plan, type Profile } from '../core/types';
 import type { HandProfile } from '../core/photo/estimate';
 import { addPhotoMeal, editsFromMeal, removePhotoMeal, type PhotoEdit } from '../core/photo/meals';
-import type { PhotoMeal } from '../core/types';
 import type { Food } from '../core/photo/foods';
 import { CATALOG_PROVIDER, mergeCustomFoods, upsertCustomFood } from '../core/photo/custom';
 import { withGoal, type GoalProposal, type GoalSetting } from '../core/targets';
@@ -220,11 +219,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<AppData>(EMPTY);
   const [sync, setSync] = useState<SyncStatus>({ kind: 'off', code: 'local' });
   const repo = useRef<CloudRepo | null>(null);
-  const pendingDays = useRef<Set<ISODate>>(new Set());
-  const pendingProfile = useRef(false);
+  const pendingDays = useRef(new Map<ISODate, number>());
+  const pendingProfile = useRef(0);
+  const revision = useRef(0);
+  const pushActive = useRef<Promise<void> | null>(null);
+  const writeCount = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dataRef = useRef(data);
-  dataRef.current = data;
+  useLayoutEffect(() => {
+    dataRef.current = data;
+  }, [data]);
 
   // ---- загрузка ----
   useEffect(() => {
@@ -232,8 +236,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const sess = await load<Session>('session', { mode: 'none', userId: '', role: 'client' });
       const d = await load<AppData>('data', EMPTY);
       const pend = await load<{ days: ISODate[]; profile: boolean }>('sync_pending', { days: [], profile: false });
-      pendingDays.current = new Set(pend.days);
-      pendingProfile.current = pend.profile;
+      pendingDays.current = new Map(pend.days.map((date) => [date, ++revision.current]));
+      pendingProfile.current = pend.profile ? ++revision.current : 0;
       // у тех, кто вёл дневник до появления анкеты, она считается пройденной
       const had = !!d.profile && Object.keys(d.days || {}).length > 0;
       const pre = await load<PreLogin | null>('pre', null);
@@ -305,74 +309,101 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(id);
   }, [data, ready, session.mode]);
 
-  const persistPending = () =>
-    save('sync_pending', { days: [...pendingDays.current], profile: pendingProfile.current });
+  const persistPending = useCallback(() =>
+    save('sync_pending', { days: [...pendingDays.current.keys()], profile: pendingProfile.current !== 0 }), []);
 
   // ---- облако ----
-  const pushNow = useCallback(async () => {
+  const pushNow = useCallback(function push() {
+    if (pushActive.current) return pushActive.current;
     const r = repo.current;
-    if (!r) return;
-    if (!pendingDays.current.size && !pendingProfile.current) return;
+    if (!r || (!pendingDays.current.size && !pendingProfile.current)) return;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
     setSync({ kind: 'busy', code: 'saving' });
-    const dates = [...pendingDays.current];
-    const changes: Record<ISODate, DayEntry | null> = {};
-    for (const d of dates) {
-      const e = dataRef.current.days[d];
-      changes[d] = e && Object.keys(compactEntry(e)).length ? e : null;
-    }
-    try {
-      if (dates.length) await r.pushDays(changes);
-      if (pendingProfile.current) await r.pushProfile(dataRef.current.profile, dataRef.current.keep);
-      dates.forEach((d) => pendingDays.current.delete(d));
-      pendingProfile.current = false;
-      persistPending();
-      setSync({ kind: 'ok', code: 'saved', at: hhmm() });
-    } catch {
-      setSync({ kind: 'offline', code: 'offlineSaved' });
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(pushNow, 30000);
-    }
-  }, []);
+    const task = (async () => {
+      try {
+        while (repo.current === r && (pendingDays.current.size || pendingProfile.current)) {
+          const days = new Map(pendingDays.current);
+          const profileRevision = pendingProfile.current;
+          const snapshot = dataRef.current;
+          if (days.size) {
+            const changes: Record<ISODate, DayEntry | null> = {};
+            for (const date of days.keys()) {
+              const entry = snapshot.days[date];
+              changes[date] = entry && Object.keys(compactEntry(entry)).length ? entry : null;
+            }
+            await r.pushDays(changes);
+            if (repo.current !== r) return;
+            writeCount.current++;
+            for (const [date, sentRevision] of days) {
+              if (pendingDays.current.get(date) === sentRevision) pendingDays.current.delete(date);
+            }
+            void persistPending();
+          }
+          if (profileRevision) {
+            await r.pushProfile(snapshot.profile, snapshot.keep);
+            if (repo.current !== r) return;
+            writeCount.current++;
+            if (pendingProfile.current === profileRevision) pendingProfile.current = 0;
+            void persistPending();
+          }
+        }
+        if (repo.current === r) setSync({ kind: 'ok', code: 'saved', at: hhmm() });
+      } catch {
+        if (repo.current !== r) return;
+        setSync({ kind: 'offline', code: 'offlineSaved' });
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(push, 30000);
+      }
+    })();
+    pushActive.current = task;
+    void task.finally(() => {
+      if (pushActive.current === task) pushActive.current = null;
+    });
+    return task;
+  }, [persistPending]);
 
   const schedulePush = useCallback(() => {
     persistPending();
     if (!repo.current) return;
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(pushNow, 1500);
-  }, [pushNow]);
+  }, [persistPending, pushNow]);
 
   const pull = useCallback(async () => {
     const r = repo.current;
     if (!r) return;
     setSync({ kind: 'busy', code: 'connecting' });
+    const versionAtPull = writeCount.current;
     try {
       const snap = await r.pull();
-      setData((cur) => {
-        const pending = pendingDays.current.size > 0 || pendingProfile.current;
-        let days: DayMap;
-        if (!pending) {
-          days = snap.days;
-          // устройство с историей, а облако пустое — отправить историю в облако
-          if (!Object.keys(snap.days).length && Object.keys(cur.days).length) {
-            Object.keys(cur.days).forEach((d) => pendingDays.current.add(d));
-            pendingProfile.current = true;
-            days = cur.days;
-          }
-        } else {
-          days = { ...snap.days };
-          for (const d of Object.keys(cur.days)) days[d] = mergeEntry(snap.days[d], cur.days[d]);
-          // день, очищенный локально и ждущий отправки, не воскрешаем
-          for (const d of pendingDays.current) if (!cur.days[d]) delete days[d];
+      if (repo.current !== r) return;
+      // Если после начала чтения облако уже приняло правки, снимок может быть устаревшим.
+      if (versionAtPull === writeCount.current) {
+        const current = dataRef.current;
+        const pending = pendingDays.current.size > 0 || pendingProfile.current !== 0;
+        const uploadHistory = !pending && !Object.keys(snap.days).length && Object.keys(current.days).length > 0;
+        const keepProfile = !!pendingProfile.current || uploadHistory;
+        if (uploadHistory) {
+          for (const date of Object.keys(current.days)) pendingDays.current.set(date, ++revision.current);
         }
-        let profile = pendingProfile.current || !snap.profile ? cur.profile : { ...DEFAULT_PROFILE, ...snap.profile };
-        // аккаунт с историей в облаке — анкету уже не спрашиваем
-        if (profile.onboarded == null && Object.keys(snap.days).length) profile = { ...profile, onboarded: true };
-        const keep = pendingProfile.current || !snap.keep ? cur.keep : snap.keep;
-        if (!snap.profile) pendingProfile.current = true;
-        return { ...cur, days, profile, keep };
-      });
-      setSync({ kind: 'ok', code: 'synced', at: hhmm() });
-      schedulePush();
+        if (uploadHistory || !snap.profile) pendingProfile.current = ++revision.current;
+        const waitingDates = [...pendingDays.current.keys()];
+        setData((cur) => {
+          let days = snap.days;
+          if (uploadHistory) days = cur.days;
+          else if (pending) {
+            days = { ...snap.days };
+            for (const date of Object.keys(cur.days)) days[date] = mergeEntry(snap.days[date], cur.days[date]);
+            for (const date of waitingDates) if (!cur.days[date]) delete days[date];
+          }
+          let profile = keepProfile || !snap.profile ? cur.profile : { ...DEFAULT_PROFILE, ...snap.profile };
+          if (profile.onboarded == null && Object.keys(snap.days).length) profile = { ...profile, onboarded: true };
+          return { ...cur, days, profile, keep: keepProfile || !snap.keep ? cur.keep : snap.keep };
+        });
+        if (!pushActive.current) setSync({ kind: 'ok', code: 'synced', at: hhmm() });
+        schedulePush();
+      }
       // предложения куратора по цели (таблица из миграции 0003; нет таблицы — просто пропускаем)
       myGoalProposals()
         .then((goalProposals) => setData((cur) => ({ ...cur, goalProposals })))
@@ -397,7 +428,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         .then((offer) => offer && setData((cur) => ({ ...cur, offer: cur.offer?.acceptedAt ? cur.offer : offer })))
         .catch(() => {});
     } catch {
-      setSync({ kind: 'offline', code: 'offlinePull' });
+      if (repo.current === r && !pushActive.current) setSync({ kind: 'offline', code: 'offlinePull' });
     }
   }, [schedulePush]);
 
@@ -406,24 +437,35 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (session.mode === 'cloud' && supabase()) {
       repo.current = supabaseRepo(session.userId);
       pull();
-    } else {
-      repo.current = null;
-      setSync({ kind: 'off', code: session.mode === 'demo' ? 'demo' : 'noServer' });
     }
+    return () => {
+      repo.current = null;
+      pushActive.current = null;
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+    };
   }, [ready, session.mode, session.userId, pull]);
 
   // уход со страницы — отправить немедленно; возврат без изменений — подтянуть облако
   useEffect(() => {
     if (session.mode !== 'cloud') return;
+    const resume = () => {
+      if (pendingDays.current.size || pendingProfile.current) void pushNow();
+      else void pull();
+    };
     const sub = AppState.addEventListener('change', (st) => {
-      if (st !== 'active') pushNow();
-      else if (!pendingDays.current.size && !pendingProfile.current) pull();
+      if (st !== 'active') void pushNow();
+      else resume();
     });
     let off = () => {};
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       const h = () => pushNow();
       window.addEventListener('pagehide', h);
-      off = () => window.removeEventListener('pagehide', h);
+      window.addEventListener('online', resume);
+      off = () => {
+        window.removeEventListener('pagehide', h);
+        window.removeEventListener('online', resume);
+      };
     }
     return () => {
       sub.remove();
@@ -433,11 +475,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   // ---- действия ----
   const touchDays = (dates: ISODate[]) => {
-    dates.forEach((d) => pendingDays.current.add(d));
+    dates.forEach((d) => pendingDays.current.set(d, ++revision.current));
     schedulePush();
   };
   const touchProfile = () => {
-    pendingProfile.current = true;
+    pendingProfile.current = ++revision.current;
     schedulePush();
   };
 
@@ -455,7 +497,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     ready,
     session,
     data,
-    sync,
+    sync: session.mode === 'cloud' || !ready ? sync : { kind: 'off', code: session.mode === 'demo' ? 'demo' : 'noServer' },
     plan: data.curator && data.curator.premium !== false ? 'premium' : data.profile.plan,
     setDay: (date, patch) => {
       setData((cur) => {
@@ -680,7 +722,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const wipe = session.mode === 'demo' || (session.mode === 'cloud' && !pendingDays.current.size && !pendingProfile.current);
       if (wipe) await clearAll();
       pendingDays.current.clear();
-      pendingProfile.current = false;
+      pendingProfile.current = 0;
       if (wipe)
         setData((cur) => ({ ...EMPTY, profile: { ...DEFAULT_PROFILE, lang: cur.profile.lang, theme: cur.profile.theme } }));
       setSession({ mode: 'none', userId: '', role: 'client' });
@@ -688,7 +730,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     importBackup: (inc) => {
       setData((cur) => {
         const days = mergeDays(cur.days, inc.days || {});
-        Object.keys(inc.days || {}).forEach((d) => pendingDays.current.add(d));
         return {
           ...cur,
           days,
@@ -700,6 +741,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           customFoods: inc.customFoods ? mergeCustomFoods(cur.customFoods, inc.customFoods) : cur.customFoods,
         };
       });
+      touchDays(Object.keys(inc.days || {}));
       touchProfile();
     },
     importReport: (r) => {
