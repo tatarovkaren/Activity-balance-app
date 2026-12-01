@@ -1,5 +1,5 @@
-import React from 'react';
-import { View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, View } from 'react-native';
 import type { ISODate } from '../core/dates';
 import { goalForecast, PARAMS } from '../core/adaptive';
 import { useStore } from '../data/store';
@@ -31,6 +31,7 @@ export function FactScreen({ sel }: { sel: ISODate }) {
       : null;
   const premiumLocked = tariff === 'free';
   const adv = useAdvanced();
+  const [showExplanation, setShowExplanation] = useState(false);
 
   if (!r)
     return (
@@ -136,15 +137,38 @@ export function FactScreen({ sel }: { sel: ISODate }) {
       </Card>
       ) : null}
 
-      <Card title={pf ? tx.target.forecastTitle : F.goalTitle} accent={t.blue}>
+      <Card
+        title={pf ? tx.target.forecastTitle : F.goalTitle}
+        accent={t.blue}
+        right={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={F.howTitle}
+            accessibilityState={{ expanded: showExplanation }}
+            hitSlop={6}
+            testID="factForecastInfo"
+            onPress={() => setShowExplanation(open => !open)}
+            style={{
+              width: 32, height: 32, borderRadius: 16, borderWidth: 1,
+              borderColor: t.blue, backgroundColor: showExplanation ? t.blue + '18' : t.card,
+              alignItems: 'center', justifyContent: 'center',
+            }}
+          >
+            <T bold size={14} color={t.blue}>i</T>
+          </Pressable>
+        }
+      >
         {pf ? <T size={14}>{planForecastText(L, pf)}</T> : null}
         <T size={14}>{pf ? factForecastText(L, goal) : goalText(L, goal)}</T>
         {pf && factLags(pf, goal) ? <Note>{tx.target.lag}</Note> : null}
         {r.trendW ? <T muted size={12}>{F.trendNow(f.num(r.trendW, 1), r.slope != null ? f.signed(r.slope * 7) : '')}</T> : null}
-      </Card>
-
-      <Card title={F.howTitle} accent={t.muted}>
-        <T muted size={13}>{adv ? F.how(profile.sex === 'female') : F.howBasic}</T>
+        {showExplanation ? (
+          <>
+            <Divider />
+            <T bold size={13}>{F.howTitle}</T>
+            <T muted size={13} testID="factForecastExplanation">{adv ? F.how(profile.sex === 'female') : F.howBasic}</T>
+          </>
+        ) : null}
       </Card>
     </View>
   );
