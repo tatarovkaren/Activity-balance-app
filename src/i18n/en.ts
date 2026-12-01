@@ -301,11 +301,11 @@ export const en: Dict = {
     },
     balance: {
       title: 'Energy balance',
-      today: 'Today: eaten ',
+      eaten: 'Eaten ',
       spent: ' · burned ',
-      deficit: (v) => `deficit ${v} kcal`,
-      surplus: (v) => `surplus ${v} kcal`,
-      todayEmpty: 'Today: — (calories and weight needed)',
+      deficit: (v) => `deficit\u00a0${v}\u00a0kcal`,
+      surplus: (v) => `surplus\u00a0${v}\u00a0kcal`,
+      empty: 'Calories and weight needed',
       week: (n, intake, total, deficit, diff, kgWeek) =>
         `7 days (${pl(n, 'day')}): avg eaten ${intake} · avg burned ${total} → ${deficit ? 'deficit' : 'surplus'} ${diff} kcal/day · expected ${kgWeek} kg/wk`,
       weekEmpty: '7 days: at least 3 days with calories needed',
@@ -934,7 +934,11 @@ export const en: Dict = {
     },
     pacePart: (pct, kg) => ` ${pct}%/wk (${kg} kg)`,
     paceOnly: (pct) => ` ${pct}%/wk`,
-    planLine: (mode, pace, kcal, p, f, c, since) => `Plan: ${mode}${pace} → ${kcal} kcal · P ${p} · F ${f} · C ${c} · since ${since}`,
+    planLine: (mode, pace, kcal, p, f, c, since, macrosOnNewLine = false) => {
+      const separator = macrosOnNewLine ? '\n' : ' · ';
+      const space = macrosOnNewLine ? '\u00a0' : ' ';
+      return `Plan: ${mode}${pace} → ${kcal} kcal${separator}P${space}${p} · F${space}${f} · C${space}${c} · since ${since}`;
+    },
     planShort: (kcal, p, f, c) => `${kcal} kcal · P ${p} · F ${f} · C ${c}`,
     noGoal: 'No calorie and macro target yet: choose a mode in your profile',
     noData: 'Plan: fill in your profile (birth date, height) and log your weight',
@@ -1018,6 +1022,24 @@ export const en: Dict = {
     },
   },
   curator: {
+    daily: {
+      energy: 'Energy balance',
+      intake: 'Eaten',
+      metric: 'Metric',
+      fact: 'Actual',
+      target: 'Target',
+      delta: 'Difference',
+      activity: 'Activity and well-being',
+      clientComment: 'Client comment',
+      coachComments: 'Coach comments',
+      commentReadError: 'Could not load comments for this date.',
+      history: 'Weight and plan history',
+      excluded: (reason) => `Day excluded from the trend · ${reason}`,
+      commentDestination: (date) => `The client will see this comment in their diary for ${date}.`,
+      stepGoal: (v) => `Target ${v}`,
+      balance: (delta, value, unit) =>
+        delta === 0 ? `Balance 0 ${unit}` : `${delta < 0 ? 'Deficit' : 'Surplus'} ${value} ${unit}`,
+    },
     diaryDate: 'Entry date',
     diaryDateMissing: 'No accessible entry for this date.',
     brand: (app) => `${app} · coach`,

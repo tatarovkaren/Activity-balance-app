@@ -1,0 +1,116 @@
+import React, { memo, useMemo } from 'react';
+import { View } from 'react-native';
+import { adaptiveTDEE, makeDayModel, type AdaptiveResult } from '../core/adaptive';
+import { type ISODate } from '../core/dates';
+import { dayKcal } from '../core/energy';
+import { dayPlan, type DayPlan } from '../core/targets';
+import type { DayEntry, DayMap, Profile } from '../core/types';
+import { useI18n } from '../i18n';
+import { reasonText, workoutName } from '../ui/format';
+import { Divider, Gap, Note, T, Row } from '../ui/kit';
+import { useTheme } from '../ui/theme';
+
+export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry, days, profile, todayPlan, todayTrend }: {
+  date: ISODate;
+  entry: DayEntry;
+  days: DayMap;
+  profile: Profile;
+  todayPlan?: DayPlan;
+  todayTrend?: AdaptiveResult | null;
+}) {
+  const t = useTheme();
+  const L = useI18n();
+  const { tx, f } = L;
+  const R = tx.curator.daily;
+  const model = useMemo(() => makeDayModel({ profile, days }), [profile, days]);
+  const intake = dayKcal(entry);
+  const spent = model(entry, date)?.total;
+  const balance = spent != null && intake != null ? Math.round(intake - spent) : null;
+  const plan = todayPlan ?? dayPlan(profile, days, {}, date);
+  const target = plan.kind === 'ok' ? plan.targets : undefined;
+  const trend = todayTrend === undefined ? adaptiveTDEE(date, { days, profile }, {}) : todayTrend;
+  const exclusion = trend?.exclList.find((item) => item.d === date);
+  const reason = exclusion?.why ?? entry.anomaly;
+  const display = (value: number | undefined, kcal = false) =>
+    value == null ? '—' : kcal || Number.isInteger(value) ? f.int(value) : f.num(value, 1);
+  const diff = (value: number | undefined, goal: number | undefined, kcal: boolean) => {
+    if (value == null || goal == null) return '—';
+    const delta = Number((value - goal).toFixed(kcal ? 0 : 1));
+    return (delta > 0 ? '+' : '') + display(delta, kcal);
+  };
+  const nutrition = [
+    { label: tx.report.kcal, fact: intake, goal: target?.kcal, kcal: true },
+    { label: tx.report.protein, fact: entry.protein, goal: target?.protein, kcal: false },
+    { label: tx.report.fat, fact: entry.fat, goal: target?.fat, kcal: false },
+    { label: tx.report.carbs, fact: entry.carbs, goal: target?.carbs, kcal: false },
+  ];
+  const activity = [
+    { label: tx.report.steps, value: display(entry.steps), detail: profile.stepGoal ? R.stepGoal(f.int(profile.stepGoal)) : undefined },
+    {
+      label: tx.report.workout,
+      value: entry.workoutMin ? workoutName(L, entry.workoutType, entry.workoutKind) : '—',
+      detail: entry.workoutMin ? `${f.int(entry.workoutMin)} ${tx.common.min}` : undefined,
+    },
+    { label: tx.report.wellbeing, value: entry.wellbeing != null ? `${entry.wellbeing}/10` : '—' },
+  ];
+
+  return (
+    <>
+      {reason ? <Note color={t.amber}>{R.excluded(reasonText(L, reason))}</Note> : null}
+      <Gap h={10} />
+      <View testID="curatorEnergyBalance" style={{ padding: 12, backgroundColor: t.amber + '0D', borderColor: t.amber + '44', borderWidth: 1, borderRadius: 12 }}>
+        <T size={13} bold>{R.energy}</T>
+        <T size={22} bold color={balance == null ? t.muted : balance < 0 ? t.green : balance > 0 ? t.amber : t.text}>
+          {balance == null ? '—' : R.balance(balance, f.int(Math.abs(balance)), tx.common.kcal)}
+        </T>
+        <Row gap={12}>
+          <T size={13} muted>{R.intake} <T bold>{display(intake, true)}</T></T>
+          <T size={13} muted>{tx.report.spent} <T bold>{display(spent, true)}</T></T>
+        </Row>
+      </View>
+      <Gap h={12} />
+      <T size={14} bold>{tx.report.food}</T>
+      <View testID="curatorNutritionTable">
+        <NutritionRow values={[R.metric, R.fact, R.target, R.delta]} header />
+        {nutrition.map(({ label, fact, goal, kcal }) => (
+          <NutritionRow key={label} values={[
+            `${label}, ${kcal ? tx.common.kcal : tx.common.g}`,
+            display(fact, kcal), display(goal, kcal), diff(fact, goal, kcal),
+          ]} />
+        ))}
+      </View>
+      <Gap h={12} />
+      <T size={14} bold>{R.activity}</T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+        {activity.map(({ label, value, detail }) => (
+          <View key={label} style={{ flexGrow: 1, flexBasis: 84, padding: 7, borderWidth: 1, borderColor: t.line, borderRadius: 10 }}>
+            <T muted size={11}>{label}</T>
+            <T bold size={13}>{value}</T>
+            {detail ? <T size={11} muted>{detail}</T> : null}
+          </View>
+        ))}
+      </View>
+      {entry.comment ? (
+        <>
+          <Divider />
+          <T bold size={13}>{R.clientComment}</T>
+          <T size={13}>{entry.comment}</T>
+        </>
+      ) : null}
+    </>
+  );
+});
+
+function NutritionRow({ values, header = false }: { values: string[]; header?: boolean }) {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 5, borderBottomWidth: 1, borderColor: t.line }}>
+      {values.map((value, index) => (
+        <T key={index} size={header ? 11 : 12} muted={header || value === '—'} bold={header || index === 1}
+          style={{ flex: index === 0 ? 1.65 : 1, minWidth: 0, textAlign: index === 0 ? 'left' : 'right' }}>
+          {value}
+        </T>
+      ))}
+    </View>
+  );
+}

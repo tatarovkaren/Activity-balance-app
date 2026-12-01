@@ -226,8 +226,10 @@ export async function myReferralOffer(): Promise<ReferralOffer | null> {
 export async function addCuratorComment(clientId: string, date: ISODate, text: string) {
   const sb = supabase();
   if (!sb) throw new AppError('serverNotConnected');
-  const { error } = await sb.from('day_comments').insert({ client_id: clientId, date, text });
+  const { data, error } = await sb.from('day_comments').insert({ client_id: clientId, date, text })
+    .select('id, date, text, created_at').single();
   if (error) throw error;
+  return { id: String(data.id), date: data.date, text: data.text, createdAt: data.created_at };
 }
 
 // ---- Предложения куратора по режиму цели (миграция 0003) ----
@@ -369,26 +371,29 @@ export interface DayComment {
 export async function myDayComments(since: ISODate): Promise<DayComment[]> {
   const sb = supabase();
   if (!sb) return [];
-  const { data, error } = await sb.rpc('my_day_comments', { since });
-  if (error) throw error;
-  return ((data || []) as { id: number; date: string; text: string; curator_name: string; created_at: string }[]).map((r) => ({
-    id: String(r.id),
-    date: r.date,
-    text: r.text,
-    curatorName: r.curator_name,
-    createdAt: r.created_at,
-  }));
+  const comments: DayComment[] = [];
+  const pageSize = 500;
+  for (let start = 0; ; start += pageSize) {
+    const { data, error } = await sb.rpc('my_day_comments', { since })
+      .order('date').order('created_at').order('id').range(start, start + pageSize - 1);
+    if (error) throw error;
+    const page = (data || []) as { id: number; date: string; text: string; curator_name: string; created_at: string }[];
+    for (const r of page) {
+      comments.push({ id: String(r.id), date: r.date, text: r.text, curatorName: r.curator_name, createdAt: r.created_at });
+    }
+    if (page.length < pageSize) return comments;
+  }
 }
 
-/** Куратору: свои комментарии клиенту начиная с since. */
-export async function curatorCommentsFor(clientId: string, since: ISODate): Promise<DayComment[]> {
+/** Куратору: комментарии клиенту за выбранный день. */
+export async function curatorCommentsFor(clientId: string, date: ISODate): Promise<DayComment[]> {
   const sb = supabase();
   if (!sb) return [];
   const { data, error } = await sb
     .from('day_comments')
     .select('id, date, text, created_at')
     .eq('client_id', clientId)
-    .gte('date', since)
+    .eq('date', date)
     .order('created_at');
   if (error) throw error;
   return ((data || []) as { id: number; date: string; text: string; created_at: string }[]).map((r) => ({

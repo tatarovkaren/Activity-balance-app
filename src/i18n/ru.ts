@@ -319,11 +319,11 @@ export const ru = {
     },
     balance: {
       title: 'Баланс энергии',
-      today: 'Сегодня: съедено ',
+      eaten: 'Съедено ',
       spent: ' · расход ',
-      deficit: (v: string) => `дефицит ${v} ккал`,
-      surplus: (v: string) => `профицит ${v} ккал`,
-      todayEmpty: 'Сегодня: — (нужны калории и вес)',
+      deficit: (v: string) => `дефицит\u00a0${v}\u00a0ккал`,
+      surplus: (v: string) => `профицит\u00a0${v}\u00a0ккал`,
+      empty: 'Нужны калории и вес',
       week: (n: number, intake: string, total: string, deficit: boolean, diff: string, kgWeek: string) =>
         `7 дней (${n} дн.): ср. съедено ${intake} · ср. расход ${total} → ${deficit ? 'дефицит' : 'профицит'} ${diff} ккал/день · ожидаемо ${kgWeek} кг/нед`,
       weekEmpty: '7 дней: нужно минимум 3 дня с калориями',
@@ -960,8 +960,11 @@ export const ru = {
     },
     pacePart: (pct: string, kg: string) => ` ${pct} %/нед (${kg} кг)`,
     paceOnly: (pct: string) => ` ${pct} %/нед`,
-    planLine: (mode: string, pace: string, kcal: string, p: string, f: string, c: string, since: string) =>
-      `План: ${mode}${pace} → ${kcal} ккал · Б ${p} · Ж ${f} · У ${c} · с ${since}`,
+    planLine: (mode: string, pace: string, kcal: string, p: string, f: string, c: string, since: string, macrosOnNewLine = false) => {
+      const separator = macrosOnNewLine ? '\n' : ' · ';
+      const space = macrosOnNewLine ? '\u00a0' : ' ';
+      return `План: ${mode}${pace} → ${kcal} ккал${separator}Б${space}${p} · Ж${space}${f} · У${space}${c} · с ${since}`;
+    },
     planShort: (kcal: string, p: string, f: string, c: string) => `${kcal} ккал · Б ${p} · Ж ${f} · У ${c}`,
     noGoal: 'План по калориям и БЖУ не задан — выберите режим в профиле',
     noData: 'План: заполните профиль (дата рождения, рост) и внесите вес',
@@ -1055,6 +1058,24 @@ export const ru = {
     },
   },
   curator: {
+    daily: {
+      energy: 'Баланс энергии',
+      intake: 'Съедено',
+      metric: 'Показатель',
+      fact: 'Факт',
+      target: 'Цель',
+      delta: 'Разница',
+      activity: 'Активность и самочувствие',
+      clientComment: 'Комментарий клиента',
+      coachComments: 'Комментарии куратора',
+      commentReadError: 'Не удалось загрузить комментарии к этому дню.',
+      history: 'Вес и история плана',
+      excluded: (reason: string) => `День исключён из расчёта тренда · ${reason}`,
+      commentDestination: (date: string) => `Клиент увидит комментарий в дневнике за ${date}.`,
+      stepGoal: (v: string) => `Цель ${v}`,
+      balance: (delta: number, value: string, unit: string) =>
+        delta === 0 ? `Баланс 0 ${unit}` : `${delta < 0 ? 'Дефицит' : 'Профицит'} ${value} ${unit}`,
+    },
     diaryDate: 'Дата записи',
     diaryDateMissing: 'За эту дату нет доступной записи.',
     brand: (app: string) => `${app} · куратор`,
