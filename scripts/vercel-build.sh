@@ -6,7 +6,7 @@ case "${VERCEL_GIT_COMMIT_REF:-}" in
     export EXPO_NO_DOTENV=1 EXPO_PUBLIC_SUPABASE_URL= EXPO_PUBLIC_SUPABASE_ANON_KEY=
     export EXPO_PUBLIC_PHOTO_ENDPOINT= EXPO_PUBLIC_CURATOR_FORM_KEY=disabled
     ;;
-  preview/multiple-workouts-85|fix/cloud-profile-relogin)
+  preview/multiple-workouts-85|fix/cloud-profile-relogin|preview/fatsecret-manual-65)
     export EXPO_NO_DOTENV=1 EXPO_PUBLIC_PHOTO_ENDPOINT= EXPO_PUBLIC_CURATOR_FORM_KEY=disabled
     preview_url=https://pnqeznuzxrzybanuhwnr.supabase.co
     if [[ "${EXPO_PUBLIC_SUPABASE_URL:-}" != "$preview_url" && "${EXPO_PUBLIC_SUPABASE_URL:-}" != "$preview_url/" ]]; then
@@ -14,5 +14,9 @@ case "${VERCEL_GIT_COMMIT_REF:-}" in
     fi
     ;;
 esac
+
+if [[ -n "${VERCEL_ENV:-}" && ( "$VERCEL_ENV" != preview || "${VERCEL_GIT_COMMIT_REF:-}" != preview/fatsecret-manual-65 ) ]]; then
+  export EXPO_PUBLIC_FATSECRET_MANUAL=0
+fi
 
 exec npm run build:web

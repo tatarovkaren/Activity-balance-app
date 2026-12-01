@@ -10,11 +10,12 @@ import { foodName, useI18n } from '../i18n';
 import { Btn, Card, Gap, Row, T } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 
-export function FoodDiary({ date, setDate, onClose, onAdd }: {
+export function FoodDiary({ date, setDate, onClose, onAdd, onFatSecret }: {
   date: ISODate;
   setDate: (date: ISODate) => void;
   onClose: () => void;
   onAdd: (meal: MealSlot) => void;
+  onFatSecret?: () => void;
 }) {
   const t = useTheme();
   const L = useI18n();
@@ -54,6 +55,10 @@ export function FoodDiary({ date, setDate, onClose, onAdd }: {
         ))}
       </Row>
       <Gap h={12} />
+      {onFatSecret ? <>
+        <Btn small title={tx.fatsecretManual.preview} onPress={onFatSecret} testID="fatsecretOpen" />
+        <Gap h={12} />
+      </> : null}
       {MEAL_SLOTS.map(slot => {
         const meals = (day.photoMeals || []).filter(meal => meal.meal === slot).sort((a, b) => a.at - b.at);
         return (
