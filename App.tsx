@@ -33,7 +33,7 @@ const TABS: { id: Exclude<Tab, 'hand' | 'help' | 'wiki' | 'food' | 'foodPhoto'>;
 ];
 
 function Shell() {
-  const { ready, session, data, sync } = useStore();
+  const { ready, session, data, sync, loadingCloud, retryCloud, leaving, logout } = useStore();
   const t = useTheme();
   const fs = useFs();
   const { tx } = useI18n();
@@ -63,8 +63,21 @@ function Shell() {
     if (Platform.OS === 'web') document.body.style.backgroundColor = t.bg;
   }, [t.bg]);
 
-  if (!ready) return <View style={{ flex: 1, backgroundColor: t.bg }} />;
+  if (!ready && sync.kind !== 'offline') return <View style={{ flex: 1, backgroundColor: t.bg }} />;
 
+  if (!ready || loadingCloud || leaving) {
+    return (
+      <View testID="cloudLoading" style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 12, backgroundColor: t.bg }}>
+        <T>{leaving ? tx.sync.saving : sync.code === 'offlineLogout' ? tx.sync.offlineLogout : sync.kind === 'offline' ? tx.sync.restoreFailed : tx.sync.connecting}</T>
+        {!leaving && sync.kind === 'offline' ? (
+          <>
+            <Btn title={tx.sync.retry} onPress={retryCloud} testID="retryCloud" />
+            {ready ? <Btn title={tx.profile.logout} onPress={logout} /> : null}
+          </>
+        ) : null}
+      </View>
+    );
+  }
   const curator = session.mode !== 'none' && session.role === 'curator';
   // Fold uses one readable column; saved manual column preferences are no longer applied.
   const maxW = curator ? 1200 : 640;

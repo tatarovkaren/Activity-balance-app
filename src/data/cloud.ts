@@ -2,7 +2,7 @@
 // EXPO_PUBLIC_SUPABASE_ANON_KEY. Без них приложение работает локально (данные в браузере).
 // Схема и права доступа — supabase/migrations/0001_init.sql.
 
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient, isAuthRetryableFetchError, type SupabaseClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 import type { ISODate } from '../core/dates';
 import { AppError } from '../core/errors';
@@ -61,7 +61,8 @@ export async function verifyEmailCode(email: string, token: string) {
 export async function currentUser(): Promise<{ id: string; email?: string } | null> {
   const sb = supabase();
   if (!sb) return null;
-  const { data } = await sb.auth.getUser();
+  const { data, error } = await sb.auth.getUser();
+  if (isAuthRetryableFetchError(error)) throw error;
   return data.user ? { id: data.user.id, email: data.user.email ?? undefined } : null;
 }
 

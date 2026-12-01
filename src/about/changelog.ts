@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.51.1',
+    ru: ['При повторном входе восстанавливаются профиль, цели, настройки уведомлений и записи дневника.'],
+    en: ['Signing back in restores your profile, goals, notification settings and diary entries.'],
+  },
+  {
     v: '0.51.0',
     ru: ['В один день можно записать несколько тренировок. Каждая учитывается в расходе энергии, недельном счётчике и отчётах.'],
     en: ['Log multiple workouts in one day. Each session is included in energy estimates, weekly totals and reports.'],
