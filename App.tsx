@@ -40,6 +40,7 @@ function Shell() {
   const fs = useFs();
   const { tx } = useI18n();
   const [fatSecretCallback, setFatSecretCallback] = useState(readFatSecretCallback);
+  const [fatSecretToday, setFatSecretToday] = useState(() => fatSecretCallback?.today ?? false);
   const [tab, setTab] = useState<Tab>(() => fatSecretCallback ? 'fatsecret' : 'day');
   useEffect(() => {
     if (fatSecretCallback) clearFatSecretCallback();
@@ -133,8 +134,8 @@ function Shell() {
                 />
               </View>
             ) : null}
-            {tab === 'food' && !foodMeal ? <FoodDiary date={sel} setDate={setSel} onClose={() => setTab('day')} onAdd={setFoodMeal} onFatSecret={hasFatSecret ? () => setTab('fatsecret') : undefined} /> : null}
-            {tab === 'fatsecret' && hasFatSecret ? <FatSecretManual key={session.userId} callback={fatSecretCallback}
+            {tab === 'food' && !foodMeal ? <FoodDiary date={sel} setDate={setSel} onClose={() => setTab('day')} onAdd={setFoodMeal} onFatSecret={hasFatSecret ? (today) => { setFatSecretToday(today); setTab('fatsecret'); } : undefined} /> : null}
+            {tab === 'fatsecret' && hasFatSecret ? <FatSecretManual key={session.userId} callback={fatSecretCallback} today={fatSecretToday}
               onClose={() => { setFatSecretCallback(null); setTab('food'); }} /> : null}
             {tab === 'fact' ? <FactScreen sel={sel} /> : null}
             {tab === 'charts' ? <ChartsScreen sel={sel} /> : null}

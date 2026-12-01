@@ -126,6 +126,13 @@ export const ru = {
   },
 
   fatsecretManual: {
+    loadToday: 'Загрузить сегодня из FatSecret',
+    todayRule: 'КБЖУ за сегодня можно загрузить в пустой день или обновить после предыдущего импорта из FatSecret.',
+    canUpdate: 'Доступно обновление',
+    before: 'Сейчас',
+    after: 'Из FatSecret',
+    updateToday: 'Обновить КБЖУ',
+    updated: 'КБЖУ за сегодня обновлены.',
     connected: 'FatSecret подключён',
     disconnected: 'Подключи свой аккаунт FatSecret для ручного импорта.',
     unavailable: 'Прямой импорт ещё не настроен в этой сборке.',
@@ -147,6 +154,7 @@ export const ru = {
     rowState: { new: 'Можно импортировать', unchanged: 'Уже совпадает', conflict: 'Питание уже записано' },
     totals: (kcal: string, protein: string, fat: string, carbs: string) => `${kcal} ккал · Б ${protein} · Ж ${fat} · У ${carbs}`,
     errors: {
+      day_changed: 'Данные дня изменились. Проверь FatSecret ещё раз.',
       pending_sync: 'Дождись синхронизации дневника и повтори.',
       unauthorized: 'Войди в свой аккаунт Activity Balance.',
       invalid_period: 'Проверь даты. Период может включать до 93 дней без будущих дат.',

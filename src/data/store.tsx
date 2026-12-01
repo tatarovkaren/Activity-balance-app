@@ -29,7 +29,7 @@ import {
   type CuratorPlan,
   type ReferralOffer,
 } from '../core/promo';
-import { commitFatSecretDays, clearFatSecretDay, fatSecretAvailable } from './fatsecretManual';
+import { commitFatSecretDays, refreshFatSecretDay, clearFatSecretDay, fatSecretAvailable } from './fatsecretManual';
 import { planFatSecretImport, type FatSecretDay } from '../core/fatsecretSync';
 import { load, save, clearAll, cloudDraftKey, remove } from './storage';
 import {
@@ -169,6 +169,7 @@ interface StoreApi {
   plan: Plan;
   setDay: (date: ISODate, patch: Partial<DayEntry> | ((entry: DayEntry) => Partial<DayEntry>)) => void;
   clearDay: (date: ISODate) => void;
+  refreshFatSecret: (incoming: FatSecretDay, expected: DayEntry) => Promise<boolean>;
   applyFatSecret: (rows: FatSecretDay[]) => Promise<{ added: number; skipped: number }>;
   replaceDays: (days: DayMap) => void;
   setProfile: (patch: Partial<Profile>) => void;
@@ -648,6 +649,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return { ...cur, days };
       });
       touchDays([date]);
+    },
+    refreshFatSecret: async (incoming, expected) => {
+      if (session.mode !== 'cloud' || !cloudHydrated.current || signingOut.current) throw new Error('pending_sync');
+      const owner = session.userId;
+      await pushNow();
+      if (repoOwner.current !== owner || signingOut.current || pendingDays.current.size) throw new Error('pending_sync');
+      const updated = await refreshFatSecretDay(owner, incoming, expected);
+      if (repoOwner.current !== owner || signingOut.current) throw new Error('unauthorized');
+      if (updated) {
+        writeCount.current++;
+        setData(cur => pendingDays.current.has(incoming.date) ? cur : ({
+          ...cur, days: { ...cur.days, [incoming.date]: updated },
+        }));
+      }
+      await pull();
+      return updated !== null;
     },
     applyFatSecret: async (rows) => {
       if (session.mode !== 'cloud' || !cloudHydrated.current || signingOut.current) throw new Error('pending_sync');

@@ -120,6 +120,13 @@ export const en: Dict = {
   },
 
   fatsecretManual: {
+    loadToday: 'Load today from FatSecret',
+    todayRule: 'You can import today into an empty day or refresh a previous FatSecret import.',
+    canUpdate: 'Update available',
+    before: 'Saved',
+    after: 'From FatSecret',
+    updateToday: 'Update nutrition',
+    updated: 'Today’s nutrition was updated.',
     connected: 'FatSecret connected',
     disconnected: 'Connect your FatSecret account to import manually.',
     unavailable: 'Direct import is not configured in this build.',
@@ -141,6 +148,7 @@ export const en: Dict = {
     rowState: { new: 'Ready to import', unchanged: 'Already matches', conflict: 'Nutrition already logged' },
     totals: (kcal, protein, fat, carbs) => `${kcal} kcal · P ${protein} · F ${fat} · C ${carbs}`,
     errors: {
+      day_changed: 'The day changed. Check FatSecret again.',
       pending_sync: 'Wait for diary sync, then retry.',
       unauthorized: 'Sign in to your Activity Balance account.',
       invalid_period: 'Check the dates. Select up to 93 days with no future dates.',

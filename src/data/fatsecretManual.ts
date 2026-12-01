@@ -7,18 +7,19 @@ const PREVIEW_URL = 'https://pnqeznuzxrzybanuhwnr.supabase.co';
 export const fatSecretAvailable = () => Platform.OS === 'web' &&
   process.env.EXPO_PUBLIC_FATSECRET_MANUAL === '1' && process.env.EXPO_PUBLIC_SUPABASE_URL?.replace(/\/$/, '') === PREVIEW_URL;
 
-export type FatSecretCallback = { token: string; verifier: string };
+export type FatSecretCallback = { token: string; verifier: string; today?: boolean };
 
 export function readFatSecretCallback(): FatSecretCallback | null {
   if (!fatSecretAvailable() || typeof window === 'undefined') return null;
   const { pathname, search } = window.location;
   if (pathname !== '/fatsecret/callback') return null;
   const params = new URLSearchParams(search);
-  return { token: params.get('oauth_token') || '', verifier: params.get('oauth_verifier') || '' };
+  return { token: params.get('oauth_token') || '', verifier: params.get('oauth_verifier') || '', today: window.sessionStorage.getItem('fatsecretToday') === '1' };
 }
 
 export function clearFatSecretCallback() {
   if (!fatSecretAvailable()) return;
+  window.sessionStorage.removeItem('fatsecretToday');
   const location = new URL(window.location.href);
   location.pathname = '/';
   location.search = '';
@@ -51,6 +52,12 @@ export function callFatSecret<T>(owner: string, action: string, body = {}) {
 
 export function commitFatSecretDays(owner: string, rows: readonly FatSecretDay[]) {
   return ownerRequest<{ imported: { date: string; data: DayEntry }[]; skipped: string[] }>(owner, '/rest/v1/rpc/fatsecret_import_manual', { p_rows: rows });
+}
+
+export function refreshFatSecretDay(owner: string, incoming: FatSecretDay, expected: DayEntry) {
+  return ownerRequest<DayEntry | null>(owner, '/rest/v1/rpc/fatsecret_refresh_day', {
+    p_date: incoming.date, p_incoming: incoming, p_expected: expected,
+  });
 }
 
 export function clearFatSecretDay(owner: string, date: string, entry: DayEntry) {
