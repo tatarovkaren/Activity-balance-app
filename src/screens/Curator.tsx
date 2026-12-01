@@ -127,9 +127,7 @@ export function CuratorScreen() {
     }
     return list;
   }, [cloud, acc, session.mode, today, tx.demo, tx.curatorPromo.selfName, self, data.curator, data.profile, data.days]);
-  useEffect(() => {
-    if (localRaw) setRaw(localRaw);
-  }, [localRaw]);
+  const clientData = localRaw ?? raw;
 
   const promoActions: PromoActions = cloud
     ? {
@@ -146,14 +144,14 @@ export function CuratorScreen() {
 
   const rows: ClientRow[] = useMemo(
     () =>
-      raw.map((c) => {
+      clientData.map((c) => {
         const r = adaptiveTDEE(today, { profile: c.profile, days: c.days }, {});
         let weight: number | undefined;
         for (let i = 0; i < 14 && !weight; i++) weight = c.days[shiftDate(today, -i)]?.weight;
         const g = goalForecast(r, today, c.profile.goalWeightKg, weight);
         return { ...c, r, weight, status: statusOf(L, c.days, today), goal: goalShort(L, g), plan: dayPlan(c.profile, c.days, {}, today) };
       }),
-    [raw, today, L],
+    [clientData, today, L],
   );
   const attention = rows.filter((r) => r.status.tone === 'warn' || r.r?.reliability === 'low').length;
   const sel = rows.find((r) => r.id === selId) || rows[0];

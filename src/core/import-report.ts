@@ -226,7 +226,8 @@ export function applyReport(cur: DayMap, curKeep: KeepMap, profile: Profile, r: 
     const changed = Object.keys(next).length !== Object.keys(before || {}).length;
     if (!changed) continue;
     days[d] = { ...next, updatedAt: now };
-    before && !isBlank(before) ? filled++ : added++;
+    if (before && !isBlank(before)) filled++;
+    else added++;
   }
   const patch: Partial<Profile> = {};
   if (r.goalWeightKg && !profile.goalWeightKg) patch.goalWeightKg = r.goalWeightKg;

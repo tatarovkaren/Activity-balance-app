@@ -38,10 +38,16 @@ export function parseLegal(md: string): LegalBlock[] {
   for (const line of md.split('\n')) {
     const l = line.trimEnd();
     if (!l.trim()) flush();
-    else if (l.startsWith('## ')) (flush(), out.push({ kind: 'h2', text: l.slice(3) }));
-    else if (l.startsWith('# ')) (flush(), out.push({ kind: 'h1', text: l.slice(2) }));
-    else if (l.startsWith('- ')) (flush(), out.push({ kind: 'li', text: l.slice(2) }));
-    else para.push(l);
+    else if (l.startsWith('## ')) {
+      flush();
+      out.push({ kind: 'h2', text: l.slice(3) });
+    } else if (l.startsWith('# ')) {
+      flush();
+      out.push({ kind: 'h1', text: l.slice(2) });
+    } else if (l.startsWith('- ')) {
+      flush();
+      out.push({ kind: 'li', text: l.slice(2) });
+    } else para.push(l);
   }
   flush();
   return out;

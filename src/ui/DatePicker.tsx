@@ -1,7 +1,7 @@
 // Календарь для перехода к любому дню дневника. Будущие дни (после today) недоступны,
 // дни с записями помечены точкой. Даты — строки ГГГГ-ММ-ДД по местному времени (без toISOString).
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import Svg, { Line, Rect } from 'react-native-svg';
 import { monthCells, parseISO, type ISODate } from '../core/dates';
@@ -23,18 +23,9 @@ export function CalendarIcon({ color, size = 16 }: { color: string; size?: numbe
   );
 }
 
-export function DatePicker({
-  visible,
-  value,
-  max,
-  marked,
-  scores,
-  onPick,
-  onClose,
-}: {
+interface DatePickerProps {
   /** Данные для значков итога дня (✓ ≈ ▲ ▼ • ◷); без них — точки «есть записи». */
   scores?: { profile: Profile; days: DayMap; keep: KeepMap };
-  visible: boolean;
   value: ISODate;
   /** Последний доступный день (сегодня). */
   max: ISODate;
@@ -42,7 +33,20 @@ export function DatePicker({
   marked: (d: ISODate) => boolean;
   onPick: (d: ISODate) => void;
   onClose: () => void;
-}) {
+}
+
+export function DatePicker({ visible, ...props }: DatePickerProps & { visible: boolean }) {
+  return visible ? <OpenDatePicker key={props.value} {...props} /> : null;
+}
+
+function OpenDatePicker({
+  value,
+  max,
+  marked,
+  scores,
+  onPick,
+  onClose,
+}: DatePickerProps) {
   const t = useTheme();
   const fs = useFs();
   const { tx } = useI18n();
@@ -51,19 +55,15 @@ export function DatePicker({
     const d = parseISO(value);
     return { y: d.getFullYear(), m: d.getMonth() };
   });
-  useEffect(() => {
-    if (!visible) return;
-    const d = parseISO(value);
-    setYm({ y: d.getFullYear(), m: d.getMonth() });
-  }, [visible, value]);
 
   const maxD = parseISO(max);
+
   const atMax = ym.y > maxD.getFullYear() || (ym.y === maxD.getFullYear() && ym.m >= maxD.getMonth());
   const cells = useMemo(() => monthCells(ym.y, ym.m, C.weekStart), [ym, C.weekStart]);
   // итоги дней месяца считаются только пока календарь открыт
   const sc = useMemo(
-    () => (visible && scores ? scoreDays(scores.profile, scores.days, scores.keep, monthDates(ym.y, ym.m)) : null),
-    [visible, scores?.profile, scores?.days, scores?.keep, ym], // eslint-disable-line react-hooks/exhaustive-deps
+    () => (scores ? scoreDays(scores.profile, scores.days, scores.keep, monthDates(ym.y, ym.m)) : null),
+    [scores?.profile, scores?.days, scores?.keep, ym], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const anyScore = !!sc && Object.values(sc).some((x) => x);
   const sum = sc ? monthSummary(sc) : null;
@@ -97,7 +97,7 @@ export function DatePicker({
   );
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <Pressable
         onPress={onClose}
         style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 16 }}

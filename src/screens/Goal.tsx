@@ -2,7 +2,7 @@
 // пересчёт и история режимов. И карточка предложения куратора (принять / отклонить).
 
 import React, { useMemo, useState } from 'react';
-import { isISODate, todayISO } from '../core/dates';
+import { isISODate, todayISO, type ISODate } from '../core/dates';
 import { normDate } from '../core/importers';
 import { lastBodyFat } from '../core/body';
 import {
@@ -37,6 +37,10 @@ const strip = (g: GoalSetting): Omit<GoalSetting, 'start'> => ({
   kcalAdjust: g.kcalAdjust,
 });
 
+function useGoalPlan(profile: Parameters<typeof dayPlan>[0], days: Parameters<typeof dayPlan>[1], keep: Parameters<typeof dayPlan>[2], date: ISODate) {
+  return useMemo(() => dayPlan(profile, days, keep, date), [profile, days, keep, date]);
+}
+
 export function GoalCard() {
   const t = useTheme();
   const L = useI18n();
@@ -47,7 +51,7 @@ export function GoalCard() {
   const adv = useAdvanced();
   const today = todayISO();
   const cur = activeGoal(profile.goals, today);
-  const plan = useMemo(() => dayPlan(profile, days, keep, today), [profile, days, keep, today]);
+  const plan = useGoalPlan(profile, days, keep, today);
   // есть замер % жира — белок от сухой массы, нет — от общего веса
   const measured = lastBodyFat(days, today, profile.sex, profile.heightCm) != null;
   const [err, setErr] = useState('');

@@ -345,7 +345,8 @@ export function applyFoodDays(cur: DayMap, food: FoodDay[], skipped = 0): Import
     // приёмы «по фото» за этот день не теряются: FatSecret + фото (core/photo/meals.ts)
     const inc: DayEntry = { ...withPhotoOnTop(cur[f.date], { kcal: f.kcal, protein: f.protein, fat: f.fat, carbs: f.carbs }), kcalManual: true };
     out[f.date] = { ...mergeEntry(cur[f.date], inc), updatedAt: Date.now() };
-    had ? updated++ : added++;
+    if (had) updated++;
+    else added++;
   }
   const ds = food.map((f) => f.date).sort();
   return { days: out, added, updated, skipped, from: ds[0], to: ds[ds.length - 1] };

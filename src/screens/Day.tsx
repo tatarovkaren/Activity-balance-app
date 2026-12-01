@@ -16,7 +16,7 @@ import { CATALOG_PROVIDER } from '../core/photo/custom';
 import { downloadBlob, svgToPng } from '../ui/files';
 import { importFatSecretFile } from '../ui/fatsecret';
 import { reportSvg } from '../ui/reportsvg';
-import { dayPlan, fatTone, kcalTone, proteinTone, type Tone } from '../core/targets';
+import { dayPlan, fatTone, type Tone } from '../core/targets';
 import { planLine, planNotes, toneColor } from '../ui/targets';
 import { ProposalCards } from './Goal';
 import { useAdvanced } from '../ui/mode';
@@ -146,15 +146,15 @@ export function DayScreen({
     if (p.days.length === 1 && p.days[0].date !== sel) setSel(p.days[0].date);
   };
 
-  const makeReport = async (send: boolean) => {
+  const makeReport = async (sentAt?: number) => {
     const rep = reportSvg(L, { date: sel, name: profile.name || D.report.clientFallback, profile, e, energy: en, adaptive: r, prevWeight: prevW, plan, score, days, colorblind: profile.palette === 'colorblind' });
-    if (Platform.OS === 'web' && !send) {
+    if (Platform.OS === 'web' && sentAt === undefined) {
       const b = await svgToPng(rep.svg, rep.w, rep.h);
       if (b) downloadBlob(`${tx.report.file}-${sel}.png`, b);
     }
-    if (send) {
+    if (sentAt !== undefined) {
       // отправка отчёта куратору закрывает день
-      set({ reportSentAt: Date.now() });
+      set({ reportSentAt: sentAt });
       setReportMsg(data.curator ? D.report.sent(dm(sel), data.curator.name) : D.report.noCurator);
     }
   };
@@ -544,8 +544,8 @@ export function DayScreen({
       </Card>
 
       <Row gap={8} style={{ marginBottom: 6 }}>
-        <Btn kind="solid" title={D.report.send} onPress={() => makeReport(true)} style={{ flexGrow: 1 }} testID="sendReport" />
-        {Platform.OS === 'web' ? <Btn title={D.report.image} onPress={() => makeReport(false)} style={{ flexGrow: 1 }} /> : null}
+        <Btn kind="solid" title={D.report.send} onPress={() => makeReport(Date.now())} style={{ flexGrow: 1 }} testID="sendReport" />
+        {Platform.OS === 'web' ? <Btn title={D.report.image} onPress={() => makeReport()} style={{ flexGrow: 1 }} /> : null}
       </Row>
       {reportMsg ? <Note color={t.green}>{reportMsg}</Note> : null}
       <Gap h={6} />
