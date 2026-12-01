@@ -282,14 +282,18 @@ export const en: Dict = {
       noStepsNote: 'Cardio without steps: steps are not deducted.',
       expenditure: 'Energy burn: ',
       breakdown: (bmr, neat, train, tef) => `BMR ${bmr} · steps ${neat} · workout ${train} · digestion ${tef}`,
-      stepsDeducted: (n, tracker) => `workout steps (−${n}, ${tracker ? 'from tracker' : 'estimate'}) are counted in the workout`,
+      add: 'Add workout',
+      remove: 'Remove',
+      session: (n) => `Workout ${n}`,
+      sessionCount: (n) => `${n} workout${n === 1 ? '' : 's'}`,
+      stepsDeducted: (n, source) => `workout steps (−${n}, ${source === 'mixed' ? 'tracker and estimate' : source === 'tracker' ? 'from tracker' : 'estimate'}) are included in the workout`,
       noEnergy: 'Burn will appear once there is a weight (this day or up to 3 days before), height and date of birth.',
       week: {
         count: (done, goal) => `${done} of ${goal}`,
         countWide: (done, goal) => `${done} of ${goal} this week`,
-        letter: { cardio: 'C', strength: 'S' },
-        a11y: (day, kind) => `${day}: ${kind === 'cardio' ? 'cardio' : kind === 'strength' ? 'strength' : 'no workout'}`,
-        recommend: (goal) => `We recommend ${goal} a week, at least 2 of them strength.`,
+        letter: { cardio: 'C', strength: 'S', mixed: 'C+S' },
+        a11y: (day, kind) => `${day}: ${kind === 'cardio' ? 'cardio' : kind === 'strength' ? 'strength' : kind === 'mixed' ? 'cardio and strength' : 'no workout'}`,
+        recommend: (goal) => `We recommend ${goal} workouts a week, with strength training on at least two days.`,
         goalOnly: (goal) => `Weekly goal: ${goal} workouts.`,
         left: (left, strengthLeft) =>
           `${left} to go` +

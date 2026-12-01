@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { clampWorkoutGoal, dayWorkoutKind, weekMonday, weekWorkouts } from './workouts';
+import { completedWorkouts, workoutSessionPatch, workoutSessions } from './workout-sessions';
 import type { DayEntry } from './types';
 
 // 23.11.2026 — понедельник
@@ -49,4 +50,26 @@ describe('тренировки недели', () => {
     expect(weekWorkouts(days, '2026-11-18', '2026-11-25').hint).toEqual({ kind: 'missed' });
     expect(weekWorkouts(days, '2026-11-18', '2026-11-25', 2).hint).toEqual({ kind: 'done' });
   });
+});
+
+describe('отдельные тренировки в один день', () => {
+  it('считает тренировки каждого вида и отмечает смешанный день', () => {
+    const monday = '2026-11-23';
+    const e = { ...K, additionalWorkouts: [{ ...S, id: 'lifting' }, { ...K, id: 'second-run' }] };
+    const w = weekWorkouts({ [monday]: e }, monday, monday);
+    expect(w.days[0]).toMatchObject({ kind: 'mixed', count: 3 });
+    expect(w).toMatchObject({ done: 3, strength: 1, hint: { kind: 'doneNeedStrength', strengthLeft: 1 } });
+  });
+});
+
+it('читает старую запись и продвигает оставшуюся тренировку после удаления первой', () => {
+  const legacy = { ...S, hrAvg: 115 };
+  const initial = workoutSessions(legacy);
+  expect(initial).toMatchObject([{ workoutType: 'Fullbody', hrAvg: 115 }]);
+  const day = { ...legacy, ...workoutSessionPatch([...initial, { ...K, id: 'run', hrMax: 145 }], legacy) };
+  const saved = JSON.parse(JSON.stringify(day));
+  const remaining = { ...saved, ...workoutSessionPatch(workoutSessions(saved).slice(1), saved) };
+  expect(remaining).toMatchObject({ workoutType: 'Бег', hrMax: 145, additionalWorkouts: [] });
+  expect(remaining.hrAvg).toBeUndefined();
+  expect(completedWorkouts(remaining)).toHaveLength(1);
 });

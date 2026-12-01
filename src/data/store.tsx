@@ -156,7 +156,7 @@ interface StoreApi {
   sync: SyncStatus;
   /** Действующий тариф: на ведении у куратора — Премиум, иначе выбранный в профиле. */
   plan: Plan;
-  setDay: (date: ISODate, patch: Partial<DayEntry>) => void;
+  setDay: (date: ISODate, patch: Partial<DayEntry> | ((entry: DayEntry) => Partial<DayEntry>)) => void;
   clearDay: (date: ISODate) => void;
   replaceDays: (days: DayMap) => void;
   setProfile: (patch: Partial<Profile>) => void;
@@ -558,7 +558,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     plan: data.curator && data.curator.premium !== false ? 'premium' : data.profile.plan,
     setDay: (date, patch) => {
       setData((cur) => {
-        const merged = compactEntry({ ...(cur.days[date] || {}), ...patch, updatedAt: Date.now() });
+        const entry = cur.days[date] || {};
+        const merged = compactEntry({ ...entry, ...(typeof patch === 'function' ? patch(entry) : patch), updatedAt: Date.now() });
         const days = { ...cur.days };
         if (Object.keys(merged).filter((k) => k !== 'updatedAt').length) days[date] = merged;
         else delete days[date];

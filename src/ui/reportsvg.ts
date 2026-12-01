@@ -13,7 +13,8 @@ import { DAY_CLOSE_HOUR, type DayScore, type MetricScore, type ScoreTone } from 
 import type { I18n } from '../i18n';
 import type { DayPlan, GoalMode } from '../core/targets';
 import { pctText } from './targets';
-import { workoutName } from './format';
+import { completedWorkouts } from '../core/workout-sessions';
+import { workoutDetails, workoutName } from './format';
 import { colorblind, DARK, LIGHT, type Palette } from './palette';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -288,11 +289,12 @@ export function reportSvg(L: I18n, p: ReportInput): { svg: string; w: number; h:
       subFill: over ? t.red : t.muted,
     };
   };
-  const workout: Tile = e.workoutMin
+  const workouts = completedWorkouts(e);
+  const workout: Tile = workouts.length
     ? {
         label: R.workout,
-        value: [big(String(e.workoutMin)), unit(' ' + tx.common.min)],
-        sub: workoutName(L, e.workoutType, e.workoutKind) + (e.hrAvg ? ' · ♥ ' + e.hrAvg : ''),
+        value: [big(f.input(workouts.reduce((total, w) => total + w.workoutMin!, 0))), unit(' ' + tx.common.min)],
+        sub: workouts.length > 1 ? tx.day.workout.sessionCount(workouts.length) : undefined,
       }
     : { label: R.workout, value: [{ s: R.none, bold: true, size: 16 }], sub: '—' };
   const wellbeing: Tile = e.wellbeing
@@ -307,6 +309,17 @@ export function reportSvg(L: I18n, p: ReportInput): { svg: string; w: number; h:
   if (!sc) food.push({ label: R.steps, value: [big(e.steps ? f.int(e.steps) : '—'), unit(' /' + f.int(p.profile.stepGoal))] });
   food.push(workout, wellbeing);
   tiles(food, 4);
+
+  if (workouts.length) {
+    for (const w of workouts) {
+      const label = `${workoutName(L, w.workoutType, w.workoutKind)} · ${workoutDetails(L, w)}`;
+      for (const line of wrapText(label, 62)) {
+        y += 18;
+        g += text(PAD, y, line, { size: 13 });
+      }
+    }
+    y += 8;
+  }
 
   // ---- энергия и тело ----
   section(R.energySec, t.blue);

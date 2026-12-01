@@ -162,19 +162,7 @@ export const DEFAULT_PROFILE: Profile = {
   uiMode: 'basic',
 };
 
-/**
- * Запись дня. Отсутствующее поле (undefined) = «нет данных», а не ноль (урок FatSecret).
- * Пустое значение никогда не затирает заполненное при импорте и синхронизации.
- */
-export interface DayEntry {
-  weight?: number;
-  steps?: number;
-  kcal?: number;
-  protein?: number;
-  fat?: number;
-  carbs?: number;
-  /** true — ккал введены руками; иначе считаются как Б×4 + Ж×9 + У×4. */
-  kcalManual?: boolean;
+export interface WorkoutFields {
   /** Название тренировки — свободный текст для куратора («ноги + спина», «интервалы»). */
   workoutType?: string;
   /** Вид тренировки для расчёта: выбирается жёстко. Нет поля (старые записи) — определяется по названию. */
@@ -184,6 +172,27 @@ export interface DayEntry {
   hrMax?: number;
   /** Шаги на тренировке из трекера (только кардио на ногах). */
   workoutSteps?: number;
+}
+
+export interface WorkoutSession extends WorkoutFields {
+  id: string;
+}
+
+/**
+ * Запись дня. Отсутствующее поле (undefined) = «нет данных», а не ноль (урок FatSecret).
+ * Пустое значение никогда не затирает заполненное при импорте и синхронизации.
+ */
+export interface DayEntry extends WorkoutFields {
+  weight?: number;
+  steps?: number;
+  kcal?: number;
+  protein?: number;
+  fat?: number;
+  carbs?: number;
+  /** true — ккал введены руками; иначе считаются как Б×4 + Ж×9 + У×4. */
+  kcalManual?: boolean;
+  /** Дополнительные тренировки за день. Первая остаётся в прежних полях. */
+  additionalWorkouts?: WorkoutSession[];
   neck?: number;
   waist?: number;
   /** Бёдра — по ягодицам в самом широком месте. У женщин входит в формулу % жира, у мужчин — по желанию. */
@@ -415,6 +424,29 @@ export function carriedMeasure(days: DayMap, sel: ISODate, sex: Sex, heightCm: n
   return out;
 }
 
+// ======== src/core/workout-sessions.ts ========
+const FIRST = 'first';
+
+export function workoutSessions(entry?: DayEntry): WorkoutSession[] {
+  if (!entry) return [];
+  const { workoutType, workoutKind, workoutMin, hrAvg, hrMax, workoutSteps } = entry;
+  const first = { id: FIRST, workoutType, workoutKind, workoutMin, hrAvg, hrMax, workoutSteps };
+  const extra = Array.isArray(entry.additionalWorkouts) ? entry.additionalWorkouts : [];
+  return [first, ...extra];
+}
+
+export function completedWorkouts(entry?: DayEntry) {
+  return workoutSessions(entry).filter((w) => w.workoutMin != null && w.workoutMin > 0);
+}
+
+export function workoutSessionPatch(sessions: WorkoutSession[], previous?: DayEntry): Partial<DayEntry> {
+  const { workoutType, workoutKind, workoutMin, hrAvg, hrMax, workoutSteps } = sessions[0] ?? {};
+  return {
+    workoutType, workoutKind, workoutMin, hrAvg, hrMax, workoutSteps,
+    additionalWorkouts: sessions.length > 1 || previous?.additionalWorkouts ? sessions.slice(1) : undefined,
+  };
+}
+
 // ======== src/core/energy.ts ========
 // Формулы расхода энергии (ТЗ v35, раздел 5) с режимом мужчина / женщина.
 // Итог = БМР + шаги + тренировка + переваривание. Всё, кроме БМР, — «сверх покоя».
@@ -515,22 +547,17 @@ export class PaceIndex {
   private cumMin: number[] = [];
 
   constructor(days: DayMap) {
-    const list = Object.keys(days)
-      .filter((d) => {
-        const e = days[d];
-        return (
-          classifyWorkout(e.workoutType, e.workoutMin, e.workoutKind) === 'cardioLegs' &&
-          e.workoutSteps != null &&
-          e.workoutSteps > 0
-        );
-      })
-      .sort();
     let s = 0;
     let m = 0;
-    for (const d of list) {
-      s += days[d].workoutSteps!;
-      m += days[d].workoutMin!;
-      this.dates.push(d);
+    for (const date of Object.keys(days).sort()) {
+      const previousMin = m;
+      for (const w of completedWorkouts(days[date])) {
+        if (classifyWorkout(w.workoutType, w.workoutMin, w.workoutKind) !== 'cardioLegs' || !(w.workoutSteps && w.workoutSteps > 0)) continue;
+        s += w.workoutSteps;
+        m += w.workoutMin!;
+      }
+      if (m === previousMin) continue;
+      this.dates.push(date);
       this.cumSteps.push(s);
       this.cumMin.push(m);
     }
@@ -563,7 +590,7 @@ export interface EnergyResult {
   kind: WorkoutKind;
   /** Сколько шагов вычтено из дневных как уже учтённые в тренировке. */
   workoutStepsDeducted: number;
-  workoutStepsSource: 'tracker' | 'estimate' | 'none';
+  workoutStepsSource: 'tracker' | 'estimate' | 'mixed' | 'none';
   pace: number;
   pacePersonal: boolean;
 }
@@ -588,33 +615,39 @@ export function energyModel(e: DayEntry, iso: ISODate, ctx: EnergyCtx): EnergyRe
       ? leanMassBmr(w, ctx.bodyFatPct)
       : mifflin(sex, w, h, age);
 
-  const min = e.workoutMin || 0;
-  const hr = e.hrAvg || 0;
-  const kind = classifyWorkout(e.workoutType, min, e.workoutKind);
   const steps = e.steps || 0;
   const pace = ctx.pace || { pace: DEFAULT_PACE, personal: false };
-
-  // Трекер считает шаги и на орбитреке — их расход уже входит в тренировку, не задваиваем.
-  let deducted = 0;
-  let source: EnergyResult['workoutStepsSource'] = 'none';
-  if (kind === 'cardioLegs') {
-    if (e.workoutSteps != null && e.workoutSteps >= 0) {
-      deducted = Math.min(steps, e.workoutSteps);
-      source = 'tracker';
+  let trackerSteps = 0;
+  let estimatedSteps = 0;
+  let hasTracker = false;
+  let hasEstimate = false;
+  let train = 0;
+  let kind: WorkoutKind = 'none';
+  for (const session of completedWorkouts(e)) {
+    const min = session.workoutMin!;
+    const sessionKind = classifyWorkout(session.workoutType, min, session.workoutKind);
+    if (kind === 'none') kind = sessionKind;
+    if (sessionKind === 'cardioLegs') {
+      if (session.workoutSteps != null && session.workoutSteps >= 0) {
+        trackerSteps += session.workoutSteps;
+        hasTracker = true;
+      } else {
+        estimatedSteps += Math.round(min * pace.pace);
+        hasEstimate = true;
+      }
+    }
+    if (sessionKind === 'strength') {
+      train += (3.5 * w * min) / 60;
     } else {
-      deducted = Math.min(steps, Math.round(min * pace.pace));
-      source = 'estimate';
+      const hr = session.hrAvg || 0;
+      train += hr > 0 ? Math.max(0, keytelGross(sex, hr, w, age) - bmr / 1440) * min : (4 * w * min) / 60;
     }
   }
-  const neat = (steps - deducted) * 0.00042 * w; // ≈0,55 ккал/кг/км при шаге ~0,75 м
 
-  let train = 0;
-  if (kind === 'strength') {
-    train = (3.5 * w * min) / 60; // силовая по нагрузке, не по пульсу
-  } else if (kind !== 'none') {
-    if (hr > 0) train = Math.max(0, keytelGross(sex, hr, w, age) - bmr / 1440) * min;
-    else train = (4 * w * min) / 60;
-  }
+  // Шаги всех тренировок вычитаются из дневного итога один раз.
+  const deducted = Math.min(steps, trackerSteps + estimatedSteps);
+  const source = hasTracker ? (hasEstimate ? 'mixed' : 'tracker') : hasEstimate ? 'estimate' : 'none';
+  const neat = (steps - deducted) * 0.00042 * w;
 
   const intake = dayKcal(e);
   const P = e.protein || 0;

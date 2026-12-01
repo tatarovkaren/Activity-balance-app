@@ -302,3 +302,20 @@ describe('backupDue (напоминание о резервной копии)', 
     expect(backupDue(undefined, ['2026-01-01'], false, now)).toBeNull();
   });
 });
+
+it('суммирует расход тренировок, вычитая шаги всего один раз', () => {
+  const date = '2026-11-12';
+  const ctx = { profile: karen };
+  const walk = { id: 'walk', workoutType: 'ходьба', workoutMin: 30, workoutSteps: 3500 };
+  const run = { id: 'run', workoutType: 'бег', workoutMin: 20 };
+  const strength = { id: 'strength', workoutType: 'силовая', workoutMin: 50, workoutSteps: 2000 };
+  const e = { ...walk, steps: 5000, weight: 80 };
+  const each = [walk, run, strength].map((session) => energyModel({ ...session, weight: 80 }, date, ctx)!);
+  const day = energyModel({ ...e, additionalWorkouts: [run, strength] }, date, ctx)!;
+  expect(day.train).toBeCloseTo(each.reduce((sum, result) => sum + result.train, 0));
+  expect(day.workoutStepsDeducted).toBe(5000);
+  expect(day.workoutStepsSource).toBe('mixed');
+  expect(day.neat).toBe(0);
+  const pace = new PaceIndex({ [date]: { ...e, additionalWorkouts: [{ ...run, workoutSteps: 1500 }, strength] } });
+  expect(pace.paceBefore('2026-11-13')).toEqual({ pace: 100, personal: true });
+});

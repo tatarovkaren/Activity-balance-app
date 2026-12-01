@@ -82,3 +82,14 @@ describe('отчёт дня картинкой', () => {
     expect(wrapText('раз два три четыре', 9)).toEqual(['раз два', 'три', 'четыре']);
   });
 });
+
+it('показывает обе тренировки с длительностью и пульсом в отчёте', () => {
+  const { svg } = reportSvg(i18nFor('ru'), {
+    ...base,
+    e: { ...e, workoutType: 'Бег', workoutMin: 30, hrAvg: 129,
+      additionalWorkouts: [{ id: 'lifting', workoutType: 'Приседания', workoutMin: 40, hrMax: 141 }] },
+  });
+  expect(svg).toContain('Бег · 30 мин · Пульс ср. 129');
+  expect(svg).toContain('Приседания · 40 мин · Пульс макс. 141');
+  expect(svg).toContain('>70</tspan>');
+});

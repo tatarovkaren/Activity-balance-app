@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.51.0',
+    ru: ['В один день можно записать несколько тренировок. Каждая учитывается в расходе энергии, недельном счётчике и отчётах.'],
+    en: ['Log multiple workouts in one day. Each session is included in energy estimates, weekly totals and reports.'],
+  },
+  {
     v: '0.50.3',
     ru: ['На узких экранах все данные клиента в кабинете куратора помещаются в карточку без горизонтальной прокрутки.'],
     en: ['On narrow screens, client details fit in a coach dashboard card without horizontal scrolling.'],

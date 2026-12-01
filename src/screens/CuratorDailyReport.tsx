@@ -6,7 +6,8 @@ import { dayKcal } from '../core/energy';
 import { dayPlan, type DayPlan } from '../core/targets';
 import type { DayEntry, DayMap, Profile } from '../core/types';
 import { useI18n } from '../i18n';
-import { reasonText, workoutName } from '../ui/format';
+import { completedWorkouts } from '../core/workout-sessions';
+import { reasonText, workoutDetails, workoutName } from '../ui/format';
 import { Divider, Gap, Note, T, Row } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 
@@ -44,13 +45,14 @@ export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry
     { label: tx.report.fat, fact: entry.fat, goal: target?.fat, kcal: false },
     { label: tx.report.carbs, fact: entry.carbs, goal: target?.carbs, kcal: false },
   ];
+  const workouts = completedWorkouts(entry);
   const activity = [
     { label: tx.report.steps, value: display(entry.steps), detail: profile.stepGoal ? R.stepGoal(f.int(profile.stepGoal)) : undefined },
-    {
-      label: tx.report.workout,
-      value: entry.workoutMin ? workoutName(L, entry.workoutType, entry.workoutKind) : '—',
-      detail: entry.workoutMin ? `${f.int(entry.workoutMin)} ${tx.common.min}` : undefined,
-    },
+    ...(workouts.length ? workouts.map((w, i, list) => ({
+      label: list.length === 1 ? tx.report.workout : tx.day.workout.session(i + 1),
+      value: workoutName(L, w.workoutType, w.workoutKind),
+      detail: workoutDetails(L, w),
+    })) : [{ label: tx.report.workout, value: '—' }]),
     { label: tx.report.wellbeing, value: entry.wellbeing != null ? `${entry.wellbeing}/10` : '—' },
   ];
 

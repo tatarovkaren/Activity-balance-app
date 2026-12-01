@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "npm ci",
-  "buildCommand": "if [ \"$VERCEL_GIT_COMMIT_REF\" = \"preview/chill-mode-live\" ]; then EXPO_NO_DOTENV=1 EXPO_PUBLIC_SUPABASE_URL= EXPO_PUBLIC_SUPABASE_ANON_KEY= EXPO_PUBLIC_PHOTO_ENDPOINT= EXPO_PUBLIC_CURATOR_FORM_KEY=disabled npm run build:web; else npm run build:web; fi",
+  "buildCommand": "if [ \"$VERCEL_GIT_COMMIT_REF\" = \"preview/chill-mode-live\" ]; then EXPO_NO_DOTENV=1 EXPO_PUBLIC_SUPABASE_URL= EXPO_PUBLIC_SUPABASE_ANON_KEY= EXPO_PUBLIC_PHOTO_ENDPOINT= EXPO_PUBLIC_CURATOR_FORM_KEY=disabled npm run build:web; elif [ \"$VERCEL_GIT_COMMIT_REF\" = \"preview/multiple-workouts-85\" ]; then if [ \"${EXPO_PUBLIC_SUPABASE_URL%/}\" = \"https://pnqeznuzxrzybanuhwnr.supabase.co\" ]; then EXPO_NO_DOTENV=1 EXPO_PUBLIC_PHOTO_ENDPOINT= EXPO_PUBLIC_CURATOR_FORM_KEY=disabled npm run build:web; else EXPO_NO_DOTENV=1 EXPO_PUBLIC_SUPABASE_URL= EXPO_PUBLIC_SUPABASE_ANON_KEY= EXPO_PUBLIC_PHOTO_ENDPOINT= EXPO_PUBLIC_CURATOR_FORM_KEY=disabled npm run build:web; fi; else npm run build:web; fi",
   "outputDirectory": "dist",
   "cleanUrls": false,
   "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }],

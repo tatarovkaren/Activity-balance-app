@@ -48,7 +48,7 @@ export function WeekStrip({ w, sel, curator, onPick }: { w: WeekWorkouts; sel: I
           const wd = names[parseISO(d.date).getDay()];
           const label = wd.charAt(0).toUpperCase() + wd.slice(1);
           const on = d.date === sel;
-          const c = d.kind === 'strength' ? t.amber : d.kind === 'cardio' ? t.blue : t.line;
+          const c = d.kind === 'strength' ? t.amber : d.kind === 'cardio' ? t.blue : d.kind === 'mixed' ? t.teal : t.line;
           return (
             <Pressable
               key={d.date}
