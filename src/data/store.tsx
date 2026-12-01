@@ -6,7 +6,7 @@ import { clampWorkoutGoal } from '../core/workouts';
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { addMonthsClamped, shiftDate, todayISO, type ISODate } from '../core/dates';
-import { compactEntry, mergeDays, mergeEntry } from '../core/merge';
+import { compactEntry, mergeDays } from '../core/merge';
 import { DEFAULT_PROFILE, type DayEntry, type DayMap, type KeepMap, type PhotoMeal, type Plan, type Profile } from '../core/types';
 import type { HandProfile } from '../core/photo/estimate';
 import { addPhotoMeal, editsFromMeal, removePhotoMeal, type PhotoEdit } from '../core/photo/meals';
@@ -135,7 +135,13 @@ export interface AppData {
 /** Что запоминаем до входа: галочки, код из приглашения, язык и тема переживают переход на Google и обратно. */
 type PreLogin = Pick<AppData, 'consent' | 'invite'> & { lang?: Profile['lang']; theme?: Profile['theme']; textSize?: Profile['textSize'] };
 
+const NO_PENDING = { days: [], profile: false };
 const EMPTY: AppData = { profile: DEFAULT_PROFILE, days: {}, keep: {}, refs: [], photoUsage: [], consent: {} };
+
+function signedOutData(data: AppData): AppData {
+  const { lang, theme, textSize } = data.profile;
+  return { ...EMPTY, profile: { ...DEFAULT_PROFILE, lang, theme, textSize }, consent: data.consent, invite: data.invite };
+}
 
 /**
  * Состояние синхронизации: код + время (ЧЧ:ММ). Текст подставляет интерфейс из словаря sync.*,
@@ -154,6 +160,9 @@ interface StoreApi {
   session: Session;
   data: AppData;
   sync: SyncStatus;
+  loadingCloud: boolean;
+  leaving: boolean;
+  retryCloud: () => void;
   /** Действующий тариф: на ведении у куратора — Премиум, иначе выбранный в профиле. */
   plan: Plan;
   setDay: (date: ISODate, patch: Partial<DayEntry> | ((entry: DayEntry) => Partial<DayEntry>)) => void;
@@ -196,7 +205,7 @@ interface StoreApi {
   /** «Пересчитать сейчас»: планка считается заново по данным на сегодня. */
   recalcGoal: () => void;
   answerProposal: (id: string, accept: boolean) => Promise<void>;
-  startLocal: (role: Role) => void;
+  startLocal: (role: Role) => Promise<void>;
   startDemo: (role: Role, labels?: DemoLabels) => void;
   startCloud: () => Promise<void>;
   setRole: (r: Role) => void;
@@ -244,9 +253,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState<Session>({ mode: 'none', userId: '', role: 'client' });
   const [data, setData] = useState<AppData>(EMPTY);
+  const [bootRetry, setBootRetry] = useState(0);
+  const [loadingCloud, setLoadingCloud] = useState(true);
+  const [leaving, setLeaving] = useState(false);
   const [sync, setSync] = useState<SyncStatus>({ kind: 'off', code: 'local' });
   const repo = useRef<CloudRepo | null>(null);
   const repoOwner = useRef<string | null>(null);
+  const cloudHydrated = useRef(false);
+  const pullRevision = useRef(0);
+  const pullTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const signingOut = useRef(false);
   const pendingDays = useRef(new Map<ISODate, number>());
   const pendingProfile = useRef(0);
@@ -276,37 +291,50 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       const sess = await load<Session>('session', { mode: 'none', userId: '', role: 'client' });
       let d = await load<AppData>('data', EMPTY);
-      let pend = await load<PendingSync>('sync_pending', { days: [], profile: false });
-      // Возврат через OAuth может открыть аккаунт, отличный от сохранённого.
-      const u = supabase() ? await currentUser().catch(() => null) : null;
+      let pend = await load<PendingSync>('sync_pending', NO_PENDING);
+      const cloud = supabase();
+      const u = cloud ? await currentUser().catch(() => undefined) : null;
       let s = sess;
-      if (u && (s.mode === 'none' || s.mode === 'cloud')) s = { mode: 'cloud', userId: u.id, email: u.email, role: s.role };
-      else if (!u && s.mode === 'cloud' && supabase()) s = { mode: 'none', userId: '', role: s.role };
-      if (sess.mode === 'cloud' && s.mode === 'cloud' && sess.userId !== s.userId) {
+      if (u && (sess.mode === 'none' || sess.mode === 'cloud')) s = { mode: 'cloud', userId: u.id, email: u.email, role: sess.role };
+      else if (u === null && sess.mode === 'cloud' && cloud) s = { mode: 'none', userId: '', role: sess.role };
+      const sameAccount = sess.mode === 'cloud' && s.mode === 'cloud' && sess.userId === s.userId;
+      if (sess.mode === 'cloud' && !sameAccount) {
         if (pend.days.length || pend.profile) {
-          await save(cloudDraftKey(sess.userId), pendingDraft(d, pend));
+          const saved = await save(cloudDraftKey(sess.userId), pendingDraft(d, pend));
+          if (!saved) {
+            setSync({ kind: 'offline', code: 'offlineLogout' });
+            return;
+          }
         }
-        d = EMPTY;
-        pend = { days: [], profile: false };
+        await remove('data');
+        await remove('sync_pending');
+        d = signedOutData(d);
+        pend = NO_PENDING;
+      } else if (s.mode === 'cloud' && !sameAccount) {
+        // Language and consent selected before authentication belong to the login screen.
+        d = signedOutData(d);
+        pend = NO_PENDING;
+        await remove('sync_pending');
       }
       if (s.mode === 'cloud') ({ data: d, pending: pend } = await restoreDraft(s.userId, d, pend));
+      else pend = NO_PENDING;
       setPending(pend);
-      // у тех, кто вёл дневник до появления анкеты, она считается пройденной
       const had = !!d.profile && Object.keys(d.days || {}).length > 0;
       const pre = await load<PreLogin | null>('pre', null);
       const base: AppData = { ...EMPTY, ...d, profile: { ...DEFAULT_PROFILE, ...(had ? { onboarded: true } : {}), ...d.profile } };
       if (pre && sess.mode === 'none') {
         base.consent = { ...base.consent, ...pre.consent };
         if (pre.invite) base.invite = pre.invite;
-        if (pre.lang) base.profile = { ...base.profile, lang: pre.lang };
-        if (pre.theme) base.profile = { ...base.profile, theme: pre.theme };
-        if (pre.textSize) base.profile = { ...base.profile, textSize: pre.textSize };
+        if (pre.lang) base.profile.lang = pre.lang;
+        if (pre.theme) base.profile.theme = pre.theme;
+        if (pre.textSize) base.profile.textSize = pre.textSize;
       }
+      setLoadingCloud(s.mode === 'cloud' && !(sameAccount && base.profile.onboarded));
       setData(base);
       setSession(s);
       setReady(true);
     })();
-  }, [restoreDraft, setPending]);
+  }, [bootRetry, restoreDraft, setPending]);
 
   useEffect(() => {
     if (ready) save('session', session);
@@ -365,7 +393,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (pushActive.current) return pushActive.current;
     const r = repo.current;
     const owner = repoOwner.current;
-    if (!r || (!pendingDays.current.size && !pendingProfile.current)) return;
+    if (!r || !cloudHydrated.current || (!pendingDays.current.size && !pendingProfile.current)) return;
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     setSync({ kind: 'busy', code: 'saving' });
@@ -375,27 +403,32 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           const days = new Map(pendingDays.current);
           const profileRevision = pendingProfile.current;
           const snapshot = dataRef.current;
+          const pendingWrites: Promise<void>[] = [];
           if (days.size) {
             const changes: Record<ISODate, DayEntry | null> = {};
             for (const date of days.keys()) {
               const entry = snapshot.days[date];
               changes[date] = entry && Object.keys(compactEntry(entry)).length ? entry : null;
             }
-            await r.pushDays(changes);
-            if (repo.current !== r) return;
-            writeCount.current++;
-            for (const [date, sentRevision] of days) {
-              if (pendingDays.current.get(date) === sentRevision) pendingDays.current.delete(date);
-            }
-            void persistPending();
+            pendingWrites.push(r.pushDays(changes).then(() => {
+              if (repo.current !== r) return;
+              writeCount.current++;
+              for (const [date, sentRevision] of days) {
+                if (pendingDays.current.get(date) === sentRevision) pendingDays.current.delete(date);
+              }
+              void persistPending();
+            }));
           }
           if (profileRevision) {
-            await r.pushProfile(snapshot.profile, snapshot.keep);
-            if (repo.current !== r) return;
-            writeCount.current++;
-            if (pendingProfile.current === profileRevision) pendingProfile.current = 0;
-            void persistPending();
+            pendingWrites.push(r.pushProfile(snapshot.profile, snapshot.keep).then(() => {
+              if (repo.current !== r) return;
+              writeCount.current++;
+              if (pendingProfile.current === profileRevision) pendingProfile.current = 0;
+              void persistPending();
+            }));
           }
+          const results = await Promise.allSettled(pendingWrites);
+          if (results.some((result) => result.status === 'rejected')) throw new Error('Cloud write failed');
         }
         if (repo.current === r) {
           if (owner) void remove(cloudDraftKey(owner));
@@ -417,42 +450,38 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const schedulePush = useCallback(() => {
     persistPending();
-    if (!repo.current || signingOut.current) return;
+    if (!repo.current || !cloudHydrated.current || signingOut.current) return;
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(pushNow, 1500);
   }, [persistPending, pushNow]);
 
-  const pull = useCallback(async () => {
+  const pull = useCallback(async function requestCloud() {
     const r = repo.current;
-    if (!r) return;
+    if (!r || signingOut.current) return;
+    if (pullTimer.current) clearTimeout(pullTimer.current);
+    pullTimer.current = null;
     setSync({ kind: 'busy', code: 'connecting' });
     const versionAtPull = writeCount.current;
+    const request = ++pullRevision.current;
     try {
       const snap = await r.pull();
-      if (repo.current !== r) return;
+      if (repo.current !== r || pullRevision.current !== request || signingOut.current) return;
       // Если после начала чтения облако уже приняло правки, снимок может быть устаревшим.
       if (versionAtPull === writeCount.current) {
-        const current = dataRef.current;
-        const pending = pendingDays.current.size > 0 || pendingProfile.current !== 0;
-        const uploadHistory = !pending && !Object.keys(snap.days).length && Object.keys(current.days).length > 0;
-        const keepProfile = !!pendingProfile.current || uploadHistory;
-        if (uploadHistory) {
-          for (const date of Object.keys(current.days)) pendingDays.current.set(date, ++revision.current);
-        }
-        if (uploadHistory || !snap.profile) pendingProfile.current = ++revision.current;
+        const keepProfile = !!pendingProfile.current;
         const waitingDates = [...pendingDays.current.keys()];
         setData((cur) => {
-          let days = snap.days;
-          if (uploadHistory) days = cur.days;
-          else if (pending) {
-            days = { ...snap.days };
-            for (const date of Object.keys(cur.days)) days[date] = mergeEntry(snap.days[date], cur.days[date]);
-            for (const date of waitingDates) if (!cur.days[date]) delete days[date];
+          const days = { ...snap.days };
+          for (const date of waitingDates) {
+            if (cur.days[date]) days[date] = cur.days[date];
+            else delete days[date];
           }
           let profile = keepProfile || !snap.profile ? cur.profile : { ...DEFAULT_PROFILE, ...snap.profile };
           if (profile.onboarded == null && Object.keys(snap.days).length) profile = { ...profile, onboarded: true };
-          return { ...cur, days, profile, keep: keepProfile || !snap.keep ? cur.keep : snap.keep };
+          return { ...cur, days, profile, keep: keepProfile ? cur.keep : snap.keep ?? cur.keep };
         });
+        cloudHydrated.current = true;
+        setLoadingCloud(false);
         if (!pushActive.current) setSync({ kind: 'ok', code: 'synced', at: hhmm() });
         schedulePush();
       }
@@ -481,13 +510,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         .then((offer) => { if (repo.current === r && offer) setData((cur) => ({ ...cur, offer: cur.offer?.acceptedAt ? cur.offer : offer })); })
         .catch(() => {});
     } catch {
-      if (repo.current === r && !pushActive.current) setSync({ kind: 'offline', code: 'offlinePull' });
+      if (repo.current === r && pullRevision.current === request && !pushActive.current && !signingOut.current) {
+        setSync({ kind: 'offline', code: 'offlinePull' });
+        pullTimer.current = setTimeout(requestCloud, 30000);
+      }
     }
   }, [schedulePush]);
 
   useEffect(() => {
     if (!ready) return;
     if (session.mode === 'cloud' && supabase()) {
+      cloudHydrated.current = false;
       repo.current = supabaseRepo(session.userId);
       repoOwner.current = session.userId;
       pull();
@@ -495,7 +528,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return () => {
       repo.current = null;
       repoOwner.current = null;
+      cloudHydrated.current = false;
       pushActive.current = null;
+      if (pullTimer.current) clearTimeout(pullTimer.current);
+      pullTimer.current = null;
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
     };
@@ -506,7 +542,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (session.mode !== 'cloud') return;
     const resume = () => {
       if (signingOut.current) return;
-      if (pendingDays.current.size || pendingProfile.current) void pushNow();
+      if (cloudHydrated.current && (pendingDays.current.size || pendingProfile.current)) void pushNow();
       else void pull();
     };
     const sub = AppState.addEventListener('change', (st) => {
@@ -532,10 +568,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   // ---- действия ----
   const touchDays = (dates: ISODate[]) => {
+    if (session.mode !== 'cloud') return;
     dates.forEach((d) => pendingDays.current.set(d, ++revision.current));
     schedulePush();
   };
   const touchProfile = () => {
+    if (session.mode !== 'cloud') return;
     pendingProfile.current = ++revision.current;
     schedulePush();
   };
@@ -552,9 +590,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const api: StoreApi = {
     ready,
+    loadingCloud: session.mode === 'cloud' && loadingCloud,
+    leaving,
+    retryCloud: () => {
+      if (ready) void pull();
+      else {
+        setSync({ kind: 'busy', code: 'connecting' });
+        setBootRetry((attempt) => attempt + 1);
+      }
+    },
     session,
     data,
-    sync: session.mode === 'cloud' || !ready ? sync : { kind: 'off', code: session.mode === 'demo' ? 'demo' : 'noServer' },
+    sync: session.mode === 'cloud' || !ready || sync.code === 'offlineLogout' ? sync : { kind: 'off', code: session.mode === 'demo' ? 'demo' : 'noServer' },
     plan: data.curator && data.curator.premium !== false ? 'premium' : data.profile.plan,
     setDay: (date, patch) => {
       setData((cur) => {
@@ -747,7 +794,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }));
       if (accept) touchProfile();
     },
-    startLocal: (role) => {
+    startLocal: async (role) => {
+      const local = await load<AppData | null>('local_data', null);
+      if (local) setData((cur) => ({ ...local, consent: cur.consent, invite: cur.invite }));
       setSession({ mode: 'local', userId: 'local', role });
     },
     startDemo: (role, labels) => {
@@ -766,7 +815,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     startCloud: async () => {
       const u = await currentUser();
       if (!u) return;
-      const restored = await restoreDraft(u.id, dataRef.current, readPending());
+      if (session.mode === 'cloud' && session.userId === u.id) return;
+      const restored = await restoreDraft(u.id, signedOutData(dataRef.current), NO_PENDING);
+      setLoadingCloud(true);
       setPending(restored.pending);
       setData(restored.data);
       setSession({ mode: 'cloud', userId: u.id, email: u.email, role: session.role });
@@ -775,6 +826,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     logout: async () => {
       if (signingOut.current) return;
       signingOut.current = true;
+      setLeaving(true);
       try {
         if (session.mode === 'cloud') {
           await pushNow();
@@ -793,6 +845,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           repo.current = null;
           repoOwner.current = null;
         }
+        if (session.mode === 'local' && !await save('local_data', dataRef.current)) {
+          setSync({ kind: 'offline', code: 'offlineLogout' });
+          return;
+        }
         const wipe = session.mode === 'demo' || session.mode === 'cloud';
         if (wipe) await clearAll();
         setPending({ days: [], profile: false });
@@ -801,6 +857,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setSession({ mode: 'none', userId: '', role: 'client' });
       } finally {
         signingOut.current = false;
+        setLeaving(false);
       }
     },
     importBackup: (inc) => {
@@ -828,7 +885,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
   };
 
-  const value = useMemo(() => api, [ready, session, data, sync]); // eslint-disable-line react-hooks/exhaustive-deps
+  const value = useMemo(() => api, [ready, session, data, sync, loadingCloud, leaving]); // eslint-disable-line react-hooks/exhaustive-deps
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
