@@ -3,7 +3,7 @@
 
 import { clampWorkoutGoal } from '../core/workouts';
 import React, { useEffect, useMemo, useState } from 'react';
-import { AppState, ScrollView, useWindowDimensions, View } from 'react-native';
+import { AppState, useWindowDimensions, View } from 'react-native';
 import { dayDiff, shiftDate, todayISO, type ISODate } from '../core/dates';
 import { adaptiveTDEE, goalForecast, type AdaptiveResult } from '../core/adaptive';
 import { demoClients } from '../core/demo';
@@ -197,8 +197,35 @@ export function CuratorScreen() {
         {err ? <Note color={t.red}>{err}</Note> : null}
         <Gap />
         <Card style={{ padding: 0 }}>
-          <ScrollView horizontal contentContainerStyle={{ flexGrow: 1 }}>
-            <View style={{ minWidth: 860, width: '100%' }}>
+          {width < 1200 ? rows.map((c) => {
+            const on = sel?.id === c.id;
+            const rel = c.r?.reliability;
+            const values = [
+              c.status.text,
+              (c.weight ? f.num(c.weight) : '—') + ' · ' + (c.r?.slope != null ? f.signed(c.r.slope * 7) : '—'),
+              (c.r?.E != null ? f.int(c.r.E) : '—') + (c.r && c.r.alpha === 0 ? C.formula : ''),
+              rel ? tx.common.reliability[rel] : '—',
+              c.plan.kind === 'ok' ? f.int(c.plan.targets.kcal) + ' · ' + tx.target.modeLower[c.plan.targets.mode] : '—',
+              c.goal,
+            ];
+            return (
+              <View key={c.id} testID="curatorClientCard" style={{ padding: 12, borderBottomWidth: 1, borderColor: t.line, backgroundColor: on ? t.amber + '14' : 'transparent' }}>
+                <T bold size={16} onPress={() => setSelId(c.id)} style={{ textDecorationLine: 'underline' }}>
+                  <T color={c.status.tone === 'warn' ? t.amber : t.green}>● </T>{c.name}
+                </T>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 }}>
+                  {values.map((value, i) => (
+                    <View key={i} style={{ width: '50%', minWidth: 0, paddingRight: 8, paddingBottom: 8 }}>
+                      <T muted size={11}>{cols[i + 1]}</T>
+                      <T size={14} color={i === 0 && c.status.tone === 'warn' ? t.amber : i === 3 && rel === 'low' ? t.amber : i === 3 && rel === 'high' ? t.green : t.text}>{value}</T>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            );
+          }) : (
+          <View>
+            <View style={{ width: '100%' }}>
               <View style={{ flexDirection: 'row', paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1, borderColor: t.line }}>
                 {cols.map((c, i) => (
                   <T key={c} muted size={11} style={{ flex: i === 0 ? 1.2 : 1, letterSpacing: 0.8 }}>{c.toUpperCase()}</T>
@@ -229,7 +256,8 @@ export function CuratorScreen() {
                 );
               })}
             </View>
-          </ScrollView>
+          </View>
+          )}
         </Card>
 
         {sel ? (
