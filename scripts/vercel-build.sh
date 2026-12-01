@@ -15,8 +15,20 @@ case "${VERCEL_GIT_COMMIT_REF:-}" in
     ;;
 esac
 
-if [[ -n "${VERCEL_ENV:-}" && ( "$VERCEL_ENV" != preview || "${VERCEL_GIT_COMMIT_REF:-}" != preview/fatsecret-manual-65 ) ]]; then
-  export EXPO_PUBLIC_FATSECRET_MANUAL=0
-fi
+case "${VERCEL_ENV:-}" in
+  production)
+    production_url=https://zhrerdjqmjvdkqtkfend.supabase.co
+    if [[ "${EXPO_PUBLIC_SUPABASE_URL:-}" != "$production_url" && "${EXPO_PUBLIC_SUPABASE_URL:-}" != "$production_url/" ]]; then
+      export EXPO_PUBLIC_FATSECRET_MANUAL=0
+    fi
+    ;;
+  "")
+    ;;
+  *)
+    if [[ "${VERCEL_ENV}" != preview || "${VERCEL_GIT_COMMIT_REF:-}" != preview/fatsecret-manual-65 ]]; then
+      export EXPO_PUBLIC_FATSECRET_MANUAL=0
+    fi
+    ;;
+esac
 
 exec npm run build:web

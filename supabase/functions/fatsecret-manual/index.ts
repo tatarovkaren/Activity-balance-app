@@ -7,12 +7,18 @@ import { fatSecretPeriod } from '../_shared/fatsecret-period.ts';
 
 declare const Deno: { env: { get(key: string): string | undefined }; serve(fn: (req: Request) => Promise<Response>): void };
 const PREVIEW = 'https://pnqeznuzxrzybanuhwnr.supabase.co';
+const PRODUCTION = 'https://zhrerdjqmjvdkqtkfend.supabase.co';
+const PRODUCTION_ORIGIN = 'https://activity-balance-app.vercel.app';
 const tokenHash = async (token: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)))]
   .map(value => value.toString(16).padStart(2, '0')).join('');
 
 Deno.serve(async req => {
   const origin = Deno.env.get('FATSECRET_APP_ORIGIN');
-  if (!origin || req.headers.get('Origin') !== origin || Deno.env.get('SUPABASE_URL') !== PREVIEW) {
+  const supabaseUrl = Deno.env.get('SUPABASE_URL');
+  const allowed = supabaseUrl === PREVIEW
+    ? origin !== PRODUCTION_ORIGIN
+    : supabaseUrl === PRODUCTION && origin === PRODUCTION_ORIGIN;
+  if (!origin || !supabaseUrl || !allowed || req.headers.get('Origin') !== origin) {
     return new Response(null, { status: 403 });
   }
   const cors = {
@@ -26,7 +32,7 @@ Deno.serve(async req => {
   const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: cors });
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   if (req.method !== 'POST') return reply({ error: 'method' }, 405);
-  const admin = createClient(PREVIEW, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const admin = createClient(supabaseUrl, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   let userId: string;
   try {
     userId = await requireFatSecretUser(req, token => admin.auth.getUser(token));

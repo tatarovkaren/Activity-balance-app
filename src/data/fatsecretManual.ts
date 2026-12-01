@@ -4,8 +4,11 @@ import type { DayEntry } from '../core/types';
 import { supabase } from './cloud';
 
 const PREVIEW_URL = 'https://pnqeznuzxrzybanuhwnr.supabase.co';
+const PRODUCTION_URL = 'https://zhrerdjqmjvdkqtkfend.supabase.co';
+const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL?.replace(/\/$/, '');
 export const fatSecretAvailable = () => Platform.OS === 'web' &&
-  process.env.EXPO_PUBLIC_FATSECRET_MANUAL === '1' && process.env.EXPO_PUBLIC_SUPABASE_URL?.replace(/\/$/, '') === PREVIEW_URL;
+  process.env.EXPO_PUBLIC_FATSECRET_MANUAL === '1' &&
+  (SUPABASE_URL === PREVIEW_URL || SUPABASE_URL === PRODUCTION_URL);
 
 export type FatSecretCallback = { token: string; verifier: string; today?: boolean };
 
@@ -31,7 +34,7 @@ async function ownerRequest<T>(owner: string, path: string, body: object): Promi
   if (!fatSecretAvailable() || !sb) throw new Error('not_configured');
   const { data, error } = await sb.auth.getSession();
   if (error || !data.session || data.session.user.id !== owner || data.session.user.is_anonymous) throw new Error('unauthorized');
-  const response = await fetch(PREVIEW_URL + path, {
+  const response = await fetch(SUPABASE_URL + path, {
     method: 'POST',
     headers: {
       apikey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '',

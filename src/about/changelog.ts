@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.52.0',
+    ru: ['В «Питании» можно вручную загрузить КБЖУ за сегодня или за выбранный период из FatSecret.', 'Перед обновлением сегодняшней записи видны сохранённые и новые итоги. Белки, жиры и углеводы отображаются до сотых.'],
+    en: ['Manually import today’s nutrition or a selected date range from FatSecret in Food.', 'Compare saved and new totals before refreshing today. Protein, fat and carbs are shown to two decimal places.'],
+  },
+  {
     v: '0.51.1',
     ru: ['При повторном входе восстанавливаются профиль, цели, настройки уведомлений и записи дневника.'],
     en: ['Signing back in restores your profile, goals, notification settings and diary entries.'],
