@@ -66,7 +66,7 @@ export async function currentUser(): Promise<{ id: string; email?: string } | nu
 }
 
 export async function signOut() {
-  await supabase()?.auth.signOut();
+  await supabase()?.auth.signOut({ scope: 'local' });
 }
 
 // ---- Репозиторий данных пользователя ----

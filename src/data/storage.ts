@@ -14,11 +14,12 @@ export async function load<T>(key: string, fallback: T): Promise<T> {
   }
 }
 
-export async function save(key: string, value: unknown): Promise<void> {
+export async function save(key: string, value: unknown): Promise<boolean> {
   try {
     await AsyncStorage.setItem(PREFIX + key, JSON.stringify(value));
+    return true;
   } catch {
-    /* хранилище недоступно — данные останутся в памяти до закрытия */
+    return false; // хранилище недоступно — данные остаются в памяти
   }
 }
 
@@ -30,9 +31,11 @@ export async function remove(key: string): Promise<void> {
   }
 }
 
+export const cloudDraftKey = (userId: string) => 'cloud_draft_' + userId;
+
 export async function clearAll(): Promise<void> {
   try {
-    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(PREFIX));
+    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(PREFIX) && !k.startsWith(PREFIX + cloudDraftKey('')));
     await AsyncStorage.multiRemove(keys);
   } catch {
     /* ignore */

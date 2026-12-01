@@ -84,6 +84,7 @@ export const en: Dict = {
     synced: (at) => `☁ Synced · ${at}`,
     offlineSaved: '☁ Offline — saved on this device, will upload later',
     offlinePull: '☁ Offline — data is on this device, will sync later',
+    offlineLogout: 'Pending changes could not be saved on this device. Sign out after syncing.',
   },
 
   errors: {
