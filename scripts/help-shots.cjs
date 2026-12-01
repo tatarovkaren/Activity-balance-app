@@ -77,7 +77,6 @@ async function main() {
     const ctx = await browser.newContext({ viewport: { width: W, height: 4200 }, deviceScaleFactor: 2, locale, colorScheme: 'light', timezoneId: TZ[lang], permissions: ['notifications'] });
     const p = await ctx.newPage();
     const card = async (sel) => p.locator(`[data-testid=${sel}]`).first().evaluate(new Function('return ' + CARD_BOX)());
-    const top = async (sel) => p.locator(`[data-testid=${sel}]`).first().evaluate((el) => el.getBoundingClientRect().top + scrollY);
     const bottom = async (sel) => p.locator(`[data-testid=${sel}]`).first().evaluate((el) => el.getBoundingClientRect().bottom + scrollY);
     const shot = async (id, y0, y1) => {
       const y = Math.max(0, Math.floor(y0) - 8);

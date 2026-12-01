@@ -28,7 +28,11 @@ function telegramRequest(userId: string) {
 
 function TimeInput({ value, onChange, testID }: { value: string; onChange: (v: string) => void; testID?: string }) {
   const [v, setV] = useState(value);
-  useEffect(() => setV(value), [value]);
+  const [previousValue, setPreviousValue] = useState(value);
+  if (value !== previousValue) {
+    setPreviousValue(value);
+    setV(value);
+  }
   return (
     <View style={{ width: 84 }}>
       <TextField

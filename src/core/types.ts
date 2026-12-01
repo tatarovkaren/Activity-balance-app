@@ -1,3 +1,4 @@
+import type { LayoutMode } from '../ui/layout';
 import type { ISODate } from './dates';
 import type { GoalSetting } from './targets';
 import type { NotifyPrefs } from './notify';
@@ -17,7 +18,6 @@ export type MeasureFreq = 'week' | '2weeks' | 'month';
 export type Plan = 'free' | 'premium';
 /** Режим интерфейса: «базовый» прячет сложные показатели, расчёт одинаковый. */
 export type UiMode = 'chill' | 'basic' | 'advanced';
-import type { LayoutMode } from '../ui/layout';
 export const UI_MODES: UiMode[] = ['chill', 'basic', 'advanced'];
 
 /** Причины ручной отметки «Необычный день». «cycle» — только в женском режиме. */

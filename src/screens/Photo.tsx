@@ -27,7 +27,7 @@ import { useStore } from '../data/store';
 import { accessToken, photoEndpoint } from '../data/cloud';
 import { Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, TextField, Fields } from '../ui/kit';
 import { useTheme } from '../ui/theme';
-import { errorText, foodName, useI18n, type I18n } from '../i18n';
+import { errorText, foodName, useI18n } from '../i18n';
 
 const ENDPOINT = photoEndpoint();
 const HTTP = ENDPOINT ? httpProvider(ENDPOINT, accessToken) : null;
@@ -110,7 +110,8 @@ export function PhotoScreen({ sel, meal: mealProp, onBack, backLabel }: { sel: I
       const a = r.assets[0];
       // data: URL — чтобы снимок можно было отправить серверу оценки любой моделью
       const uri = a.base64 ? `data:${a.mimeType || 'image/jpeg'};base64,${a.base64}` : a.uri;
-      which === 'top' ? setTop(uri) : setSide(uri);
+      if (which === 'top') setTop(uri);
+      else setSide(uri);
     } catch {
       setErr(Ph.cameraError);
     }
@@ -142,12 +143,11 @@ export function PhotoScreen({ sel, meal: mealProp, onBack, backLabel }: { sel: I
     }
   };
 
-  const confirm = () => {
+  const confirm = (at: number) => {
     // приём «по фото» прибавляется к записанному за день (руками или из FatSecret), ничего не затирая
-    const at = Date.now();
     addMeal(sel, mealFromDraft(draft, { id: String(at), meal, provider: provider.id, at }, est));
     if (realGrams && saveRefName.trim()) {
-      addRef({ id: String(Date.now()), date: sel, name: saveRefName.trim(), grams: realGrams, kcal: Math.round((draft.kcal * realGrams) / Math.max(1, draft.grams)), estGrams: draft.grams });
+      addRef({ id: String(at), date: sel, name: saveRefName.trim(), grams: realGrams, kcal: Math.round((draft.kcal * realGrams) / Math.max(1, draft.grams)), estGrams: draft.grams });
     }
     // снимки не храним: после подтверждения удаляются из памяти приложения
     setTop(undefined);
@@ -266,7 +266,7 @@ export function PhotoScreen({ sel, meal: mealProp, onBack, backLabel }: { sel: I
           {realGrams ? <T muted size={12}>{Ph.error(kg(estimateErrorPct(draft.grams, realGrams) || 0, 0))}</T> : null}
           <Gap />
           <Row>
-            <Btn kind="solid" title={Ph.addToDiary(tx.meals[meal].toLowerCase(), dm(sel))} onPress={confirm} disabled={!draft.components.length} testID="confirmPhoto" style={{ flexGrow: 1 }} />
+            <Btn kind="solid" title={Ph.addToDiary(tx.meals[meal].toLowerCase(), dm(sel))} onPress={() => confirm(Date.now())} disabled={!draft.components.length} testID="confirmPhoto" style={{ flexGrow: 1 }} />
             <Btn title={tx.common.cancel} onPress={reset} />
           </Row>
           <T muted size={12}>{Ph.addNote}</T>

@@ -9,6 +9,17 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.50.2',
+    ru: [
+      'Неотправленные записи остаются за вашим аккаунтом при выходе и синхронизируются после повторного входа.',
+      'Исправлены обновление полей дневника, открытие календаря и сохранение времени отправки отчёта.',
+    ],
+    en: [
+      'Unsynced entries stay with your account when you sign out and sync when you sign back in.',
+      'Fixed diary field updates, calendar opening, and the sent time on diary reports.',
+    ],
+  },
+  {
     v: '0.50.1',
     ru: ['Повторные правки дневника и профиля сохраняются, пока идёт синхронизация. Отправка возобновляется после восстановления сети.'],
     en: ['Diary and profile edits are preserved while syncing. Pending changes are sent when the connection returns.'],

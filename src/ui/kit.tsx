@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextStyle, type ViewStyle } from 'react-native';
 import { MONO, useFs, useTheme } from './theme';
 import { useI18n } from '../i18n';
+import { parseNum, maskDate } from './kit.parse';
 
 export function Card({
   title,
@@ -107,7 +108,6 @@ export function Fields({ children, min = 72, gap = 8 }: { children: React.ReactN
 export const Gap = ({ h = 8 }: { h?: number }) => <View style={{ height: h }} />;
 
 export { parseNum, maskDate } from './kit.parse';
-import { parseNum, maskDate } from './kit.parse';
 
 
 export function NumField({
@@ -137,16 +137,11 @@ export function NumField({
   const { f } = useI18n();
   // десятичный разделитель — по языку (72,5 / 72.5); ввод принимает и запятую, и точку
   const [text, setText] = useState(f.input(value));
-  useEffect(() => {
-    // внешнее изменение (смена даты, импорт) — обновить текст, если число другое
-    if (parseNum(text, f.decimal) !== value) setText(f.input(value));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value]);
-  useEffect(() => {
-    // смена языка — показать число с новым разделителем
-    setText(f.input(value));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [f]);
+  const [previous, setPrevious] = useState({ value, format: f });
+  if (value !== previous.value || f !== previous.format) {
+    setPrevious({ value, format: f });
+    if (f !== previous.format || parseNum(text, f.decimal) !== value) setText(f.input(value));
+  }
   const k = useFs();
   const fs = k(big ? (text.length > 6 ? 22 : 27) : 16);
   return (

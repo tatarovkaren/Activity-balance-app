@@ -1,7 +1,7 @@
 // Промокоды кураторов: ввод кода клиентом (анкета, профиль), предложение со скидкой после ведения,
 // и в кабинете куратора — код, ссылка-приглашение, места в тарифе, кто пришёл по коду, бонус.
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Platform, Share, View } from 'react-native';
 import { todayISO } from '../core/dates';
 import {
@@ -34,9 +34,11 @@ export function CodeEntry({ testID = 'curatorCode', onLinked }: { testID?: strin
   const [code, setCode] = useState(data.invite || '');
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
+  const [previousInvite, setPreviousInvite] = useState(data.invite);
+  if (data.invite !== previousInvite) {
+    setPreviousInvite(data.invite);
     if (data.invite) setCode(data.invite);
-  }, [data.invite]);
+  }
   const norm = normalizeCode(code);
   const submit = async () => {
     setBusy(true);

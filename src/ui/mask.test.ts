@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { classifyWorkout } from '../core/energy';
 import { maskDate } from './kit.parse';
 
 describe('маска даты', () => {
@@ -14,7 +15,6 @@ describe('маска даты', () => {
   });
 });
 
-import { classifyWorkout } from '../core/energy';
 describe('вид тренировки', () => {
   it('явный выбор главнее названия', () => {
     expect(classifyWorkout('бег', 40, 'strength')).toBe('strength');

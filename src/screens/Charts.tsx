@@ -6,7 +6,7 @@ import { navyBodyFat } from '../core/body';
 import { normDate } from '../core/importers';
 import { useStore } from '../data/store';
 import { useDerived } from '../data/derived';
-import { Card, Gap, Row, Seg, T, DateField, Fields } from '../ui/kit';
+import { Card, Gap, Seg, T, DateField, Fields } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 import { Chart } from '../ui/Chart';
 import { useI18n } from '../i18n';
