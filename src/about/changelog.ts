@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.50.3',
+    ru: ['На узких экранах все данные клиента в кабинете куратора помещаются в карточку без горизонтальной прокрутки.'],
+    en: ['On narrow screens, client details fit in a coach dashboard card without horizontal scrolling.'],
+  },
+  {
     v: '0.50.2',
     ru: [
       'Неотправленные записи остаются за вашим аккаунтом при выходе и синхронизируются после повторного входа.',
