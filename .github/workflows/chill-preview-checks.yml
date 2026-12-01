@@ -5,6 +5,9 @@ on:
     paths:
       - 'App.tsx'
       - 'src/**'
+      - 'scripts/**'
+      - 'supabase/functions/**'
+      - 'eslint.config.js'
       - 'docs/chill-preview.md'
       - 'package*.json'
       - '.github/workflows/chill-preview-checks.yml'
@@ -24,5 +27,6 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - run: npm run lint
       - run: npm run typecheck
       - run: npm test

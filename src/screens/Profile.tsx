@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { clampWorkoutGoal, WORKOUT_GOAL_DEFAULT } from '../core/workouts';
 import { View } from 'react-native';
 import { ageAt, isISODate, parseISO, todayISO, toLocalISO } from '../core/dates';
@@ -96,8 +96,11 @@ export function ProfileScreen({ openHand, openHelp, openWiki }: { openHand: () =
   const { data, session, setProfile, replaceDays, importBackup, importReport, setCurator, unlinkCurator, logout, setRole, setConsent } = st;
   const p = data.profile;
   const [birth, setBirth] = useState(f.dateInput(p.birthDate));
-  // смена языка — показать дату рождения в формате нового языка
-  useEffect(() => setBirth(f.dateInput(p.birthDate)), [f]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [birthFormat, setBirthFormat] = useState(f);
+  if (f !== birthFormat) {
+    setBirthFormat(f);
+    setBirth(f.dateInput(p.birthDate));
+  }
   const age = ageAt(p.birthDate, todayISO());
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const set = (patch: Partial<Profile>) => setProfile(patch);
