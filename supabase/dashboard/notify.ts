@@ -187,6 +187,8 @@ interface WorkoutSession extends WorkoutFields {
  * Пустое значение никогда не затирает заполненное при импорте и синхронизации.
  */
 interface DayEntry extends WorkoutFields {
+  /** Server receipt for a manually imported FatSecret day. */
+  fatsecretImportId?: string;
   weight?: number;
   steps?: number;
   kcal?: number;

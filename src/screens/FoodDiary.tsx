@@ -10,11 +10,12 @@ import { foodName, useI18n } from '../i18n';
 import { Btn, Card, Gap, Row, T } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 
-export function FoodDiary({ date, setDate, onClose, onAdd }: {
+export function FoodDiary({ date, setDate, onClose, onAdd, onFatSecret }: {
   date: ISODate;
   setDate: (date: ISODate) => void;
   onClose: () => void;
   onAdd: (meal: MealSlot) => void;
+  onFatSecret?: (today: boolean) => void;
 }) {
   const t = useTheme();
   const L = useI18n();
@@ -24,10 +25,10 @@ export function FoodDiary({ date, setDate, onClose, onAdd }: {
   const plan = useMemo(() => dayPlan(profile, days, keep, date), [profile, days, keep, date]);
   const targets = plan.kind === 'ok' ? plan.targets : null;
   const nutrients = [
-    { label: tx.catalog.summaryKcal, value: day.kcal ?? macroKcal(day.protein, day.fat, day.carbs), goal: targets?.kcal },
-    { label: tx.catalog.summaryProtein, value: day.protein, goal: targets?.protein },
-    { label: tx.catalog.summaryFat, value: day.fat, goal: targets?.fat },
-    { label: tx.catalog.summaryCarbs, value: day.carbs, goal: targets?.carbs },
+    { label: tx.catalog.summaryKcal, value: day.kcal ?? macroKcal(day.protein, day.fat, day.carbs), goal: targets?.kcal, digits: 1 },
+    { label: tx.catalog.summaryProtein, value: day.protein, goal: targets?.protein, digits: 2 },
+    { label: tx.catalog.summaryFat, value: day.fat, goal: targets?.fat, digits: 2 },
+    { label: tx.catalog.summaryCarbs, value: day.carbs, goal: targets?.carbs, digits: 2 },
   ];
   return (
     <View testID="foodDiary">
@@ -45,15 +46,21 @@ export function FoodDiary({ date, setDate, onClose, onAdd }: {
         </Pressable>
       </Row>
       <Row gap={6} style={{ alignItems: 'stretch' }}>
-        {nutrients.map(({ label, value, goal }) => (
+        {nutrients.map(({ label, value, goal, digits }) => (
           <View key={label} style={{ flexGrow: 1, flexBasis: 64, minWidth: 0, alignItems: 'center', paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: t.line, backgroundColor: t.card }}>
             <T muted size={10}>{label}</T>
-            <T bold size={16}>{value == null ? '—' : f.num(value, 1)}</T>
+            <T bold size={16}>{value == null ? '—' : f.num(value, digits)}</T>
             {goal == null ? null : <T muted size={10}>{tx.catalog.summaryGoal(f.int(goal))}</T>}
           </View>
         ))}
       </Row>
       <Gap h={12} />
+      {onFatSecret ? <>
+        <Btn title={tx.fatsecretManual.loadToday} onPress={() => onFatSecret(true)} testID="fatsecretToday" />
+        <Gap h={6} />
+        <Btn small title={tx.fatsecretManual.preview} onPress={() => onFatSecret(false)} testID="fatsecretOpen" />
+        <Gap h={12} />
+      </> : null}
       {MEAL_SLOTS.map(slot => {
         const meals = (day.photoMeals || []).filter(meal => meal.meal === slot).sort((a, b) => a.at - b.at);
         return (

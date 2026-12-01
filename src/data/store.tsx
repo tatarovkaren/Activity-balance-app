@@ -29,6 +29,8 @@ import {
   type CuratorPlan,
   type ReferralOffer,
 } from '../core/promo';
+import { commitFatSecretDays, refreshFatSecretDay, clearFatSecretDay, fatSecretAvailable } from './fatsecretManual';
+import { planFatSecretImport, type FatSecretDay } from '../core/fatsecretSync';
 import { load, save, clearAll, cloudDraftKey, remove } from './storage';
 import {
   clientEndLink,
@@ -167,6 +169,8 @@ interface StoreApi {
   plan: Plan;
   setDay: (date: ISODate, patch: Partial<DayEntry> | ((entry: DayEntry) => Partial<DayEntry>)) => void;
   clearDay: (date: ISODate) => void;
+  refreshFatSecret: (incoming: FatSecretDay, expected: DayEntry) => Promise<boolean>;
+  applyFatSecret: (rows: FatSecretDay[]) => Promise<{ added: number; skipped: number }>;
   replaceDays: (days: DayMap) => void;
   setProfile: (patch: Partial<Profile>) => void;
   setKeep: (date: ISODate, keep: boolean) => void;
@@ -615,12 +619,73 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       touchDays([date]);
     },
     clearDay: (date) => {
+      const existing = dataRef.current.days[date];
+      if (session.mode === 'cloud' && existing?.fatsecretImportId && fatSecretAvailable()) {
+        void (async () => {
+          try {
+            await pushNow();
+            if (repoOwner.current !== session.userId || signingOut.current ||
+                pendingDays.current.has(date) || dataRef.current.days[date] !== existing) {
+              throw new Error('pending_sync');
+            }
+            const removed = await clearFatSecretDay(session.userId, date, existing);
+            if (!removed) {
+              await pull();
+              return;
+            }
+            if (repoOwner.current === session.userId) {
+              writeCount.current++;
+              await pull();
+            }
+          } catch {
+            setSync({ kind: 'offline', code: 'offlinePull' });
+          }
+        })();
+        return;
+      }
       setData((cur) => {
         const days = { ...cur.days };
         delete days[date];
         return { ...cur, days };
       });
       touchDays([date]);
+    },
+    refreshFatSecret: async (incoming, expected) => {
+      if (session.mode !== 'cloud' || !cloudHydrated.current || signingOut.current) throw new Error('pending_sync');
+      const owner = session.userId;
+      await pushNow();
+      if (repoOwner.current !== owner || signingOut.current || pendingDays.current.size) throw new Error('pending_sync');
+      const updated = await refreshFatSecretDay(owner, incoming, expected);
+      if (repoOwner.current !== owner || signingOut.current) throw new Error('unauthorized');
+      if (updated) {
+        writeCount.current++;
+        setData(cur => pendingDays.current.has(incoming.date) ? cur : ({
+          ...cur, days: { ...cur.days, [incoming.date]: updated },
+        }));
+      }
+      await pull();
+      return updated !== null;
+    },
+    applyFatSecret: async (rows) => {
+      if (session.mode !== 'cloud' || !cloudHydrated.current || signingOut.current) throw new Error('pending_sync');
+      const owner = session.userId;
+      await pushNow();
+      if (repoOwner.current !== owner || signingOut.current || pendingDays.current.size) throw new Error('pending_sync');
+      const candidates = planFatSecretImport(rows, dataRef.current.days).filter(day => day.status === 'new').map(day => day.incoming);
+      if (!candidates.length) return { added: 0, skipped: rows.length };
+      const result = await commitFatSecretDays(owner, candidates);
+      if (repoOwner.current !== owner || signingOut.current) throw new Error('unauthorized');
+      // This write is already persisted. Do not enqueue another client write.
+      writeCount.current++;
+      setData(cur => {
+        const days = { ...cur.days };
+        for (const { date, data: day } of result.imported) {
+          if (!pendingDays.current.has(date)) days[date] = day;
+        }
+        return { ...cur, days };
+      });
+      await pull();
+      return { added: result.imported.length, skipped: rows.length - result.imported.length };
     },
     replaceDays: (days) => {
       const changed = Object.keys(days).filter((d) => days[d] !== dataRef.current.days[d]);

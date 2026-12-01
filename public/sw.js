@@ -1,12 +1,13 @@
 // Офлайн-оболочка: приложение открывается без интернета, данные и так лежат локально.
-const CACHE = 'balans-v1';
+const CACHE = 'balans-v2';
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname === '/fatsecret/callback') return;
   // сеть первой, кэш — запасной вариант (чтобы обновления приходили сразу)
   e.respondWith(
     fetch(req)

@@ -16,6 +16,8 @@ import { ChillDay } from './src/screens/ChillDay';
 import { ProfileScreen } from './src/screens/Profile';
 import { FoodScreen } from './src/screens/Food';
 import { FoodDiary } from './src/screens/FoodDiary';
+import { FatSecretManual } from './src/screens/FatSecretManual';
+import { clearFatSecretCallback, fatSecretAvailable, readFatSecretCallback } from './src/data/fatsecretManual';
 import { CuratorScreen } from './src/screens/Curator';
 import { LegalView, useLegalRoute } from './src/screens/Legal';
 import { HelpScreen } from './src/screens/Help';
@@ -23,9 +25,9 @@ import { WikiScreen } from './src/screens/Wiki';
 import { OnboardingScreen } from './src/screens/Onboarding';
 import { reloadApp, useUpdateAvailable } from './src/ui/update';
 
-type Tab = 'day' | 'fact' | 'charts' | 'profile' | 'hand' | 'help' | 'wiki' | 'food' | 'foodPhoto';
+type Tab = 'day' | 'fact' | 'charts' | 'profile' | 'hand' | 'help' | 'wiki' | 'food' | 'foodPhoto' | 'fatsecret';
 
-const TABS: { id: Exclude<Tab, 'hand' | 'help' | 'wiki' | 'food' | 'foodPhoto'>; icon: string }[] = [
+const TABS: { id: Exclude<Tab, 'hand' | 'help' | 'wiki' | 'food' | 'foodPhoto' | 'fatsecret'>; icon: string }[] = [
   { id: 'day', icon: '◉' },
   { id: 'fact', icon: '⚖' },
   { id: 'charts', icon: '📈' },
@@ -37,7 +39,12 @@ function Shell() {
   const t = useTheme();
   const fs = useFs();
   const { tx } = useI18n();
-  const [tab, setTab] = useState<Tab>('day');
+  const [fatSecretCallback, setFatSecretCallback] = useState(readFatSecretCallback);
+  const [fatSecretToday, setFatSecretToday] = useState(() => fatSecretCallback?.today ?? false);
+  const [tab, setTab] = useState<Tab>(() => fatSecretCallback ? 'fatsecret' : 'day');
+  useEffect(() => {
+    if (fatSecretCallback) clearFatSecretCallback();
+  }, [fatSecretCallback]);
   const [sel, setSel] = useState<ISODate>(todayISO());
   const [foodMeal, setFoodMeal] = useState<MealSlot | null>(null);
   const [photoMeal, setPhotoMeal] = useState<MealSlot>();
@@ -83,6 +90,7 @@ function Shell() {
   const maxW = curator ? 1200 : 640;
   // первый шаг клиента — анкета: возраст, рост, вес
   const onboarding = session.mode !== 'none' && !curator && !data.profile.onboarded;
+  const hasFatSecret = session.mode === 'cloud' && fatSecretAvailable();
   const openFood = () => {
     setFoodMeal(null);
     setTab('food');
@@ -126,7 +134,9 @@ function Shell() {
                 />
               </View>
             ) : null}
-            {tab === 'food' && !foodMeal ? <FoodDiary date={sel} setDate={setSel} onClose={() => setTab('day')} onAdd={setFoodMeal} /> : null}
+            {tab === 'food' && !foodMeal ? <FoodDiary date={sel} setDate={setSel} onClose={() => setTab('day')} onAdd={setFoodMeal} onFatSecret={hasFatSecret ? (today) => { setFatSecretToday(today); setTab('fatsecret'); } : undefined} /> : null}
+            {tab === 'fatsecret' && hasFatSecret ? <FatSecretManual key={session.userId} callback={fatSecretCallback} today={fatSecretToday}
+              onClose={() => { setFatSecretCallback(null); setTab('food'); }} /> : null}
             {tab === 'fact' ? <FactScreen sel={sel} /> : null}
             {tab === 'charts' ? <ChartsScreen sel={sel} /> : null}
             {tab === 'foodPhoto' ? (
@@ -149,7 +159,7 @@ function Shell() {
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: t.card, borderTopWidth: 1, borderColor: t.line }}>
           <View style={{ flexDirection: 'row', maxWidth: maxW, width: '100%', alignSelf: 'center' }}>
             {TABS.filter((x) => data.profile.uiMode !== 'chill' || x.id === 'day' || x.id === 'charts' || x.id === 'profile').map((x) => {
-              const on = tab === x.id || (x.id === 'day' && (tab === 'food' || tab === 'foodPhoto')) || (x.id === 'profile' && (tab === 'hand' || tab === 'help' || tab === 'wiki'));
+              const on = tab === x.id || (x.id === 'day' && (tab === 'food' || tab === 'foodPhoto' || tab === 'fatsecret')) || (x.id === 'profile' && (tab === 'hand' || tab === 'help' || tab === 'wiki'));
               return (
                 <Pressable
                   key={x.id}
