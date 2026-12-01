@@ -9,6 +9,19 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.50.0',
+    ru: [
+      'В отчёте куратора видны баланс энергии, активность и таблица КБЖУ с фактом, целью и разницей.',
+      'Комментарий куратора появляется в дневнике за выбранную дату, в том числе за архивный день.',
+      'На вкладке «День» строка баланса стала компактнее, а БЖУ плана вынесены на отдельную строку.',
+    ],
+    en: [
+      'The coach report shows energy balance, activity, and a nutrition table with actual values, targets, and differences.',
+      'Coach feedback appears in the diary on the selected date, including archived days.',
+      'The Day tab has a more compact energy summary and a separate line for target macros.',
+    ],
+  },
+  {
     v: '0.49.0',
     ru: [
       'В профиле можно выбрать дату, с которой куратор видит дневник и графики. Чтобы открыть старые записи, подтвердите выбранную дату.',
