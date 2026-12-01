@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.50.1',
+    ru: ['Повторные правки дневника и профиля сохраняются, пока идёт синхронизация. Отправка возобновляется после восстановления сети.'],
+    en: ['Diary and profile edits are preserved while syncing. Pending changes are sent when the connection returns.'],
+  },
+  {
     v: '0.50.0',
     ru: [
       'В отчёте куратора видны баланс энергии, активность и таблица КБЖУ с фактом, целью и разницей.',
