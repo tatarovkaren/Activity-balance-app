@@ -4,10 +4,9 @@
 import { clampWorkoutGoal } from '../core/workouts';
 import React, { useEffect, useMemo, useState } from 'react';
 import { AppState, useWindowDimensions, View } from 'react-native';
-import { dayDiff, shiftDate, todayISO, type ISODate } from '../core/dates';
+import { dayDiff, isISODate, shiftDate, todayISO, type ISODate } from '../core/dates';
 import { adaptiveTDEE, goalForecast, type AdaptiveResult } from '../core/adaptive';
 import { demoClients } from '../core/demo';
-import { normDate } from '../core/importers';
 import type { DayMap, Profile } from '../core/types';
 import { SELF_ID, useStore } from '../data/store';
 import {
@@ -25,13 +24,16 @@ import type { CuratorAccount } from '../core/promo';
 import { PromoPanel, PromoSidebar, type PromoActions } from './Promo';
 import { dayPlan, GOAL_MODES, validateSetting, type DayPlan, type GoalMode } from '../core/targets';
 import { historyLine, planLine, settingErrorText } from '../ui/targets';
-import { Btn, Card, DateField, Divider, Gap, Note, NumField, Row, Seg, T, TextField, Fields } from '../ui/kit';
+import { Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, TextField, Fields } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 import { goalShort, reasonText } from '../ui/format';
 import { errorText, useI18n, type I18n } from '../i18n';
-import { Chart } from '../ui/Chart';
+import { DatePicker } from '../ui/DatePicker';
+import { DiaryCharts } from './Charts';
 import { CuratorAdvice } from './Advice';
 import { CuratorDailyReport } from './CuratorDailyReport';
+
+const NO_OVERRIDES = {};
 
 interface ClientRow {
   id: string;
@@ -77,6 +79,8 @@ export function CuratorScreen() {
   const today = todayISO();
   const [raw, setRaw] = useState<{ id: string; name: string; profile: Profile; days: DayMap }[]>([]);
   const [err, setErr] = useState('');
+  const [reportDate, setReportDate] = useState<{ id: string; date: ISODate }>();
+  const [showAllReports, setShowAllReports] = useState(false);
   const [selId, setSelId] = useState<string | null>(null);
   const [demoComments, setDemoComments] = useState<Record<string, DayComment[]>>({});
   const [cloudAcc, setCloudAcc] = useState<CuratorAccount | undefined>(undefined);
@@ -110,7 +114,8 @@ export function CuratorScreen() {
   useEffect(() => {
     if (!cloud) return;
     const sub = AppState.addEventListener('change', (st) => st === 'active' && setReload((n) => n + 1));
-    return () => sub.remove();
+    const interval = setInterval(() => { if (AppState.currentState === 'active') setReload(n => n + 1); }, 60_000);
+    return () => { sub.remove(); clearInterval(interval); };
   }, [cloud]);
 
   // без сервера: в таблице — клиенты на ведении из списка «пришли по коду»
@@ -156,6 +161,16 @@ export function CuratorScreen() {
   const attention = rows.filter((r) => r.status.tone === 'warn' || r.r?.reliability === 'low').length;
   const sel = rows.find((r) => r.id === selId) || rows[0];
 
+  const reports = useMemo(() => clientData.flatMap(client => Object.entries(client.days)
+    .flatMap(([date, day]) => day.reportSentAt ? [{ id: client.id, name: client.name, date, sentAt: day.reportSentAt }] : []))
+    .sort((a, b) => b.sentAt - a.sentAt), [clientData]);
+  const openReport = (id: string, date: ISODate) => {
+    setSelId(id);
+    setReportDate({ id, date });
+    if (typeof document !== 'undefined') {
+      requestAnimationFrame(() => document.getElementById('curator-client-report')?.scrollIntoView({ block: 'start' }));
+    }
+  };
   const cols = C.cols;
 
   const sidebar = (
@@ -196,6 +211,19 @@ export function CuratorScreen() {
         </Row>
         {err ? <Note color={t.red}>{err}</Note> : null}
         <Gap />
+        {reports.length ? (
+          <Card title={C.receivedReports} accent={t.teal}>
+            {(showAllReports ? reports : reports.slice(0, 5)).map(report => (
+              <View key={report.id + ':' + report.date} style={{ marginBottom: 6 }}>
+                <Btn kind="link" title={C.receivedReport(report.name, f.dmy(report.date))}
+                  testID={'curatorReceived-' + report.date}
+                  onPress={() => openReport(report.id, report.date)} />
+              </View>
+            ))}
+            {reports.length > 5 ? <Btn small title={showAllReports ? C.fewerReports : C.allReports}
+              onPress={() => setShowAllReports(open => !open)} /> : null}
+          </Card>
+        ) : null}
         <Card style={{ padding: 0 }}>
           {width < 1200 ? rows.map((c) => {
             const on = sel?.id === c.id;
@@ -261,11 +289,15 @@ export function CuratorScreen() {
         </Card>
 
         {sel ? (
-          <ClientDay key={sel.id} c={sel} today={today} cloud={cloud} reload={reload}
-            demoComments={demoComments[sel.id] || []} onDemoComment={(entry) => {
-              setDemoComments((cur) => ({ ...cur, [sel.id]: [...(cur[sel.id] || []), entry] }));
-            }}
-          />
+          <View nativeID="curator-client-report">
+            <ClientDay key={sel.id} c={sel} today={today} cloud={cloud} reload={reload}
+              reportDate={reportDate?.id === sel.id ? reportDate.date : undefined}
+              onDate={(date) => setReportDate({ id: sel.id, date })}
+              demoComments={demoComments[sel.id] || []} onDemoComment={(entry) => {
+                setDemoComments((cur) => ({ ...cur, [sel.id]: [...(cur[sel.id] || []), entry] }));
+              }}
+            />
+          </View>
         ) : null}
 
         <View testID="promoPanel">
@@ -276,11 +308,13 @@ export function CuratorScreen() {
   );
 }
 
-function ClientDay({ c, today, cloud, reload, demoComments, onDemoComment }: {
+function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, onDemoComment }: {
   c: ClientRow;
   today: ISODate;
   cloud: boolean;
   reload: number;
+  reportDate?: ISODate;
+  onDate: (date: ISODate) => void;
   demoComments: DayComment[];
   onDemoComment: (entry: DayComment) => void;
 }) {
@@ -289,7 +323,8 @@ function ClientDay({ c, today, cloud, reload, demoComments, onDemoComment }: {
   const { tx, f } = L;
   const C = tx.curator;
   const R = C.daily;
-  const [draft, setDraft] = useState<string | null>(null);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [showCharts, setShowCharts] = useState(false);
   const [panel, setPanel] = useState<'comment' | 'proposal' | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const [drafts, setDrafts] = useState<Record<ISODate, string>>({});
@@ -299,7 +334,7 @@ function ClientDay({ c, today, cloud, reload, demoComments, onDemoComment }: {
   const [readError, setReadError] = useState<ISODate>();
   const dates = Object.keys(c.days).sort();
   const latest = dates[dates.length - 1] ?? today;
-  const d = draft === null ? latest : normDate(draft);
+  const d = reportDate ?? latest;
   const e = c.days[d];
   const historyPlan = showHistory && e && d !== today ? dayPlan(c.profile, c.days, {}, d) : c.plan;
   const comments = cloud ? loaded[d] || [] : demoComments.filter((x) => x.date === d);
@@ -338,11 +373,14 @@ function ClientDay({ c, today, cloud, reload, demoComments, onDemoComment }: {
       setSaving(false);
     }
   };
-  const weights = dates.filter((x) => c.days[x].weight != null).map((x) => ({ d: x, v: c.days[x].weight! }));
 
   return (
     <Card title={C.dayTitle(c.name, f.dm(/^\d{4}-\d{2}-\d{2}$/.test(d) ? d : latest))} accent={t.amber}>
-      <DateField label={C.diaryDate} value={draft ?? f.dateInput(latest)} onChange={setDraft} testID="curatorDiaryDate" />
+      <Btn title={C.pickReportDate(f.dmy(d))} onPress={() => setCalendarOpen(true)} testID="curatorDiaryDate" />
+      <DatePicker visible={calendarOpen} value={isISODate(d) && d <= today ? d : today} max={today}
+        marked={date => !!c.days[date]} onPick={onDate} onClose={() => setCalendarOpen(false)} />
+      <Gap h={8} />
+      {e?.reportSentAt ? <Note color={t.teal}>{C.reportReceived}</Note> : null}
       {e ? <CuratorDailyReport date={d} entry={e} days={c.days} profile={c.profile}
         todayPlan={d === today ? c.plan : undefined} todayTrend={d === today ? c.r : undefined} /> : <T muted size={13}>{C.diaryDateMissing}</T>}
       {e && (comments.length > 0 || readError === d) ? (
@@ -381,14 +419,18 @@ function ClientDay({ c, today, cloud, reload, demoComments, onDemoComment }: {
           {c.r?.exclList.length ? (
             <T muted size={12}>{C.excluded(c.r.exclList.map((x) => `${f.dm(x.d)} ${reasonText(L, x.why)}${x.auto ? C.autoMark : ''}`).join(', '))}</T>
           ) : null}
-          {weights.length >= 3 ? (
-            <Chart height={120} spec={{ from: weights[0].d, to: weights[weights.length - 1].d, legend: false, series: [{ label: C.weight, color: t.blue, dots: true, points: weights }] }} />
-          ) : null}
           <T size={13} bold={historyPlan.kind === 'ok'}>{historyPlan.kind === 'none' ? C.goalNone : planLine(L, historyPlan, true)}</T>
           {c.profile.goals?.length ? (
             <T muted size={12}>{C.goalHistory([...c.profile.goals].reverse().slice(0, 6).map((g) => historyLine(L, g)).join('; '))}</T>
           ) : null}
         </>
+      ) : null}
+      <Btn small title={showCharts ? C.hideClientCharts : C.showClientCharts}
+        onPress={() => setShowCharts(open => !open)} testID="curatorChartsToggle" />
+      {showCharts ? (
+        <View testID="curatorClientCharts" style={{ marginTop: 8 }}>
+          <DiaryCharts sel={today} profile={c.profile} days={c.days} keep={NO_OVERRIDES} advanced />
+        </View>
       ) : null}
       <CuratorAdvice id={c.id} profile={c.profile} days={c.days} />
     </Card>

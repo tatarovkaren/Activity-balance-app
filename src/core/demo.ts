@@ -141,12 +141,17 @@ export function demoClients(today: ISODate, labels?: DemoLabels): DemoClient[] {
     goal: number,
     spec: Omit<DemoSpec, 'sex'>,
     goals?: GoalSetting[],
-  ): DemoClient => ({
-    id,
-    name,
-    profile: { ...DEFAULT_PROFILE, name, sex, heightCm: h, birthDate: birth, goalWeightKg: goal, stepGoal: 10000, goals },
-    days: generateDemo({ ...spec, sex, labels }, today),
-  });
+  ): DemoClient => {
+    const days = generateDemo({ ...spec, sex, labels }, today);
+    const reportDate = id === 'c2' ? shiftDate(today, -2) : today;
+    if ((id === 'c1' || id === 'c2') && days[reportDate]) {
+      days[reportDate].reportSentAt = Date.parse(today + 'T12:00:00Z');
+    }
+    return {
+      id, name, days,
+      profile: { ...DEFAULT_PROFILE, name, sex, heightCm: h, birthDate: birth, goalWeightKg: goal, stepGoal: 10000, goals },
+    };
+  };
   return [
     mk('c1', names[0], 'female', 165, '1991-05-02', 60, { seed: 11, startWeight: 66.5, trueTdee: 2050, intake: 1600, days: 63 }, [{ start: shiftDate(today, -40), mode: 'deficit', pacePct: 0.75, by: 'user' }, { start: shiftDate(today, -12), mode: 'deficit', pacePct: 0.5, by: 'curator' }]),
     mk('c2', names[1], 'male', 182, '1985-09-20', 85, { seed: 22, startWeight: 94, trueTdee: 2900, intake: 2300, days: 70 }, [{ start: shiftDate(today, -50), mode: 'deficit', pacePct: 0.75, by: 'user' }]),

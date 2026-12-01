@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { dateRange, dayDiff, isISODate, shiftDate, type ISODate } from '../core/dates';
+import type { DayMap, KeepMap, Profile } from '../core/types';
 import { wls } from '../core/adaptive';
 import { navyBodyFat } from '../core/body';
 import { normDate } from '../core/importers';
@@ -17,16 +18,27 @@ type Scale = 'week' | 'month' | '3m' | 'all' | 'custom';
 const VOLUME_KEYS = ['chest', 'waist', 'hips', 'biceps', 'neck'] as const;
 
 export function ChartsScreen({ sel }: { sel: ISODate }) {
+  const { data, plan } = useStore();
+  const adv = useAdvanced();
+  return <DiaryCharts sel={sel} profile={data.profile} days={data.days} keep={data.keep}
+    advanced={adv} free={plan === 'free'} />;
+}
+
+export function DiaryCharts({ sel, profile, days, keep, advanced: adv, free = false }: {
+  sel: ISODate;
+  profile: Profile;
+  days: DayMap;
+  keep: KeepMap;
+  advanced: boolean;
+  free?: boolean;
+}) {
   const t = useTheme();
   const { tx, f } = useI18n();
   const C = tx.charts;
-  const { data, plan } = useStore();
-  const { profile, days, keep } = data;
   const [scale, setScale] = useState<Scale>('month');
   const [cFrom, setCFrom] = useState('');
   const [cTo, setCTo] = useState('');
   const d = useDerived(profile, days, keep, sel);
-  const adv = useAdvanced();
   const volumeColor: Record<(typeof VOLUME_KEYS)[number], string> = { chest: t.blue, waist: t.amber, hips: t.red, biceps: t.green, neck: t.muted };
 
   const allDates = Object.keys(days).sort();
@@ -40,7 +52,7 @@ export function ChartsScreen({ sel }: { sel: ISODate }) {
     if (isISODate(tt)) to = tt;
   }
   if (from > to) from = to;
-  const freeCut = plan === 'free' && dayDiff(from, to) > 29;
+  const freeCut = free && dayDiff(from, to) > 29;
 
   const series = useMemo(() => {
     const range = dateRange(from, to);
