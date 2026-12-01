@@ -298,15 +298,20 @@ export const ru = {
       noStepsNote: 'Кардио без шагов: шаги не вычитаются.',
       expenditure: 'Расход энергии: ',
       breakdown: (bmr: string, neat: string, train: string, tef: string) => `БМР ${bmr} · шаги ${neat} · трен. ${train} · переваривание ${tef}`,
-      stepsDeducted: (n: string, tracker: boolean) => `шаги на тренировке (−${n}, ${tracker ? 'из трекера' : 'оценка'}) учтены в тренировке`,
+      add: 'Добавить тренировку',
+      remove: 'Удалить',
+      session: (n: number) => `Тренировка ${n}`,
+      sessionCount: (n: number) => `${n} трен.`,
+      stepsDeducted: (n: string, source: 'tracker' | 'estimate' | 'mixed' | 'none') =>
+        `шаги на тренировках (−${n}, ${source === 'mixed' ? 'трекер и оценка' : source === 'tracker' ? 'из трекера' : 'оценка'}) учтены в расходе`,
       noEnergy: 'Расход появится, когда будут вес (за день или 3 дня до), рост и дата рождения.',
       /** Тренировки недели Пн–Вс над полями карточки. */
       week: {
         count: (done: number, goal: number) => `${done} из ${goal}`,
         countWide: (done: number, goal: number) => `${done} из ${goal} за неделю`,
-        letter: { cardio: 'К', strength: 'С' } as Record<'cardio' | 'strength', string>,
-        a11y: (day: string, kind: 'cardio' | 'strength' | null) => `${day}: ${kind === 'cardio' ? 'кардио' : kind === 'strength' ? 'силовая' : 'нет тренировки'}`,
-        recommend: (goal: number) => `Рекомендуем ${goal} в неделю, из них силовых не меньше 2.`,
+        letter: { cardio: 'К', strength: 'С', mixed: 'К+С' },
+        a11y: (day: string, kind: 'cardio' | 'strength' | 'mixed' | null) => `${day}: ${kind === 'cardio' ? 'кардио' : kind === 'strength' ? 'силовая' : kind === 'mixed' ? 'кардио и силовая' : 'нет тренировки'}`,
+        recommend: (goal: number) => `Рекомендуем ${goal} в неделю, силовые минимум в два дня.`,
         /** С куратором — без совета приложения, только цель. */
         goalOnly: (goal: number) => `Цель недели: ${goal} ${goal >= 5 ? 'тренировок' : 'тренировки'}.`,
         left: (left: number, strengthLeft: number) =>

@@ -2,6 +2,7 @@
 // коды и числа, здесь они превращаются в строки через словарь (src/i18n).
 
 import { PARAMS, type AdaptiveResult, type AutoDetail, type ExclReason, type GoalForecast } from '../core/adaptive';
+import type { WorkoutSession } from '../core/types';
 import type { I18n } from '../i18n/core';
 
 export function reasonText(L: I18n, r: ExclReason): string {
@@ -94,4 +95,13 @@ export function workoutName(L: I18n, name: string | undefined, kind: 'cardio' | 
   const n = (name || '').trim();
   if (k && n && n.toLowerCase() !== k.toLowerCase()) return `${k} · ${n}`;
   return n || k || L.tx.report.workoutFallback;
+}
+
+export function workoutDetails(L: I18n, w: WorkoutSession) {
+  const { tx, f } = L;
+  return [
+    `${f.input(w.workoutMin!)} ${tx.common.min}`,
+    w.hrAvg ? `${tx.day.workout.hrAvg} ${f.int(w.hrAvg)}` : null,
+    w.hrMax ? `${tx.day.workout.hrMax} ${f.int(w.hrMax)}` : null,
+  ].filter(Boolean).join(' · ');
 }

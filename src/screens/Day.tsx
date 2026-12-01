@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { dayDiff, shiftDate, todayISO, ageAt, type ISODate } from '../core/dates';
 import { bodyFatNorm, carriedMeasure, extraMeasureKeys, measureHint, missingFatFields, navyBodyFat } from '../core/body';
-import { classifyWorkout, KCAL_PER_KG, kcalMismatch, macroKcal } from '../core/energy';
+import { KCAL_PER_KG, kcalMismatch, macroKcal } from '../core/energy';
 import { applyFoodDays } from '../core/importers';
 import { ANOMALY_REASONS, MEAL_SLOTS, type AnomalyReason } from '../core/types';
 import { useStore } from '../data/store';
@@ -29,6 +29,8 @@ import { DayLabel, metricText, scoreColor, ScoreRow } from '../ui/score';
 import { AdviceCard } from './Advice';
 import { WeekStrip, WeekCount } from '../ui/week';
 import { weekWorkouts } from '../core/workouts';
+import { completedWorkouts, workoutSessionPatch, workoutSessions } from '../core/workout-sessions';
+import { WorkoutFields } from '../ui/WorkoutFields';
 
 export function DayScreen({
   sel,
@@ -73,7 +75,7 @@ export function DayScreen({
   /** День с записями — точка в календаре. */
   const hasEntry = (dd: ISODate) => {
     const x = days[dd];
-    return !!x && !!(x.weight || x.steps || x.kcal || x.protein || x.workoutMin || x.comment || x.photoMeals?.length);
+    return !!x && !!(x.weight || x.steps || x.kcal || x.protein || completedWorkouts(x).length || x.comment || x.photoMeals?.length);
   };
 
   // ---- вес ----
@@ -103,10 +105,6 @@ export function DayScreen({
   const mismatch = kcalMismatch(e);
 
   // ---- тренировка ----
-  const kind = classifyWorkout(e.workoutType, e.workoutMin, e.workoutKind);
-  // вид для переключателя: выбранный явно, а у старых записей — определённый по названию
-  const kindChoice = e.workoutKind ?? (kind === 'strength' ? 'strength' : kind === 'none' ? undefined : 'cardio');
-  const stepsFieldOn = kind === 'cardioLegs';
   // неделя Пн–Вс: с куратором — только цель, без совета приложения про силовые
   const week = useMemo(() => weekWorkouts(days, sel, today, profile.workoutGoal, !data.curator), [days, sel, today, profile.workoutGoal, data.curator]);
   const en = d.today;
@@ -320,39 +318,7 @@ export function DayScreen({
       <Card title={D.workout.title} accent={t.red} right={<WeekCount w={week} />}>
         <WeekStrip w={week} sel={sel} curator={!!data.curator} onPick={setSel} />
         <Gap h={10} />
-        <Seg<'cardio' | 'strength'>
-          value={kindChoice}
-          onChange={(v) => set({ workoutKind: v })}
-          options={[{ v: 'cardio', label: D.workout.cardio }, { v: 'strength', label: D.workout.strength }]}
-          testID="workoutKind"
-        />
-        <Gap h={6} />
-        <TextField value={e.workoutType} onChange={(v) => set({ workoutType: v })} placeholder={D.workout.typePlaceholder} testID="workoutType" />
-        <Gap h={8} />
-        <Fields>
-          <NumField label={D.workout.minutes} value={e.workoutMin} onChange={(v) => set({ workoutMin: v })} testID="workoutMin" />
-          <NumField label={D.workout.hrAvg} value={e.hrAvg} onChange={(v) => set({ hrAvg: v })} testID="hrAvg" />
-          {adv ? <NumField label={D.workout.hrMax} value={e.hrMax} onChange={(v) => set({ hrMax: v })} /> : null}
-        </Fields>
-        {adv ? (
-          <>
-        <Gap h={8} />
-        <NumField
-          label={D.workout.steps}
-          value={e.workoutSteps}
-          onChange={(v) => set({ workoutSteps: v == null ? undefined : Math.round(v) })}
-          disabled={!stepsFieldOn}
-          placeholder={stepsFieldOn ? '≈' + int(Math.round((e.workoutMin || 0) * d.pace.pace)) : ''}
-          testID="workoutSteps"
-        />
-        <T muted size={12}>
-          {!stepsFieldOn ? D.workout.stepsOnlyLegs : e.workoutSteps != null ? D.workout.stepsTracker : D.workout.stepsEstimate(Math.round(d.pace.pace), d.pace.personal)}
-        </T>
-          </>
-        ) : null}
-        {kind !== 'none' ? (
-          <T muted size={12}>{kind === 'strength' ? D.workout.strengthNote : kind === 'cardioNoSteps' ? D.workout.noStepsNote : ''}</T>
-        ) : null}
+        <WorkoutFields entry={e} onChange={(update) => setDay(sel, (day) => workoutSessionPatch(update(workoutSessions(day)), day))} advanced={adv} pace={d.pace} />
         <Divider />
         {en ? (
           <>
@@ -362,7 +328,7 @@ export function DayScreen({
             </T>
             {adv ? <T muted size={12}>{D.workout.breakdown(int(en.bmr), int(en.neat), int(en.train), int(en.tef))}</T> : null}
             {adv && en.workoutStepsDeducted > 0 ? (
-              <T muted size={12}>{D.workout.stepsDeducted(int(en.workoutStepsDeducted), en.workoutStepsSource === 'tracker')}</T>
+              <T muted size={12}>{D.workout.stepsDeducted(int(en.workoutStepsDeducted), en.workoutStepsSource)}</T>
             ) : null}
           </>
         ) : (

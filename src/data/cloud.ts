@@ -85,6 +85,7 @@ export interface CloudRepo {
 
 export function supabaseRepo(userId: string): CloudRepo {
   const sb = supabase()!;
+  let workoutListsSupported = false;
   return {
     async pull() {
       const [prof, days] = await Promise.all([
@@ -98,6 +99,11 @@ export function supabaseRepo(userId: string): CloudRepo {
       return { profile: (prof.data?.data as Profile) || undefined, keep: (prof.data?.anomaly_keep as KeepMap) || undefined, days: map };
     },
     async pushDays(input) {
+      if (!workoutListsSupported && Object.values(input).some((day) => day?.additionalWorkouts?.length)) {
+        const { data, error } = await sb.rpc('workout_lists_supported');
+        if (error || data !== true) throw error ?? new Error('Workout lists require migration 0010');
+        workoutListsSupported = true;
+      }
       // записанное Telegram-ботом, пока это устройство было открыто, не затираем старой копией дня
       const changes = { ...input };
       const dates = Object.keys(changes);

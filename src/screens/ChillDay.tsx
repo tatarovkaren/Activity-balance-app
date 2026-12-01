@@ -18,10 +18,12 @@ import { goalText } from '../ui/format';
 import { useI18n } from '../i18n';
 import { useStore } from '../data/store';
 import { Btn, Card, Gap, NumField, Row, T, TextField } from '../ui/kit';
+import { completedWorkouts, workoutSessionPatch, workoutSessions } from '../core/workout-sessions';
+import { WorkoutFields } from '../ui/WorkoutFields';
 import { useTheme } from '../ui/theme';
 
 type Section = 'weight' | 'food' | 'activity' | 'feeling' | 'measure';
-type Draft = Pick<DayEntry, 'weight' | 'steps' | 'workoutMin' | 'wellbeing' | 'comment' | 'neck' | 'waist' | 'hips' | 'chest' | 'biceps'>;
+type Draft = Pick<DayEntry, 'weight' | 'steps' | 'wellbeing' | 'comment' | 'neck' | 'waist' | 'hips' | 'chest' | 'biceps'>;
 
 export function ChillDay({ sel, setSel, openFood, openCharts }: {
   sel: ISODate;
@@ -51,6 +53,7 @@ export function ChillDay({ sel, setSel, openFood, openCharts }: {
   const [active, setActive] = useState<Exclude<Section, 'food'> | null>(null);
   const [draft, setDraft] = useState<Draft>({});
   const [error, setError] = useState('');
+  const [workoutDraft, setWorkoutDraft] = useState<Partial<DayEntry>>({});
   const downloadReport = async () => {
     const score = plan.kind === 'ok' ? scoreDay(e, sel, plan.targets, profile) : null;
     const rep = reportSvg(L, {
@@ -90,9 +93,10 @@ export function ChillDay({ sel, setSel, openFood, openCharts }: {
     }
     setDraft({
       weight: e.weight,
-      steps: e.steps, workoutMin: e.workoutMin, wellbeing: e.wellbeing, comment: e.comment,
+      steps: e.steps, wellbeing: e.wellbeing, comment: e.comment,
       neck: e.neck, waist: e.waist, hips: e.hips, chest: e.chest, biceps: e.biceps,
     });
+    setWorkoutDraft({});
     setError('');
     setActive(section);
   };
@@ -105,8 +109,9 @@ export function ChillDay({ sel, setSel, openFood, openCharts }: {
       patch = { weight: draft.weight };
     } else if (active === 'activity') {
       if (draft.steps != null && (draft.steps < 0 || draft.steps > 200000)) return setError(C.invalidValue);
-      if (draft.workoutMin != null && (draft.workoutMin < 0 || draft.workoutMin > 1440)) return setError(C.invalidValue);
-      patch = { steps: draft.steps, workoutMin: draft.workoutMin };
+      if (workoutSessions({ ...e, ...workoutDraft }).some(({ workoutMin }) =>
+        workoutMin != null && (workoutMin < 0 || workoutMin > 1440))) return setError(C.invalidValue);
+      patch = { steps: draft.steps, ...workoutDraft };
     } else if (active === 'measure') {
       if ([draft.neck, draft.waist, draft.hips, draft.chest, draft.biceps].some((v) => v != null && (!Number.isFinite(v) || v <= 0 || v > 300))) return setError(C.invalidMeasure);
       patch = { neck: draft.neck, waist: draft.waist, hips: draft.hips, chest: draft.chest, biceps: draft.biceps };
@@ -117,10 +122,14 @@ export function ChillDay({ sel, setSel, openFood, openCharts }: {
     setDay(sel, patch);
     setActive(null);
   };
+  const activitySummary = [
+    e.steps == null ? null : f.int(e.steps) + ' ' + C.steps,
+    completedWorkouts(e).length ? tx.day.workout.sessionCount(completedWorkouts(e).length) : null,
+  ].filter(Boolean).join(' · ');
   const sections: { id: Section; title: string; value?: string }[] = [
     { id: 'weight', title: C.weight, value: e.weight == null ? C.add : f.num(e.weight, 2) + ' ' + tx.common.kg },
     { id: 'food', title: C.food, value: e.kcal == null && macroKcal(e.protein, e.fat, e.carbs) == null ? C.add : f.int(e.kcal ?? Math.round(macroKcal(e.protein, e.fat, e.carbs)!)) + ' ' + tx.common.kcal },
-    { id: 'activity', title: C.activity, value: e.steps == null ? C.add : f.int(e.steps) + ' ' + C.steps },
+    { id: 'activity', title: C.activity, value: activitySummary || C.add },
     { id: 'feeling', title: C.feeling, value: e.wellbeing == null ? C.add : e.wellbeing + '/10' },
     { id: 'measure', title: C.measure },
   ];
@@ -151,7 +160,7 @@ export function ChillDay({ sel, setSel, openFood, openCharts }: {
         {sections.filter(section => section.id !== 'measure').map(section => (
           <Row key={section.id} style={{ justifyContent: 'space-between', paddingVertical: 4 }}>
             <T>{section.title}</T>
-            <T bold>{section.value === C.add ? '—' : section.value}</T>
+            <T bold style={{ flexShrink: 1, textAlign: 'right', marginLeft: 5 }}>{section.value === C.add ? '—' : section.value}</T>
           </Row>
         ))}
       </Card>
@@ -203,7 +212,11 @@ export function ChillDay({ sel, setSel, openFood, openCharts }: {
                 <>
                   <NumField label={C.steps} value={draft.steps} digits={0} onChange={(v) => set({ steps: v })} testID="chillStepsInput" />
                   <Gap h={8} />
-                  <NumField label={C.workout} value={draft.workoutMin} digits={0} onChange={(v) => set({ workoutMin: v })} />
+                  <WorkoutFields entry={{ ...e, ...workoutDraft }} pace={derived.pace}
+                    onChange={(update) => setWorkoutDraft((old) => {
+                      const entry = { ...e, ...old };
+                      return workoutSessionPatch(update(workoutSessions(entry)), entry);
+                    })} />
                 </>
               ) : null}
               {active === 'measure' ? (

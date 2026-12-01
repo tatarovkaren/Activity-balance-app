@@ -3,6 +3,7 @@
 
 import { classifyWorkout } from './energy';
 import { dayDiff, parseISO, shiftDate, type ISODate } from './dates';
+import { completedWorkouts } from './workout-sessions';
 import type { DayEntry } from './types';
 
 export const WORKOUT_GOAL_DEFAULT = 3;
@@ -11,13 +12,14 @@ export const WORKOUT_GOAL_MAX = 7;
 /** Силовых в неделю — не меньше (но не больше цели). */
 export const STRENGTH_MIN = 2;
 
-export type WeekKind = 'cardio' | 'strength';
+export type WeekKind = 'cardio' | 'strength' | 'mixed';
 
 export interface WeekDay {
   date: ISODate;
   kind: WeekKind | null;
   /** День после сегодняшнего. */
   future: boolean;
+  count: number;
 }
 
 export type WeekHint =
@@ -49,11 +51,15 @@ export function weekMonday(d: ISODate): ISODate {
   return shiftDate(d, -((wd + 6) % 7));
 }
 
-/** Вид тренировки за день: силовая/кардио или нет тренировки (нет минут). */
+function dayActivity(e: DayEntry | undefined): Pick<WeekDay, 'kind' | 'count'> {
+  const sessions = completedWorkouts(e);
+  const strength = sessions.filter((w) => classifyWorkout(w.workoutType, w.workoutMin, w.workoutKind) === 'strength').length;
+  const count = sessions.length;
+  return { kind: count === 0 ? null : strength === 0 ? 'cardio' : strength === count ? 'strength' : 'mixed', count };
+}
+
 export function dayWorkoutKind(e: DayEntry | undefined): WeekKind | null {
-  if (!e) return null;
-  const k = classifyWorkout(e.workoutType, e.workoutMin, e.workoutKind);
-  return k === 'none' ? null : k === 'strength' ? 'strength' : 'cardio';
+  return dayActivity(e).kind;
 }
 
 /**
@@ -65,10 +71,10 @@ export function weekWorkouts(days: Record<ISODate, DayEntry | undefined>, sel: I
   const list: WeekDay[] = [...Array(7)].map((_, i) => {
     const date = shiftDate(mon, i);
     const future = dayDiff(today, date) > 0;
-    return { date, kind: future ? null : dayWorkoutKind(days[date]), future };
+    return { date, ...dayActivity(future ? undefined : days[date]), future };
   });
-  const done = list.filter((x) => x.kind).length;
-  const strength = list.filter((x) => x.kind === 'strength').length;
+  const done = list.reduce((total, day) => total + day.count, 0);
+  const strength = list.filter((x) => x.kind === 'strength' || x.kind === 'mixed').length;
   const goal = clampWorkoutGoal(goalPref);
   const strengthLeft = withStrength ? Math.max(0, Math.min(STRENGTH_MIN, goal) - strength) : 0;
   const weekOver = dayDiff(shiftDate(mon, 6), today) > 0;

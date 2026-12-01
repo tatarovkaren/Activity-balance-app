@@ -85,19 +85,7 @@ export const DEFAULT_PROFILE: Profile = {
   uiMode: 'basic',
 };
 
-/**
- * Запись дня. Отсутствующее поле (undefined) = «нет данных», а не ноль (урок FatSecret).
- * Пустое значение никогда не затирает заполненное при импорте и синхронизации.
- */
-export interface DayEntry {
-  weight?: number;
-  steps?: number;
-  kcal?: number;
-  protein?: number;
-  fat?: number;
-  carbs?: number;
-  /** true — ккал введены руками; иначе считаются как Б×4 + Ж×9 + У×4. */
-  kcalManual?: boolean;
+export interface WorkoutFields {
   /** Название тренировки — свободный текст для куратора («ноги + спина», «интервалы»). */
   workoutType?: string;
   /** Вид тренировки для расчёта: выбирается жёстко. Нет поля (старые записи) — определяется по названию. */
@@ -107,6 +95,27 @@ export interface DayEntry {
   hrMax?: number;
   /** Шаги на тренировке из трекера (только кардио на ногах). */
   workoutSteps?: number;
+}
+
+export interface WorkoutSession extends WorkoutFields {
+  id: string;
+}
+
+/**
+ * Запись дня. Отсутствующее поле (undefined) = «нет данных», а не ноль (урок FatSecret).
+ * Пустое значение никогда не затирает заполненное при импорте и синхронизации.
+ */
+export interface DayEntry extends WorkoutFields {
+  weight?: number;
+  steps?: number;
+  kcal?: number;
+  protein?: number;
+  fat?: number;
+  carbs?: number;
+  /** true — ккал введены руками; иначе считаются как Б×4 + Ж×9 + У×4. */
+  kcalManual?: boolean;
+  /** Дополнительные тренировки за день. Первая остаётся в прежних полях. */
+  additionalWorkouts?: WorkoutSession[];
   neck?: number;
   waist?: number;
   /** Бёдра — по ягодицам в самом широком месте. У женщин входит в формулу % жира, у мужчин — по желанию. */
