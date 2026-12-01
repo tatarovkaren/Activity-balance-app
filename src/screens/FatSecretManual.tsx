@@ -120,7 +120,7 @@ export function FatSecretManual({ callback, onClose }: { callback: FatSecretCall
             <Row key={row.date} gap={6} style={{ justifyContent: 'space-between', flexWrap: 'wrap', marginTop: 6 }}>
               <View style={{ flexShrink: 1 }}>
                 <T bold>{f.dm(row.date)} · {F.rowState[row.status]}</T>
-                <T muted size={12}>{F.totals(f.num(row.incoming.kcal, 1), f.num(row.incoming.protein, 1), f.num(row.incoming.fat, 1), f.num(row.incoming.carbs, 1))}</T>
+                <T muted size={12}>{F.totals(f.num(row.incoming.kcal, 1), f.num(row.incoming.protein, 2), f.num(row.incoming.fat, 2), f.num(row.incoming.carbs, 2))}</T>
               </View>
               {row.status === 'new' ? (
                 <Btn small kind={omitted.includes(row.date) ? 'ghost' : 'solid'} title={omitted.includes(row.date) ? F.select : F.selected}

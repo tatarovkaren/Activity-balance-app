@@ -25,10 +25,10 @@ export function FoodDiary({ date, setDate, onClose, onAdd, onFatSecret }: {
   const plan = useMemo(() => dayPlan(profile, days, keep, date), [profile, days, keep, date]);
   const targets = plan.kind === 'ok' ? plan.targets : null;
   const nutrients = [
-    { label: tx.catalog.summaryKcal, value: day.kcal ?? macroKcal(day.protein, day.fat, day.carbs), goal: targets?.kcal },
-    { label: tx.catalog.summaryProtein, value: day.protein, goal: targets?.protein },
-    { label: tx.catalog.summaryFat, value: day.fat, goal: targets?.fat },
-    { label: tx.catalog.summaryCarbs, value: day.carbs, goal: targets?.carbs },
+    { label: tx.catalog.summaryKcal, value: day.kcal ?? macroKcal(day.protein, day.fat, day.carbs), goal: targets?.kcal, digits: 1 },
+    { label: tx.catalog.summaryProtein, value: day.protein, goal: targets?.protein, digits: 2 },
+    { label: tx.catalog.summaryFat, value: day.fat, goal: targets?.fat, digits: 2 },
+    { label: tx.catalog.summaryCarbs, value: day.carbs, goal: targets?.carbs, digits: 2 },
   ];
   return (
     <View testID="foodDiary">
@@ -46,10 +46,10 @@ export function FoodDiary({ date, setDate, onClose, onAdd, onFatSecret }: {
         </Pressable>
       </Row>
       <Row gap={6} style={{ alignItems: 'stretch' }}>
-        {nutrients.map(({ label, value, goal }) => (
+        {nutrients.map(({ label, value, goal, digits }) => (
           <View key={label} style={{ flexGrow: 1, flexBasis: 64, minWidth: 0, alignItems: 'center', paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: t.line, backgroundColor: t.card }}>
             <T muted size={10}>{label}</T>
-            <T bold size={16}>{value == null ? '—' : f.num(value, 1)}</T>
+            <T bold size={16}>{value == null ? '—' : f.num(value, digits)}</T>
             {goal == null ? null : <T muted size={10}>{tx.catalog.summaryGoal(f.int(goal))}</T>}
           </View>
         ))}
