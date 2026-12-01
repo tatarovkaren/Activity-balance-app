@@ -1109,6 +1109,7 @@ export const ru = {
   },
   curator: {
     daily: {
+      lastWeight: (date: string) => `Последний замер · ${date}`,
       energy: 'Баланс энергии',
       intake: 'Съедено',
       metric: 'Показатель',

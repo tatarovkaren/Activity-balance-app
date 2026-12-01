@@ -1072,6 +1072,7 @@ export const en: Dict = {
   },
   curator: {
     daily: {
+      lastWeight: (date: string) => `Last weigh-in · ${date}`,
       energy: 'Energy balance',
       intake: 'Eaten',
       metric: 'Metric',
