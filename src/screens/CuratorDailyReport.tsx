@@ -24,6 +24,9 @@ export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry
   const { tx, f } = L;
   const R = tx.curator.daily;
   const model = useMemo(() => makeDayModel({ profile, days }), [profile, days]);
+  const weightDate = entry.weight != null ? date : Object.keys(days).reduce<ISODate | undefined>((latest, day) =>
+    day < date && days[day].weight != null && (!latest || day > latest) ? day : latest, undefined);
+  const weight = weightDate === date ? entry.weight : weightDate ? days[weightDate].weight : undefined;
   const intake = dayKcal(entry);
   const spent = model(entry, date)?.total;
   const balance = spent != null && intake != null ? Math.round(intake - spent) : null;
@@ -60,6 +63,11 @@ export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry
     <>
       {reason ? <Note color={t.amber}>{R.excluded(reasonText(L, reason))}</Note> : null}
       <Gap h={10} />
+      <Row gap={8} style={{ flexWrap: 'wrap', alignItems: 'baseline' }}>
+        <T size={13} muted>{weightDate && weightDate !== date ? R.lastWeight(f.dmy(weightDate)) : tx.curator.weight}</T>
+        <T size={18} bold testID="curatorReportWeight">{weight == null ? '—' : f.num(weight, 2) + ' ' + tx.common.kg}</T>
+      </Row>
+      <Gap h={8} />
       <View testID="curatorEnergyBalance" style={{ padding: 12, backgroundColor: t.amber + '0D', borderColor: t.amber + '44', borderWidth: 1, borderRadius: 12 }}>
         <T size={13} bold>{R.energy}</T>
         <T size={22} bold color={balance == null ? t.muted : balance < 0 ? t.green : balance > 0 ? t.amber : t.text}>

@@ -1072,6 +1072,7 @@ export const en: Dict = {
   },
   curator: {
     daily: {
+      lastWeight: (date: string) => `Last weigh-in · ${date}`,
       energy: 'Energy balance',
       intake: 'Eaten',
       metric: 'Metric',
@@ -1089,6 +1090,14 @@ export const en: Dict = {
       balance: (delta, value, unit) =>
         delta === 0 ? `Balance 0 ${unit}` : `${delta < 0 ? 'Deficit' : 'Surplus'} ${value} ${unit}`,
     },
+    reportReceived: 'Report received',
+    receivedReports: 'Received reports',
+    receivedReport: (name: string, date: string) => `Open report · ${name} · ${date}`,
+    allReports: 'All received reports',
+    fewerReports: 'Show fewer reports',
+    pickReportDate: (date: string) => `Report calendar · ${date}`,
+    showClientCharts: 'Client charts',
+    hideClientCharts: 'Hide charts',
     diaryDate: 'Entry date',
     diaryDateMissing: 'No accessible entry for this date.',
     brand: (app) => `${app} · coach`,
