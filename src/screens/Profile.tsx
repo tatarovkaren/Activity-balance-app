@@ -94,6 +94,20 @@ export function ProfileScreen({ openHand, openHelp, openWiki }: { openHand: () =
   const kg = f.num;
   const st = useStore();
   const { data, session, setProfile, replaceDays, importBackup, importReport, setCurator, unlinkCurator, logout, setRole, setConsent } = st;
+  const [accessSaving, setAccessSaving] = useState(false);
+  const [accessError, setAccessError] = useState<string>();
+  const changeAccess = async (change: () => Promise<void>) => {
+    if (accessSaving) return;
+    setAccessSaving(true);
+    setAccessError(undefined);
+    try {
+      await change();
+    } catch (error) {
+      setAccessError(errorText(L, error));
+    } finally {
+      setAccessSaving(false);
+    }
+  };
   const p = data.profile;
   const [birth, setBirth] = useState(f.dateInput(p.birthDate));
   const [birthFormat, setBirthFormat] = useState(f);
@@ -296,7 +310,10 @@ export function ProfileScreen({ openHand, openHelp, openWiki }: { openHand: () =
                 <T size={13} style={{ flex: 1 }}>{P.share[k]}</T>
                 <Seg
                   value={data.curator!.share[k] ? 'y' : 'n'}
-                  onChange={(v) => setCurator({ ...data.curator!, share: { ...data.curator!.share, [k]: v === 'y' } })}
+                  onChange={(v) => {
+                    const curator = data.curator;
+                    if (curator) void changeAccess(() => setCurator({ ...curator, share: { ...curator.share, [k]: v === 'y' } }));
+                  }}
                   options={[{ v: 'y', label: tx.common.yes }, { v: 'n', label: tx.common.no }]}
                 />
               </Row>
@@ -304,7 +321,9 @@ export function ProfileScreen({ openHand, openHelp, openWiki }: { openHand: () =
             <Gap h={6} />
             <T muted size={12}>{tx.promo.unlinkNote}</T>
             <Gap h={4} />
-            <Btn small title={P.unlink} color={t.red} onPress={unlinkCurator} testID="curatorUnlink" />
+            <Btn small title={P.unlink} color={t.red} disabled={accessSaving}
+              onPress={() => { void changeAccess(unlinkCurator); }} testID="curatorUnlink" />
+            {accessError ? <Note color={t.red}>{accessError}</Note> : null}
           </>
         ) : (
           <>

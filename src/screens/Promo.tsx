@@ -10,6 +10,7 @@ import {
   REFERRAL,
   activeCount,
   curatorBonus,
+  checkCode,
   inviteLink,
   latinSurname,
   normalizeCode,
@@ -20,6 +21,7 @@ import {
   type CuratorPlan,
   type Referral,
 } from '../core/promo';
+import { previewCuratorConnection } from '../data/cloud';
 import { SELF_ID, useStore } from '../data/store';
 import { Btn, Card, Divider, Fields, Gap, Note, Row, Seg, T, TextField } from '../ui/kit';
 import { useTheme } from '../ui/theme';
@@ -34,19 +36,49 @@ export function CodeEntry({ testID = 'curatorCode', onLinked }: { testID?: strin
   const [code, setCode] = useState(data.invite || '');
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [review, setReview] = useState<{ code: string; id: string; name: string; start: ReturnType<typeof todayISO> } | null>(null);
+  const [photos, setPhotos] = useState(false);
   const [previousInvite, setPreviousInvite] = useState(data.invite);
   if (data.invite !== previousInvite) {
     setPreviousInvite(data.invite);
     if (data.invite) setCode(data.invite);
+    setReview(null);
+    setPhotos(false);
   }
   const norm = normalizeCode(code);
+  const prepare = async () => {
+    if (busy || norm.length < 6) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const err = session.mode === 'cloud' ? null : checkCode(norm, data.curatorAccount, SELF_ID);
+      if (err) {
+        setMsg({ text: Pr.errors[err], ok: false });
+        return;
+      }
+      const recipient = session.mode === 'cloud'
+        ? await previewCuratorConnection(norm)
+        : { id: SELF_ID, name: data.curatorAccount!.displayName };
+      if (!recipient) setMsg({ text: Pr.errors.notFound, ok: false });
+      else {
+        setPhotos(false);
+        setReview({ ...recipient, code: norm, start: todayISO() });
+      }
+    } catch (e) {
+      setMsg({ text: errorText(L, e), ok: false });
+    } finally {
+      setBusy(false);
+    }
+  };
   const submit = async () => {
+    if (!review || review.code !== norm || busy) return;
     setBusy(true);
     try {
-      const err = await linkByCode(code, data.profile.name.trim() || L.tx.curatorPromo.selfName);
+      const err = await linkByCode(review.code, data.profile.name.trim() || L.tx.curatorPromo.selfName, review.id, review.start, photos);
       if (err) setMsg({ text: Pr.errors[err], ok: false });
       else {
         setMsg(null);
+        setReview(null);
         onLinked?.();
       }
     } catch (e) {
@@ -61,10 +93,27 @@ export function CodeEntry({ testID = 'curatorCode', onLinked }: { testID?: strin
       <T muted size={13}>{Pr.codeIntro}</T>
       {data.invite ? <T size={13} color={t.green}>{Pr.fromInvite(data.invite)}</T> : null}
       <Gap h={6} />
-      <Fields>
-        <TextField value={code} onChange={(v) => { setCode(v); setMsg(null); }} placeholder={Pr.codePh} testID={testID} />
-        <Btn small title={Pr.link} disabled={busy || norm.length < 6} onPress={submit} testID={testID + 'Btn'} />
-      </Fields>
+      {review ? (
+        <>
+          <T size={14}>{Pr.accessReview(review.name, L.f.dmy(review.start))}</T>
+          <Gap h={6} />
+          <Row>
+            <T size={13} style={{ flex: 1 }}>{Pr.shareMealPhotos}</T>
+            <Seg value={photos ? 'y' : 'n'} onChange={(v) => { if (!busy) setPhotos(v === 'y'); }}
+              options={[{ v: 'y', label: L.tx.common.yes }, { v: 'n', label: L.tx.common.no }]} />
+          </Row>
+          <Gap h={6} />
+          <Fields>
+            <Btn small title={Pr.allowAndConnect} disabled={busy} onPress={submit} testID={testID + 'Consent'} />
+            <Btn small title={Pr.cancelConnection} disabled={busy} onPress={() => { setReview(null); setMsg(null); }} />
+          </Fields>
+        </>
+      ) : (
+        <Fields>
+          <TextField value={code} onChange={(v) => { if (!busy) { setCode(v); setMsg(null); } }} placeholder={Pr.codePh} testID={testID} />
+          <Btn small title={Pr.link} disabled={busy || norm.length < 6} onPress={prepare} testID={testID + 'Btn'} />
+        </Fields>
+      )}
       {code.trim() && norm !== code.trim() ? <T muted size={12} mono>{norm}</T> : null}
       {session.mode === 'demo' && acc ? <T muted size={12}>{Pr.demoHint(acc.code)}</T> : null}
       {session.mode === 'local' ? <T muted size={12}>{Pr.localHint}</T> : null}
