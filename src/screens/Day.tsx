@@ -45,7 +45,9 @@ export function DayScreen({
   const L = useI18n();
   const { tx, f } = L;
   const D = tx.day;
-  const weekday = L.lang === 'ru' ? D.calendar.weekdaysShort[parseISO(sel).getDay()] : f.weekday(sel);
+  const weekday = D.calendar.weekdaysShort[parseISO(sel).getDay()];
+  const compactDate = L.lang === 'en';
+  const dateLabel = compactDate ? f.dm(sel) : f.longDate(sel);
   const { dm, int } = f;
   const kg = f.num;
   const { data, session, setDay, clearDay, removeMeal } = useStore();
@@ -145,8 +147,8 @@ export function DayScreen({
   return (
     <View>
       {/* шапка с датой */}
-      <Row style={{ justifyContent: 'space-between', marginBottom: 12 }}>
-        <View style={{ flexShrink: 1 }}>
+      <Row style={compactDate ? { alignItems: 'flex-start', flexWrap: 'nowrap', marginBottom: 12 } : { justifyContent: 'space-between', marginBottom: 12 }}>
+        <View style={compactDate ? { flex: 1, minWidth: 0 } : { flexShrink: 1 }}>
           <T muted size={11} style={{ letterSpacing: 1.5 }}>{D.motto}</T>
           {greetName(profile.name) ? (
             <T size={15} color={t.amber} numberOfLines={1} style={{ marginTop: 2 }}>
@@ -154,11 +156,11 @@ export function DayScreen({
             </T>
           ) : null}
           <T size={22} bold>
-            {D.title(sel === today ? tx.common.today : sel === shiftDate(today, -1) ? tx.common.yesterday : f.longDate(sel), weekday, sel >= shiftDate(today, -1))}
+            {D.title(sel === today ? tx.common.today : sel === shiftDate(today, -1) ? tx.common.yesterday : dateLabel, weekday, sel >= shiftDate(today, -1))}
           </T>
           {e.reportSentAt ? <T muted size={12}>{D.reportSent}</T> : null}
         </View>
-        <Row gap={6} style={{ marginLeft: 'auto', justifyContent: 'flex-end' }}>
+        <Row gap={6} style={compactDate ? { flexShrink: 0, flexWrap: 'nowrap' } : { marginLeft: 'auto', justifyContent: 'flex-end' }}>
           <Btn small title="‹" onPress={() => setSel(shiftDate(sel, -1))} testID="prevDay" />
           {sel !== today ? <Btn small title={tx.common.today} onPress={() => setSel(today)} /> : null}
           <Btn small title="›" onPress={() => setSel(shiftDate(sel, 1))} disabled={sel >= today} testID="nextDay" />
