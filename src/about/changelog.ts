@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.56.1',
+    ru: ['На вкладке «День» русские названия дней недели сокращены, кнопка календаря расположена справа.'],
+    en: ['The Day tab uses short weekday names in Russian and keeps the calendar button on the right.'],
+  },
+  {
     v: '0.56.0',
     ru: ['На вкладке «День» можно открыть свой фудтрекер, загрузить данные напрямую из FatSecret или импортировать CSV.'],
     en: ['From the Day tab, open the food tracker, load directly from FatSecret, or import a CSV file.'],

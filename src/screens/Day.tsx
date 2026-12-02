@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
-import { dayDiff, shiftDate, todayISO, ageAt, type ISODate } from '../core/dates';
+import { dayDiff, parseISO, shiftDate, todayISO, ageAt, type ISODate } from '../core/dates';
 import { bodyFatNorm, carriedMeasure, extraMeasureKeys, measureHint, missingFatFields, navyBodyFat } from '../core/body';
 import { kcalMismatch, macroKcal } from '../core/energy';
 import { ANOMALY_REASONS, MEAL_SLOTS, type AnomalyReason } from '../core/types';
@@ -45,6 +45,7 @@ export function DayScreen({
   const L = useI18n();
   const { tx, f } = L;
   const D = tx.day;
+  const weekday = L.lang === 'ru' ? D.calendar.weekdaysShort[parseISO(sel).getDay()] : f.weekday(sel);
   const { dm, int } = f;
   const kg = f.num;
   const { data, session, setDay, clearDay, removeMeal } = useStore();
@@ -153,11 +154,11 @@ export function DayScreen({
             </T>
           ) : null}
           <T size={22} bold>
-            {D.title(sel === today ? tx.common.today : sel === shiftDate(today, -1) ? tx.common.yesterday : f.longDate(sel), f.weekday(sel), sel >= shiftDate(today, -1))}
+            {D.title(sel === today ? tx.common.today : sel === shiftDate(today, -1) ? tx.common.yesterday : f.longDate(sel), weekday, sel >= shiftDate(today, -1))}
           </T>
           {e.reportSentAt ? <T muted size={12}>{D.reportSent}</T> : null}
         </View>
-        <Row gap={6}>
+        <Row gap={6} style={{ marginLeft: 'auto', justifyContent: 'flex-end' }}>
           <Btn small title="‹" onPress={() => setSel(shiftDate(sel, -1))} testID="prevDay" />
           {sel !== today ? <Btn small title={tx.common.today} onPress={() => setSel(today)} /> : null}
           <Btn small title="›" onPress={() => setSel(shiftDate(sel, 1))} disabled={sel >= today} testID="nextDay" />
