@@ -91,6 +91,11 @@ function Shell() {
   // первый шаг клиента — анкета: возраст, рост, вес
   const onboarding = session.mode !== 'none' && !curator && !data.profile.onboarded;
   const hasFatSecret = session.mode === 'cloud' && fatSecretAvailable();
+  const openFatSecret = (today: boolean) => {
+    setFatSecretToday(today);
+    setTab('fatsecret');
+  };
+  const openFatSecretToday = hasFatSecret ? () => openFatSecret(true) : undefined;
   const openFood = () => {
     setFoodMeal(null);
     setTab('food');
@@ -122,7 +127,7 @@ function Shell() {
           <OnboardingScreen />
         ) : (
           <>
-            {tab === 'day' ? data.profile.uiMode === 'chill' ? <ChillDay sel={sel} setSel={setSel} openCharts={() => setTab('charts')} openFood={openFood} /> : <DayScreen sel={sel} setSel={setSel} openFood={openFood} /> : null}
+            {tab === 'day' ? data.profile.uiMode === 'chill' ? <ChillDay sel={sel} setSel={setSel} openCharts={() => setTab('charts')} openFood={openFood} openFatSecret={openFatSecretToday} /> : <DayScreen sel={sel} setSel={setSel} openFood={openFood} openFatSecret={openFatSecretToday} /> : null}
             {(tab === 'food' || tab === 'foodPhoto') && foodMeal ? (
               <View style={tab === 'foodPhoto' ? { display: 'none' } : undefined}>
                 <FoodScreen
@@ -134,9 +139,9 @@ function Shell() {
                 />
               </View>
             ) : null}
-            {tab === 'food' && !foodMeal ? <FoodDiary date={sel} setDate={setSel} onClose={() => setTab('day')} onAdd={setFoodMeal} onFatSecret={hasFatSecret ? (today) => { setFatSecretToday(today); setTab('fatsecret'); } : undefined} /> : null}
+            {tab === 'food' && !foodMeal ? <FoodDiary date={sel} setDate={setSel} onClose={() => setTab('day')} onAdd={setFoodMeal} onFatSecret={hasFatSecret ? () => openFatSecret(false) : undefined} /> : null}
             {tab === 'fatsecret' && hasFatSecret ? <FatSecretManual key={session.userId} callback={fatSecretCallback} today={fatSecretToday}
-              onClose={() => { setFatSecretCallback(null); setTab('food'); }} /> : null}
+              onClose={() => { setFatSecretCallback(null); setTab(fatSecretToday ? 'day' : 'food'); }} /> : null}
             {tab === 'fact' ? <FactScreen sel={sel} setSel={setSel} /> : null}
             {tab === 'charts' ? <ChartsScreen sel={sel} /> : null}
             {tab === 'foodPhoto' ? (

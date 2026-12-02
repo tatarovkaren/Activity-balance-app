@@ -3,18 +3,15 @@ import { Platform, Pressable, View } from 'react-native';
 import { dayDiff, shiftDate, todayISO, ageAt, type ISODate } from '../core/dates';
 import { bodyFatNorm, carriedMeasure, extraMeasureKeys, measureHint, missingFatFields, navyBodyFat } from '../core/body';
 import { kcalMismatch, macroKcal } from '../core/energy';
-import { applyFoodDays } from '../core/importers';
 import { ANOMALY_REASONS, MEAL_SLOTS, type AnomalyReason } from '../core/types';
 import { useStore } from '../data/store';
 import { useDerived } from '../data/derived';
 import { Bar, Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, TextField, Fields } from '../ui/kit';
 import { useTheme } from '../ui/theme';
-import { importSummaryText } from '../ui/format';
-import { errorText, foodName, useI18n } from '../i18n';
+import { foodName, useI18n } from '../i18n';
 import { FOOD_BY_ID } from '../core/photo/foods';
 import { CATALOG_PROVIDER } from '../core/photo/custom';
 import { downloadBlob, svgToPng } from '../ui/files';
-import { importFatSecretFile } from '../ui/fatsecret';
 import { reportSvg } from '../ui/reportsvg';
 import { dayPlan, fatTone, type Tone } from '../core/targets';
 import { toneColor } from '../ui/targets';
@@ -30,17 +27,19 @@ import { AdviceCard } from './Advice';
 import { WeekStrip, WeekCount } from '../ui/week';
 import { weekWorkouts } from '../core/workouts';
 import { completedWorkouts, workoutSessionPatch, workoutSessions } from '../core/workout-sessions';
+import { DayFoodActions } from '../ui/DayFoodActions';
 import { WorkoutFields } from '../ui/WorkoutFields';
 
 export function DayScreen({
   sel,
   setSel,
   openFood,
+  openFatSecret,
 }: {
   sel: ISODate;
   setSel: (d: ISODate) => void;
-  /** Добавить продукт из справочника (ручной ввод). */
-  openFood?: () => void;
+  openFood: () => void;
+  openFatSecret?: () => void;
 }) {
   const t = useTheme();
   const L = useI18n();
@@ -48,7 +47,7 @@ export function DayScreen({
   const D = tx.day;
   const { dm, int } = f;
   const kg = f.num;
-  const { data, session, setDay, clearDay, replaceDays, removeMeal } = useStore();
+  const { data, session, setDay, clearDay, removeMeal } = useStore();
   const { profile, days, keep } = data;
   const e = days[sel] || {};
   const d = useDerived(profile, days, keep, sel);
@@ -58,7 +57,6 @@ export function DayScreen({
   const score: DayScore | null = tg ? scoreDay(e, sel, tg, profile) : null;
   const stepsScore = score ? score.steps : scoreSteps(e.steps, profile.stepGoal, sel === todayISO() && new Date().getHours() < DAY_CLOSE_HOUR);
   const mode = plan.kind === 'none' ? undefined : plan.setting.mode;
-  const [importMsg, setImportMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [reportMsg, setReportMsg] = useState('');
   const [calOpen, setCalOpen] = useState(false);
@@ -129,16 +127,6 @@ export function DayScreen({
     { v: 'none', label: tx.common.no },
     ...ANOMALY_REASONS.filter((k) => k !== 'cycle' || profile.sex === 'female').map((k) => ({ v: k, label: tx.common.reason[k] })),
   ];
-
-  const importCsv = async () => {
-    const p = await importFatSecretFile();
-    if (!p) return;
-    if (!p.ok) return setImportMsg({ text: errorText(L, p.error), ok: false });
-    const s = applyFoodDays(days, p.days, p.skipped);
-    replaceDays(s.days);
-    setImportMsg({ text: importSummaryText(L, s), ok: true });
-    if (p.days.length === 1 && p.days[0].date !== sel) setSel(p.days[0].date);
-  };
 
   const makeReport = async (sentAt?: number) => {
     const rep = reportSvg(L, { date: sel, name: profile.name || D.report.clientFallback, profile, e, energy: en, adaptive: r, prevWeight: prevW, plan, score, days, colorblind: profile.palette === 'colorblind' });
@@ -242,10 +230,8 @@ export function DayScreen({
 
       {/* КБЖУ */}
       <Card title={D.food.title} accent={t.amber} right={score ? <DayLabel s={score} testID="dayLabel" /> : null}>
-        <Row gap={6} style={{ marginBottom: 10 }}>
-          {openFood ? <Btn small kind="solid" title={D.food.addFood} onPress={openFood} testID="addFood" /> : null}
-          <Btn small title={D.food.importFs} onPress={importCsv} testID="importCsv" />
-        </Row>
+        <DayFoodActions date={sel} setDate={setSel} openFood={openFood} openFatSecret={openFatSecret} />
+        <Gap h={10} />
         <NumField big label={D.food.kcal} value={kcalShown} onChange={(v) => set({ kcal: v == null ? undefined : Math.round(v), kcalManual: v != null })} placeholder="0" testID="kcal" />
         {score ? <ScoreRow m={score.kcal} kind="kcal" unit={tx.common.kcal} testID="kcalScore" /> : null}
         <Gap h={6} />
@@ -283,7 +269,6 @@ export function DayScreen({
           {e.kcalManual ? D.food.manual : autoKcal != null ? D.food.auto : ''}
           {tg ? tx.target.targetLabel + (fatTone(e.fat, tg.weight) === 'bad' ? ' · ' + tx.target.fatLow : '') : D.food.fsHint}
         </T>
-        {importMsg ? <Note color={importMsg.ok ? t.green : t.red}>{importMsg.text}</Note> : null}
         {e.photoMeals?.length ? (
           <>
             <Divider />

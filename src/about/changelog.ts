@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.56.0',
+    ru: ['На вкладке «День» можно открыть свой фудтрекер, загрузить данные напрямую из FatSecret или импортировать CSV.'],
+    en: ['From the Day tab, open the food tracker, load directly from FatSecret, or import a CSV file.'],
+  },
+  {
     v: '0.55.0',
     ru: ['Перед подключением куратора вы увидите, какие данные ему будут доступны и с какой даты.', 'Фото еды открываются куратору только по вашему выбору. Доступ можно изменить или отозвать в профиле.'],
     en: ['Before connecting a coach, review what they can access and from which date.', 'Share meal photos with your coach only if you choose to. You can change or revoke access in your profile.'],

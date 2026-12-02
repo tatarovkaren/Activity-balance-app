@@ -302,6 +302,9 @@ export const ru = {
     },
     food: {
       title: 'Питание · КБЖУ',
+      ownTracker: 'Свой фудтрекер',
+      directFatSecret: 'Загрузить из FatSecret',
+      csvImport: 'Импорт через CSV',
       importFs: 'Импорт FatSecret',
       kcal: 'Ккал',
       p: 'Б, г',
