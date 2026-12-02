@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.56.2',
+    ru: ['В английской версии календарь остаётся справа при смене даты, а дни недели и месяцы в заголовке сокращены.'],
+    en: ['The calendar button stays on the right when you change dates. The English Day header uses short weekdays and months.'],
+  },
+  {
     v: '0.56.1',
     ru: ['На вкладке «День» русские названия дней недели сокращены, кнопка календаря расположена справа.'],
     en: ['The Day tab uses short weekday names in Russian and keeps the calendar button on the right.'],
