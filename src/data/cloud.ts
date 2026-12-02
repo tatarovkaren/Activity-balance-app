@@ -152,10 +152,19 @@ export async function curatorClients(sinceISO: ISODate | null): Promise<CuratorC
   return (data || []) as CuratorClientRow[];
 }
 
-export async function linkCurator(code: string): Promise<string> {
+export async function previewCuratorConnection(code: string): Promise<{ id: string; name: string } | null> {
   const sb = supabase();
   if (!sb) throw new AppError('serverNotConnected');
-  const { data, error } = await sb.rpc('link_curator_by_code', { invite_code: code.trim().toUpperCase() });
+  const { data, error } = await sb.rpc('preview_curator_connection', { code });
+  if (error) throw error;
+  const row = data?.[0];
+  return row ? { id: row.curator_id, name: row.curator_name } : null;
+}
+
+export async function linkCurator(code: string, curatorId: string, start: ISODate, photos: boolean): Promise<string> {
+  const sb = supabase();
+  if (!sb) throw new AppError('serverNotConnected');
+  const { data, error } = await sb.rpc('connect_curator_with_consent', { code, expected_curator: curatorId, start_date: start, consent: true, share_photos: photos });
   if (error) throw error;
   return data as string;
 }

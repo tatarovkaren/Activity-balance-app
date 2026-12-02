@@ -1146,6 +1146,10 @@ export const en: Dict = {
 
   promo: {
     loginInvite: (code) => `A coach invited you, code ${code}. It fills in after you sign in.`,
+    accessReview: (name: string, date: string) => `Coach ${name} will have access from ${date} to your diary, weight and measurements, charts, and analytics. You can change or revoke access in your profile.`,
+    shareMealPhotos: 'Share food photos',
+    allowAndConnect: 'Allow access and connect',
+    cancelConnection: 'Cancel',
     codeIntro: 'Enter your coach’s code: their surname in Latin letters plus a number, e.g. IVANOV0001. While your coach works with you, Premium is free: your coach pays for it.',
     codePh: 'IVANOV0001',
     link: 'Connect',
