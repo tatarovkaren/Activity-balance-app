@@ -19,16 +19,18 @@ import { useI18n } from '../i18n';
 import { useStore } from '../data/store';
 import { Btn, Card, Gap, NumField, Row, T, TextField } from '../ui/kit';
 import { completedWorkouts, workoutSessionPatch, workoutSessions } from '../core/workout-sessions';
+import { DayFoodActions } from '../ui/DayFoodActions';
 import { WorkoutFields } from '../ui/WorkoutFields';
 import { useTheme } from '../ui/theme';
 
 type Section = 'weight' | 'food' | 'activity' | 'feeling' | 'measure';
 type Draft = Pick<DayEntry, 'weight' | 'steps' | 'wellbeing' | 'comment' | 'neck' | 'waist' | 'hips' | 'chest' | 'biceps'>;
 
-export function ChillDay({ sel, setSel, openFood, openCharts }: {
+export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts }: {
   sel: ISODate;
   setSel: (day: ISODate) => void;
   openFood: () => void;
+  openFatSecret?: () => void;
   openCharts?: () => void;
 }) {
   const t = useTheme();
@@ -163,6 +165,10 @@ export function ChillDay({ sel, setSel, openFood, openCharts }: {
             <T bold style={{ flexShrink: 1, textAlign: 'right', marginLeft: 5 }}>{section.value === C.add ? '—' : section.value}</T>
           </Row>
         ))}
+      </Card>
+      <Gap h={8} />
+      <Card title={tx.day.food.title}>
+        <DayFoodActions date={sel} setDate={setSel} openFood={openFood} openFatSecret={openFatSecret} />
       </Card>
       <Gap h={8} />
       <Btn kind="solid" title={'+ ' + C.add} onPress={() => setMenuOpen(true)} testID="chillAdd" />

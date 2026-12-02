@@ -15,7 +15,7 @@ export function FoodDiary({ date, setDate, onClose, onAdd, onFatSecret }: {
   setDate: (date: ISODate) => void;
   onClose: () => void;
   onAdd: (meal: MealSlot) => void;
-  onFatSecret?: (today: boolean) => void;
+  onFatSecret?: () => void;
 }) {
   const t = useTheme();
   const L = useI18n();
@@ -56,9 +56,7 @@ export function FoodDiary({ date, setDate, onClose, onAdd, onFatSecret }: {
       </Row>
       <Gap h={12} />
       {onFatSecret ? <>
-        <Btn title={tx.fatsecretManual.loadToday} onPress={() => onFatSecret(true)} testID="fatsecretToday" />
-        <Gap h={6} />
-        <Btn small title={tx.fatsecretManual.preview} onPress={() => onFatSecret(false)} testID="fatsecretOpen" />
+        <Btn small title={tx.fatsecretManual.preview} onPress={onFatSecret} testID="fatsecretOpen" />
         <Gap h={12} />
       </> : null}
       {MEAL_SLOTS.map(slot => {

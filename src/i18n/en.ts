@@ -287,6 +287,9 @@ export const en: Dict = {
     },
     food: {
       title: 'Nutrition · macros',
+      ownTracker: 'Food tracker',
+      directFatSecret: 'Load from FatSecret',
+      csvImport: 'Import CSV',
       importFs: 'Import FatSecret',
       kcal: 'Kcal',
       p: 'Protein, g',
