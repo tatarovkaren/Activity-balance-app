@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.55.0',
+    ru: ['Перед подключением куратора вы увидите, какие данные ему будут доступны и с какой даты.', 'Фото еды открываются куратору только по вашему выбору. Доступ можно изменить или отозвать в профиле.'],
+    en: ['Before connecting a coach, review what they can access and from which date.', 'Share meal photos with your coach only if you choose to. You can change or revoke access in your profile.'],
+  },
+  {
     v: '0.54.0',
     ru: ['Настройки профиля, в том числе цели по калориям и белку, доступны во всех режимах.', 'Дневной и недельный баланс энергии перенесены на вкладку «Расход», которая теперь доступна и в Chill.'],
     en: ['Profile settings, including calorie and protein targets, are available in every mode.', 'Daily and weekly energy balance moved to the Expenditure tab, now available in Chill.'],
