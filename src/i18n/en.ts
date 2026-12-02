@@ -795,7 +795,7 @@ export const en: Dict = {
       advanced: 'Advanced',
       chillNote: 'Five simple daily entry buttons. The same diary data is available in Basic and Advanced.',
       basicNote: 'Just the essentials: weight, steps, food, workouts and the day total. Same calculation, details hidden.',
-      advancedNote: 'Everything: burn breakdown, reliability, excluded days, fine goal settings and formulas.',
+      advancedNote: 'All metrics: burn breakdown, reliability and excluded days.',
     },
     cloud: (email) => `Account ${email} · data in the cloud`,
     demo: 'Demo mode',

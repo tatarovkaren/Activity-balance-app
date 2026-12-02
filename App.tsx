@@ -122,7 +122,7 @@ function Shell() {
           <OnboardingScreen />
         ) : (
           <>
-            {tab === 'day' ? data.profile.uiMode === 'chill' ? <ChillDay sel={sel} setSel={setSel} openCharts={() => setTab('charts')} openFood={openFood} /> : <DayScreen sel={sel} setSel={setSel} openFact={() => setTab('fact')} openFood={openFood} /> : null}
+            {tab === 'day' ? data.profile.uiMode === 'chill' ? <ChillDay sel={sel} setSel={setSel} openCharts={() => setTab('charts')} openFood={openFood} /> : <DayScreen sel={sel} setSel={setSel} openFood={openFood} /> : null}
             {(tab === 'food' || tab === 'foodPhoto') && foodMeal ? (
               <View style={tab === 'foodPhoto' ? { display: 'none' } : undefined}>
                 <FoodScreen
@@ -137,7 +137,7 @@ function Shell() {
             {tab === 'food' && !foodMeal ? <FoodDiary date={sel} setDate={setSel} onClose={() => setTab('day')} onAdd={setFoodMeal} onFatSecret={hasFatSecret ? (today) => { setFatSecretToday(today); setTab('fatsecret'); } : undefined} /> : null}
             {tab === 'fatsecret' && hasFatSecret ? <FatSecretManual key={session.userId} callback={fatSecretCallback} today={fatSecretToday}
               onClose={() => { setFatSecretCallback(null); setTab('food'); }} /> : null}
-            {tab === 'fact' ? <FactScreen sel={sel} /> : null}
+            {tab === 'fact' ? <FactScreen sel={sel} setSel={setSel} /> : null}
             {tab === 'charts' ? <ChartsScreen sel={sel} /> : null}
             {tab === 'foodPhoto' ? (
               <>
@@ -158,7 +158,7 @@ function Shell() {
       {session.mode !== 'none' && !curator && !onboarding ? (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: t.card, borderTopWidth: 1, borderColor: t.line }}>
           <View style={{ flexDirection: 'row', maxWidth: maxW, width: '100%', alignSelf: 'center' }}>
-            {TABS.filter((x) => data.profile.uiMode !== 'chill' || x.id === 'day' || x.id === 'charts' || x.id === 'profile').map((x) => {
+            {TABS.map((x) => {
               const on = tab === x.id || (x.id === 'day' && (tab === 'food' || tab === 'foodPhoto' || tab === 'fatsecret')) || (x.id === 'profile' && (tab === 'hand' || tab === 'help' || tab === 'wiki'));
               return (
                 <Pressable
