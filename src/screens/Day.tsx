@@ -1,15 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { dayDiff, shiftDate, todayISO, ageAt, type ISODate } from '../core/dates';
 import { bodyFatNorm, carriedMeasure, extraMeasureKeys, measureHint, missingFatFields, navyBodyFat } from '../core/body';
-import { KCAL_PER_KG, kcalMismatch, macroKcal } from '../core/energy';
+import { kcalMismatch, macroKcal } from '../core/energy';
 import { applyFoodDays } from '../core/importers';
 import { ANOMALY_REASONS, MEAL_SLOTS, type AnomalyReason } from '../core/types';
 import { useStore } from '../data/store';
 import { useDerived } from '../data/derived';
 import { Bar, Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, TextField, Fields } from '../ui/kit';
 import { useTheme } from '../ui/theme';
-import { calibLine, detailText, importSummaryText } from '../ui/format';
+import { importSummaryText } from '../ui/format';
 import { errorText, foodName, useI18n } from '../i18n';
 import { FOOD_BY_ID } from '../core/photo/foods';
 import { CATALOG_PROVIDER } from '../core/photo/custom';
@@ -17,7 +17,7 @@ import { downloadBlob, svgToPng } from '../ui/files';
 import { importFatSecretFile } from '../ui/fatsecret';
 import { reportSvg } from '../ui/reportsvg';
 import { dayPlan, fatTone, type Tone } from '../core/targets';
-import { planLine, planNotes, toneColor } from '../ui/targets';
+import { toneColor } from '../ui/targets';
 import { ProposalCards } from './Goal';
 import { useAdvanced } from '../ui/mode';
 import { CalendarIcon, DatePicker } from '../ui/DatePicker';
@@ -35,24 +35,20 @@ import { WorkoutFields } from '../ui/WorkoutFields';
 export function DayScreen({
   sel,
   setSel,
-  openFact,
   openFood,
 }: {
   sel: ISODate;
   setSel: (d: ISODate) => void;
-  openFact: () => void;
   /** Добавить продукт из справочника (ручной ввод). */
   openFood?: () => void;
 }) {
   const t = useTheme();
-  const { width } = useWindowDimensions();
-  const balanceSize = width < 360 ? 11 : width < 400 ? 12 : 13;
   const L = useI18n();
   const { tx, f } = L;
   const D = tx.day;
   const { dm, int } = f;
   const kg = f.num;
-  const { data, session, setDay, clearDay, replaceDays, setKeep, removeMeal } = useStore();
+  const { data, session, setDay, clearDay, replaceDays, removeMeal } = useStore();
   const { profile, days, keep } = data;
   const e = days[sel] || {};
   const d = useDerived(profile, days, keep, sel);
@@ -319,84 +315,6 @@ export function DayScreen({
         <WeekStrip w={week} sel={sel} curator={!!data.curator} onPick={setSel} />
         <Gap h={10} />
         <WorkoutFields entry={e} onChange={(update) => setDay(sel, (day) => workoutSessionPatch(update(workoutSessions(day)), day))} advanced={adv} pace={d.pace} />
-        <Divider />
-        {en ? (
-          <>
-            <T>
-              {D.workout.expenditure}
-              <T bold mono>{int(en.total)}</T> {tx.common.kcal}
-            </T>
-            {adv ? <T muted size={12}>{D.workout.breakdown(int(en.bmr), int(en.neat), int(en.train), int(en.tef))}</T> : null}
-            {adv && en.workoutStepsDeducted > 0 ? (
-              <T muted size={12}>{D.workout.stepsDeducted(int(en.workoutStepsDeducted), en.workoutStepsSource)}</T>
-            ) : null}
-          </>
-        ) : (
-          <T muted size={13}>{D.workout.noEnergy}</T>
-        )}
-      </Card>
-
-      {/* Баланс */}
-      <Card title={D.balance.title} accent={t.amber}>
-        {en && en.intake ? (
-          <T size={balanceSize} style={width < 340 ? { letterSpacing: -0.25 } : undefined}>
-            {D.balance.eaten}
-            <T bold size={balanceSize}>{int(en.intake)}</T>
-            {D.balance.spent}
-            <T bold size={balanceSize}>{int(en.total)}</T> →{' '}
-            {en.total - en.intake >= 0 ? (
-              <T size={balanceSize} color={balanceColor(t, mode, en.total - en.intake, en.total)} bold>{D.balance.deficit(int(en.total - en.intake))}</T>
-            ) : (
-              <T size={balanceSize} color={balanceColor(t, mode, en.total - en.intake, en.total)} bold>{D.balance.surplus(int(en.intake - en.total))}</T>
-            )}
-          </T>
-        ) : (
-          <T muted>{D.balance.empty}</T>
-        )}
-        <Gap h={4} />
-        {d.week && d.week.n >= 3 ? (
-          <T muted size={13}>
-            {D.balance.week(
-              d.week.n,
-              int(d.week.intake),
-              int(d.week.total),
-              d.week.total >= d.week.intake,
-              int(Math.abs(d.week.total - d.week.intake)),
-              f.signed((-(d.week.total - d.week.intake) * 7) / KCAL_PER_KG),
-            )}
-          </T>
-        ) : (
-          <T muted size={13}>{D.balance.weekEmpty}</T>
-        )}
-        <Divider />
-        <T size={13} bold={!!tg} color={tg ? t.text : t.muted}>{planLine(L, plan, true)}</T>
-        {tg ? planNotes(L, tg).map((n, i) => <T key={i} size={12} color={n.warn ? t.amber : t.muted}>{n.text}</T>) : null}
-        <Divider />
-        <Pressable onPress={openFact} testID="openFact">
-          {r ? (
-            <>
-              <T>
-                {D.balance.fact}
-                <T bold mono color={t.amber}>{calibLine(L, r).main}</T>
-              </T>
-              <T muted size={12}>{calibLine(L, r).sub}</T>
-              {adv ? (
-                <T size={12} color={r.reliability === 'high' ? t.green : r.reliability === 'low' ? t.amber : t.text}>
-                  {D.balance.reliability(tx.common.reliability[r.reliability])}
-                </T>
-              ) : null}
-            </>
-          ) : (
-            <T muted>{D.balance.factEmpty}</T>
-          )}
-        </Pressable>
-        {adv ? null : r && r.exclList.length ? <Note>{tx.fact.moreInAdvanced(r.exclList.length)}</Note> : null}
-        {adv && r?.autoList.slice(-3).map((a) => (
-          <Row key={a.d} gap={6}>
-            <Note>{D.balance.autoDay(dm(a.d), detailText(L, a.detail))}</Note>
-            <Btn kind="link" small title={D.balance.returnToCalc} onPress={() => setKeep(a.d, true)} />
-          </Row>
-        ))}
       </Card>
 
       {/* Замеры */}
@@ -526,16 +444,6 @@ export function DayScreen({
       )}
     </View>
   );
-}
-
-/**
- * Цвет баланса дня по режиму: при дефиците хорош дефицит, при наборе — профицит,
- * при поддержании — отклонение в пределах 10 % расхода. Без режима — как раньше (дефицит зелёный).
- */
-export function balanceColor(t: ReturnType<typeof useTheme>, mode: 'deficit' | 'maintain' | 'surplus' | undefined, deficit: number, total: number) {
-  if (mode === 'surplus') return deficit <= 0 ? t.green : t.red;
-  if (mode === 'maintain') return Math.abs(deficit) <= total * 0.1 ? t.green : t.warn;
-  return deficit >= 0 ? t.green : t.red;
 }
 
 /** Итог дня под шкалами: шаги, пояснения к промахам, «Закрыть день». */

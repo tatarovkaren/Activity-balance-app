@@ -115,7 +115,7 @@ async function main() {
     }
     // День
     await shot('day', 0, (await card('kcal')).bottom);
-    await shot('workout', (await card('workoutType')).top, (await card('openFact')).bottom);
+    await shot('workout', (await card('workoutType')).top, (await card('workoutType')).bottom);
     await shot('comment', (await card('comment')).top, await bottom('sendReport'));
     // Расход, графики, фото — верх экрана целыми карточками
     await shot('fact', 0, await screen('fact', 980));
