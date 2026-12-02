@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.54.0',
+    ru: ['Настройки профиля, в том числе цели по калориям и белку, доступны во всех режимах.', 'Дневной и недельный баланс энергии перенесены на вкладку «Расход», которая теперь доступна и в Chill.'],
+    en: ['Profile settings, including calorie and protein targets, are available in every mode.', 'Daily and weekly energy balance moved to the Expenditure tab, now available in Chill.'],
+  },
+  {
     v: '0.53.0',
     ru: ['В кабинете куратора появились список полученных отчётов, календарь и графики клиента.', 'В отчёте виден вес клиента. Пояснение к прогнозу раскрывается кнопкой i.'],
     en: ['The coach dashboard now includes received reports, a calendar and client charts.', 'Daily reports show client weight. Tap i to read the forecast explanation.'],
