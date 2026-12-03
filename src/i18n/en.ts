@@ -812,6 +812,21 @@ export const en: Dict = {
   },
 
   profile: {
+    compact: {
+      goals: 'My details and goals', appearance: 'Mode and appearance', curator: 'Coach and access', account: 'Help and account',
+      weight: (value) => `Goal ${value} kg`, noWeight: 'No goal weight set',
+      calories: (value) => `${value} kcal/day`, protein: (value) => `protein ${value} g/day`,
+      noTargets: 'Targets have not been calculated yet',
+      checkingSource: 'FatSecret: checking connection', unknownSource: 'FatSecret: unable to check connection',
+      sourceUnavailable: 'Direct FatSecret connection unavailable; CSV import is available',
+      manageSource: 'Manage FatSecret connection',
+      noCurator: 'No coach connected', curatorSince: (name, date) => `${name} · diary from ${date}`,
+      photosAllowed: 'photos shared', photosHidden: 'photos hidden',
+      localNotifications: 'An account is needed to receive notifications',
+      enabledNotifications: (count) => `${count} of 5 enabled`,
+      weighTime: (time) => `weigh-in at ${time}`, diaryTime: (time) => `diary at ${time}`,
+      version: (v) => `Version ${v}`,
+    },
     layout: {
       title: 'Screen layout',
       auto: 'Auto',

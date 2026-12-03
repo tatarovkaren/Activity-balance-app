@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { clampWorkoutGoal, WORKOUT_GOAL_DEFAULT } from '../core/workouts';
 import { View } from 'react-native';
 import { ageAt, isISODate, parseISO, todayISO, toLocalISO } from '../core/dates';
@@ -32,6 +32,27 @@ import { WikiCard } from './Wiki';
 import { CodeEntry, OfferCard } from './Promo';
 import { NotifyCard } from './Notify';
 import { CuratorRequestBlock } from './CuratorRequest';
+import { ProfileSection } from '../ui/ProfileSection';
+import { APP_VERSION } from '../about';
+import { dayPlan } from '../core/targets';
+import { NOTIFY_KINDS, withDefaults } from '../core/notify';
+import { callFatSecret } from '../data/fatsecretManual';
+
+type Section = 'goals' | 'appearance' | 'sources' | 'curator' | 'notifications' | 'account';
+
+function useFatSecretStatus(owner: string | undefined) {
+  const [result, setResult] = useState<{ owner: string; state: 'connected' | 'disconnected' | 'unavailable' | 'unknown' }>();
+  useEffect(() => {
+    if (!owner) return;
+    let active = true;
+    void callFatSecret<{ configured: boolean; connected: boolean }>(owner, 'status').then(
+      (status) => { if (active) setResult({ owner, state: !status.configured ? 'unavailable' : status.connected ? 'connected' : 'disconnected' }); },
+      () => { if (active) setResult({ owner, state: 'unknown' }); },
+    );
+    return () => { active = false; };
+  }, [owner]);
+  return !owner ? 'unavailable' : result?.owner === owner ? result.state : 'checking';
+}
 
 function CuratorPeriod({ curator }: { curator: CuratorAccess }) {
   const { tx, f } = useI18n();
@@ -86,7 +107,9 @@ function CuratorPeriod({ curator }: { curator: CuratorAccess }) {
   );
 }
 
-export function ProfileScreen({ openHand, openHelp, openWiki }: { openHand: () => void; openHelp: () => void; openWiki: () => void }) {
+export function ProfileScreen({ openHand, openHelp, openWiki, openFatSecret }: {
+  openHand: () => void; openHelp: () => void; openWiki: () => void; openFatSecret?: () => void;
+}) {
   const t = useTheme();
   const L = useI18n();
   const { tx, f } = L;
@@ -109,10 +132,41 @@ export function ProfileScreen({ openHand, openHelp, openWiki }: { openHand: () =
     }
   };
   const p = data.profile;
+  const advanced = p.uiMode === 'advanced';
+  const A = P.compact;
+  const [section, setSection] = useState<Section>();
+  const today = todayISO();
+  const computed = useMemo(() => advanced ? dayPlan(data.profile, data.days, data.keep, today) : null,
+    [advanced, data.profile, data.days, data.keep, today]);
+  const fsStatus = useFatSecretStatus(advanced && session.mode === 'cloud' && openFatSecret ? session.userId : undefined);
+  const currentCalorieTarget = computed?.kind === 'ok' ? computed.targets.kcal : undefined;
+  const currentProteinTarget = computed?.kind === 'ok' ? computed.targets.protein : undefined;
+  const goalsSummary = [
+    p.goalWeightKg != null ? A.weight(f.num(p.goalWeightKg, 1)) : A.noWeight,
+    currentCalorieTarget == null ? null : A.calories(f.int(currentCalorieTarget)),
+    currentProteinTarget == null ? null : A.protein(f.int(currentProteinTarget)),
+    currentCalorieTarget == null ? A.noTargets : null,
+  ].filter(Boolean).join(' · ');
+  const theme = p.theme === 'dark' ? P.themeDark : p.theme === 'light' ? P.themeLight : P.themeSystem;
+  const language = L.lang === 'ru' ? 'Русский' : 'English';
+  const appearanceSummary = [P.uiMode[p.uiMode], language, P.textSize[p.textSize || 'normal'], theme].join(' · ');
+  const fsSummary = fsStatus === 'connected' ? tx.fatsecretManual.connected : fsStatus === 'disconnected'
+    ? tx.fatsecretManual.disconnected : fsStatus === 'checking' ? A.checkingSource : fsStatus === 'unknown' ? A.unknownSource : A.sourceUnavailable;
+  const curatorSummary = data.curator ? [
+    A.curatorSince(data.curator.name, f.dmy(data.curator.diaryFrom ?? data.curator.linkedAt)),
+    data.curator.share.photos ? A.photosAllowed : A.photosHidden,
+  ].join(' · ') : A.noCurator;
+  const notify = withDefaults(p.notify);
+  const notificationSummary = session.mode !== 'cloud' ? A.localNotifications :
+    [
+      A.enabledNotifications(NOTIFY_KINDS.filter((kind) => notify[kind].on).length),
+      notify.weigh.on ? A.weighTime(notify.weigh.time) : null,
+      notify.diary.on ? A.diaryTime(notify.diary.time) : null,
+    ].filter(Boolean).join(' · ');
   const [birth, setBirth] = useState(f.dateInput(p.birthDate));
-  const [birthFormat, setBirthFormat] = useState(f);
-  if (f !== birthFormat) {
-    setBirthFormat(f);
+  const [birthSource, setBirthSource] = useState({ format: f, saved: p.birthDate });
+  if (f !== birthSource.format || p.birthDate !== birthSource.saved) {
+    setBirthSource({ format: f, saved: p.birthDate });
     setBirth(f.dateInput(p.birthDate));
   }
   const age = ageAt(p.birthDate, todayISO());
@@ -159,24 +213,26 @@ export function ProfileScreen({ openHand, openHelp, openWiki }: { openHand: () =
     setMsg({ text: P.backupImported(Object.keys(r.backup.data.days).length), ok: true });
   };
 
-  return (
-    <View>
-      <T size={22} bold>{P.title}</T>
-      <T muted size={13}>{session.mode === 'cloud' ? P.cloud(session.email || '') : session.mode === 'demo' ? P.demo : P.local}</T>
-      <Gap h={12} />
-
+  const helpCards = (
+    <>
       <HelpCard onOpen={openHelp} />
       <WikiCard onOpen={openWiki} />
       <FeedbackCard />
       <AboutCard />
       <OfferCard />
-
+    </>
+  );
+  const modeCard = (
+    <>
       <Card title={P.uiMode.title} accent={t.violet}>
         <Seg<UiMode> value={p.uiMode} onChange={(v) => set({ uiMode: v })} options={UI_MODES.map((m) => ({ v: m, label: P.uiMode[m] }))} testID="uiMode" />
         <Gap h={6} />
         <T muted size={12}>{p.uiMode === 'chill' ? P.uiMode.chillNote : p.uiMode === 'basic' ? P.uiMode.basicNote : P.uiMode.advancedNote}</T>
       </Card>
-
+    </>
+  );
+  const goals = (
+    <>
       <Card title={P.sexTitle} accent={t.amber}>
         <Seg<Sex> value={p.sex} onChange={(v) => set({ sex: v })} options={[{ v: 'male', label: P.male }, { v: 'female', label: P.female }]} testID="sex" />
         <Gap h={6} />
@@ -218,15 +274,18 @@ export function ProfileScreen({ openHand, openHelp, openWiki }: { openHand: () =
         <Seg<MeasureFreq> value={p.measureFreq} onChange={(v) => set({ measureFreq: v })} options={MEASURE_FREQS.map((k) => ({ v: k, label: tx.common.freq[k] }))} />
         <Gap h={8} />
         <T muted size={12}>{P.bmr}</T>
-        <Seg value={p.bmrFormula} onChange={(v) => set({ bmrFormula: v })} options={[{ v: 'mifflin', label: P.mifflin }, { v: 'lean', label: P.lean }]} />
+        <Seg fit={advanced} value={p.bmrFormula} onChange={(v) => set({ bmrFormula: v })} options={[{ v: 'mifflin', label: P.mifflin }, { v: 'lean', label: P.lean }]} />
         <Gap h={8} />
         <T muted size={12}>{P.diary}</T>
-        <Seg value={p.diaryWeights} onChange={(v) => set({ diaryWeights: v })} options={[{ v: 'raw', label: P.diaryRaw }, { v: 'cooked', label: P.diaryCooked }]} />
+        <Seg fit={advanced} value={p.diaryWeights} onChange={(v) => set({ diaryWeights: v })} options={[{ v: 'raw', label: P.diaryRaw }, { v: 'cooked', label: P.diaryCooked }]} />
       </Card>
 
       <ProposalCards />
       <GoalCard />
-
+    </>
+  );
+  const appearance = (
+    <>
       <Card title={tx.lang.title} accent={t.violet}>
         <LangSwitch testID="lang" />
         <Gap h={6} />
@@ -258,9 +317,13 @@ export function ProfileScreen({ openHand, openHelp, openWiki }: { openHand: () =
       <Card title={P.theme} accent={t.violet}>
         <Seg<ThemePref> value={p.theme} onChange={(v) => set({ theme: v })} options={[{ v: 'system', label: P.themeSystem }, { v: 'light', label: P.themeLight }, { v: 'dark', label: P.themeDark }]} testID="theme" />
       </Card>
-
+    </>
+  );
+  const sources = (
+    <>
       <Card title={P.sources} accent={t.green}>
-        <T size={13}>{P.srcFs}</T>
+        {advanced ? <T size={13}>{fsSummary}</T> : <T size={13}>{P.srcFs}</T>}
+        {advanced && openFatSecret ? <Btn small kind="link" title={A.manageSource} onPress={openFatSecret} testID="profileManageFatSecret" /> : null}
         <T size={13}>{P.srcWeight}</T>
         <T muted size={13}>{P.srcHealth}</T>
         <T muted size={13}>{P.srcGarmin}</T>
@@ -296,7 +359,10 @@ export function ProfileScreen({ openHand, openHelp, openWiki }: { openHand: () =
           <T muted size={13}>{P.handNone}</T>
         )}
       </Card>
-
+    </>
+  );
+  const curator = (
+    <>
       <Card title={P.curator} accent={t.blue}>
         {data.curator ? (
           <>
@@ -332,9 +398,10 @@ export function ProfileScreen({ openHand, openHelp, openWiki }: { openHand: () =
           </>
         )}
       </Card>
-
-      <NotifyCard />
-
+    </>
+  );
+  const account = (
+    <>
       <Card title={P.plan} accent={t.amber}>
         {data.curator && data.curator.premium !== false ? (
           <T size={13} color={t.green}>{tx.promo.premiumByCurator(data.curator.name)}</T>
@@ -368,10 +435,46 @@ export function ProfileScreen({ openHand, openHelp, openWiki }: { openHand: () =
         </Row>
         <Divider />
         <Row>
-          <Btn small title={P.toCurator} onPress={() => setRole('curator')} testID="toCurator" />
+          <Btn small title={P.toCurator} onPress={() => setRole('curator')} testID="toCurator"
+            style={advanced ? { maxWidth: '100%', flexShrink: 1 } : undefined} />
           <Btn small title={session.mode === 'demo' ? P.logoutDemo : P.logout} color={t.red} onPress={logout} />
         </Row>
       </Card>
+    </>
+  );
+
+  const groups: { id: Section; title: string; summary: string; body: React.ReactNode; keepMounted?: boolean }[] = [
+    { id: 'goals', title: A.goals, summary: goalsSummary, body: goals },
+    { id: 'appearance', title: A.appearance, summary: appearanceSummary, body: <>{modeCard}{appearance}</> },
+    { id: 'sources', title: P.sources, summary: fsSummary, body: sources },
+    { id: 'curator', title: A.curator, summary: curatorSummary, body: curator },
+    { id: 'notifications', title: tx.notify.title, summary: notificationSummary, body: <NotifyCard />, keepMounted: true },
+    { id: 'account', title: A.account, summary: A.version(APP_VERSION), body: <>{helpCards}{account}</> },
+  ];
+
+  return (
+    <View testID={advanced ? 'advancedProfile' : undefined}>
+      <T size={22} bold>{P.title}</T>
+      <T muted size={13}>{session.mode === 'cloud' ? P.cloud(session.email || '') : session.mode === 'demo' ? P.demo : P.local}</T>
+      <Gap h={12} />
+      {advanced ? groups.map(g => (
+        <ProfileSection key={g.id} title={g.title} summary={g.summary} testID={'profileSection-' + g.id}
+          open={section === g.id} keepMounted={g.keepMounted}
+          onToggle={() => setSection(current => current === g.id ? undefined : g.id)}>
+          {g.body}
+        </ProfileSection>
+      )) : (
+        <>
+          {helpCards}
+          {modeCard}
+          {goals}
+          {appearance}
+          {sources}
+          {curator}
+          <NotifyCard />
+          {account}
+        </>
+      )}
     </View>
   );
 }
