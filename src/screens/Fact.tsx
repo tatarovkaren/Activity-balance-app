@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { shiftDate, todayISO, type ISODate } from '../core/dates';
-import { KCAL_PER_KG } from '../core/energy';
+import { dayKcal, KCAL_PER_KG } from '../core/energy';
 import { goalForecast, PARAMS } from '../core/adaptive';
 import { useStore } from '../data/store';
 import { useDerived } from '../data/derived';
@@ -14,12 +14,14 @@ import { dayPlan, factLags, planForecast } from '../core/targets';
 import { factForecastText, planForecastText, planLine, planNotes } from '../ui/targets';
 import { DatePicker } from '../ui/DatePicker';
 import { useAdvanced } from '../ui/mode';
+import { DisclosureTrigger, InfoDisclosure } from '../ui/DayDisclosure';
 
 export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODate) => void }) {
   const t = useTheme();
   const L = useI18n();
   const { tx, f } = L;
   const F = tx.fact;
+  const A = F.compact;
   const D = tx.day;
   const { int } = f;
   const dm = f.dm;
@@ -37,9 +39,11 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
   const adv = useAdvanced();
   const [showExplanation, setShowExplanation] = useState(false);
 
+  const [details, setDetails] = useState<'breakdown' | 'chart' | 'excluded'>();
   const [calendarOpen, setCalendarOpen] = useState(false);
   const today = todayISO();
   const en = d.today;
+  const loggedIntake = dayKcal(days[sel]);
   const tg = plan.kind === 'ok' ? plan.targets : null;
   const mode = plan.kind === 'none' ? undefined : plan.setting.mode;
   const header = (
@@ -93,7 +97,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
         <Divider />
         <T size={13} bold={!!tg} color={tg ? t.text : t.muted}>{planLine(L, plan, true)}</T>
         {tg ? planNotes(L, tg).map((n, i) => <T key={i} size={12} color={n.warn ? t.amber : t.muted}>{n.text}</T>) : null}
-        {!en?.intake || adv ? <Divider /> : null}
+        {!en?.intake ? <Divider /> : null}
         {en ? (
           <>
             {!en.intake ? (
@@ -101,10 +105,6 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
                 {D.workout.expenditure}
                 <T bold mono>{int(en.total)}</T> {tx.common.kcal}
               </T>
-            ) : null}
-            {adv ? <T muted size={12}>{D.workout.breakdown(int(en.bmr), int(en.neat), int(en.train), int(en.tef))}</T> : null}
-            {adv && en.workoutStepsDeducted > 0 ? (
-              <T muted size={12}>{D.workout.stepsDeducted(int(en.workoutStepsDeducted), en.workoutStepsSource)}</T>
             ) : null}
           </>
         ) : (
@@ -114,41 +114,16 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
     </>
   );
 
-  if (!r) return <View>{header}{daily}<Card><T muted>{F.empty}</T></Card></View>;
-  const c = calibLine(L, r);
-  const relColor = r.reliability === 'high' ? t.green : r.reliability === 'low' ? t.amber : t.text;
-  const pts = r.series.filter((p) => p.E != null);
+  const c = r ? calibLine(L, r) : null;
+  const relColor = r?.reliability === 'high' ? t.green : r?.reliability === 'low' ? t.amber : t.text;
+  const pts = r?.series.filter((p) => p.E != null) || [];
 
-  return (
-    <View>
-      {header}
-      {daily}
-      <Card accent={t.amber}>
-        <T bold mono size={32} color={t.amber}>{c.main}</T>
-        <T muted size={13}>{c.sub}</T>
-        {adv ? (
-          <>
-            <Gap h={6} />
-            <T size={13}>{factLine(L, r)}</T>
-            <T size={13}>
-              {F.reliability}<T bold color={relColor}>{tx.common.reliability[r.reliability]}</T> · {reliabilityDetails(L, r)}
-            </T>
-          </>
-        ) : r.exclList.length ? (
-          <Note>{F.moreInAdvanced(r.exclList.length)}</Note>
-        ) : null}
-        {premiumLocked ? (
-          <>
-            <Gap h={6} />
-            <T muted size={12}>{F.premium}</T>
-          </>
-        ) : null}
-      </Card>
-
-      {adv && pts.length >= 7 ? (
+  const historyChart = r && pts.length >= 7 ? (
         <Card title={F.chartTitle(PARAMS.WIN)} accent={t.amber}>
           <Chart
             height={150}
+            compact
+            unit={tx.common.kcal}
             exportName={`${F.chartFile}-${sel}`}
             spec={{
               title: F.chartExport,
@@ -163,9 +138,9 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
             }}
           />
         </Card>
-      ) : null}
+  ) : null;
 
-      {adv ? (
+  const exclusions = r ? (
       <Card title={F.excluded} accent={t.red}>
         {r.exclList.length ? (
           r.exclList.map((x) => (
@@ -210,8 +185,9 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
           </>
         ) : null}
       </Card>
-      ) : null}
+  ) : null;
 
+  const forecast = (
       <Card
         title={pf ? tx.target.forecastTitle : F.goalTitle}
         accent={t.blue}
@@ -219,7 +195,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={F.howTitle}
-            accessibilityState={{ expanded: showExplanation }}
+            accessibilityState={{ expanded: showExplanation }} aria-expanded={showExplanation}
             hitSlop={6}
             testID="factForecastInfo"
             onPress={() => setShowExplanation(open => !open)}
@@ -236,7 +212,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
         {pf ? <T size={14}>{planForecastText(L, pf)}</T> : null}
         <T size={14}>{pf ? factForecastText(L, goal) : goalText(L, goal)}</T>
         {pf && factLags(pf, goal) ? <Note>{tx.target.lag}</Note> : null}
-        {r.trendW ? <T muted size={12}>{F.trendNow(f.num(r.trendW, 1), r.slope != null ? f.signed(r.slope * 7) : '')}</T> : null}
+        {r?.trendW ? <T muted size={12}>{F.trendNow(f.num(r.trendW, 1), r.slope != null ? f.signed(r.slope * 7) : '')}</T> : null}
         {showExplanation ? (
           <>
             <Divider />
@@ -245,6 +221,94 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
           </>
         ) : null}
       </Card>
+  );
+  const updateDetails = (section: typeof details) => setDetails(details === section ? undefined : section);
+  const kcal = (n: number) => `${int(n)} ${tx.common.kcal}`;
+  const showBalance = (spent: number, intake: number) => {
+    const v = spent - intake;
+    return v === 0 ? kcal(0) : v > 0 ? D.balance.deficit(int(v)) : D.balance.surplus(int(-v));
+  };
+  const week = d.week;
+  const line = (label: string, value: string, color?: string) => (
+    <Row gap={6} style={{ justifyContent: 'space-between' }}>
+      <T size={13} muted style={{ flexShrink: 1 }}>{label}</T>
+      <T size={13} bold color={color}>{value}</T>
+    </Row>
+  );
+  if (adv) return (
+    <View testID="advancedExpenditure">
+      {header}
+      <Card title={A.selectedDay} accent={t.amber}>
+        <T bold size={14}>{f.dmy(sel)}</T>
+        <Gap h={6} />
+        {line(A.intake, loggedIntake == null ? '—' : kcal(loggedIntake))}
+        {line(A.spent, en ? kcal(en.total) : '—')}
+        {line(A.balance, en?.intake ? showBalance(en.total, en.intake) : '—',
+          en?.intake ? balanceColor(t, mode, en.total - en.intake, en.total) : undefined)}
+        {!en ? <T muted size={12}>{D.workout.noEnergy}</T> : null}
+        {!loggedIntake ? <T muted size={12}>{A.noFood}</T> : null}
+      </Card>
+      <Card title={A.week} accent={t.green}>
+        <T muted size={12}>{A.coverage(week?.n ?? 0)}</T>
+        {week && week.n >= 3 ? <>
+          {line(A.intake, kcal(week.intake))}
+          {line(A.spent, kcal(week.total))}
+          {line(A.balance, showBalance(week.total, week.intake))}
+        </> : <T muted size={12}>{D.balance.weekEmpty}</T>}
+      </Card>
+      <Card title={A.weightEstimate} accent={t.amber}>
+        {r && c ? <>
+          <T bold mono size={25} color={t.amber}>{c.main}</T>
+          <T muted size={13}>{c.sub}</T>
+          <T size={13}>{F.reliability}<T bold color={relColor}>{tx.common.reliability[r.reliability]}</T></T>
+          <InfoDisclosure label={A.estimateInfo} testID="factEstimateInfo">
+            <T size={13}>{A.estimateMeaning}</T>
+            <T size={13}>{factLine(L, r)}</T>
+            <T muted size={12}>{reliabilityDetails(L, r)}</T>
+          </InfoDisclosure>
+          {premiumLocked ? <T muted size={12}>{F.premium}</T> : null}
+        </> : <T muted size={13}>{F.empty}</T>}
+      </Card>
+      <View testID="factForecastCard">{forecast}</View>
+      <Card title={A.details} accent={t.blue}>
+        <DisclosureTrigger title={A.breakdown} open={details === 'breakdown'} onPress={() => updateDetails('breakdown')} testID="factBreakdownToggle" />
+        {details === 'breakdown' ? (
+          <View testID="factBreakdown">
+            <T size={13} bold={!!tg} color={tg ? t.text : t.muted}>{planLine(L, plan, true)}</T>
+            {tg ? planNotes(L, tg).map((n, i) => <T key={i} size={12} color={n.warn ? t.amber : t.muted}>{n.text}</T>) : null}
+            {en ? <>
+              <T muted size={12}>{D.workout.breakdown(int(en.bmr), int(en.neat), int(en.train), int(en.tef))}</T>
+              {en.workoutStepsDeducted > 0 ? <T muted size={12}>{D.workout.stepsDeducted(int(en.workoutStepsDeducted), en.workoutStepsSource)}</T> : null}
+            </> : <T muted size={12}>{D.workout.noEnergy}</T>}
+            {week && week.n >= 3 ? <T muted size={12}>{A.weekPace(f.signed((week.intake - week.total) * 7 / KCAL_PER_KG))}</T> : null}
+          </View>
+        ) : null}
+        <DisclosureTrigger title={A.chart} open={details === 'chart'} onPress={() => updateDetails('chart')} testID="factHistoryToggle" />
+        {details === 'chart' ? (historyChart || <T muted size={12}>{A.chartEmpty}</T>) : null}
+        <DisclosureTrigger title={A.exclusions(r?.exclList.length ?? 0, r?.kept.length ?? 0)} open={details === 'excluded'}
+          onPress={() => updateDetails('excluded')} testID="factExclusionsToggle" />
+        {details === 'excluded' ? (exclusions || <T muted size={12}>{F.empty}</T>) : null}
+      </Card>
+    </View>
+  );
+  if (!r || !c) return <View>{header}{daily}<Card><T muted>{F.empty}</T></Card></View>;
+  return (
+    <View>
+      {header}
+      {daily}
+      <Card accent={t.amber}>
+        <T bold mono size={32} color={t.amber}>{c.main}</T>
+        <T muted size={13}>{c.sub}</T>
+        {r.exclList.length ? <Note>{F.moreInAdvanced(r.exclList.length)}</Note> : null}
+        {premiumLocked ? (
+          <>
+            <Gap h={6} />
+            <T muted size={12}>{F.premium}</T>
+          </>
+        ) : null}
+      </Card>
+
+      {forecast}
     </View>
   );
 }

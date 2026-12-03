@@ -420,6 +420,17 @@ export const en: Dict = {
   },
 
   fact: {
+    compact: {
+      selectedDay: 'Selected day', intake: 'Intake', spent: 'Expenditure', balance: 'Balance',
+      noFood: 'Log nutrition for this day to see the balance.',
+      week: '7-day average', coverage: (n) => `${n} of 7 days logged`,
+      weekPace: (pace) => `Weekly balance equivalent: ${pace} kg/wk.`,
+      weightEstimate: 'Weight-based estimate', estimateInfo: 'How the weight-based estimate is calculated',
+      estimateMeaning: 'This estimate uses nutrition and weight changes over time. It may differ from the selected day’s expenditure.',
+      details: 'Details', breakdown: 'Plan and expenditure breakdown', chart: 'Expenditure estimate history',
+      chartEmpty: 'Not enough days with an expenditure estimate to plot yet.',
+      exclusions: (excluded, kept) => `Excluded: ${excluded} · restored: ${kept}`,
+    },
     title: 'Actual burn',
     subtitle: (date) => `Refined from your weight every day · as of ${date}`,
     empty: 'Weight and calories for at least one day are needed. The quickest way is to import your weight history and a FatSecret export in the profile.',
@@ -476,6 +487,14 @@ export const en: Dict = {
   },
 
   charts: {
+    compact: {
+      period: 'Period', metric: 'Chart', all: 'All', single: 'Show selected chart', showAll: 'Show all charts',
+      lines: 'Lines', allLines: 'All measurements', download: 'Download', scrubInfo: 'How to read the exact value',
+      clearCursor: 'Clear chart value', exportFailed: 'Could not download the PNG. Try again.',
+      weightInfo: 'How the weight trend is calculated',
+      weightMethod: 'Dots are weigh-ins. The trend estimates the overall pace and excludes days marked unusual.',
+      trajectoryInfo: 'How expected and actual trends are compared', volumeInfo: 'How to read measurements',
+    },
     title: 'Charts',
     subtitle: 'Progress over a period · export any chart to PNG or PDF',
     scale: { week: 'Week', month: 'Month', '3m': '3 mo', all: 'All', custom: 'Custom' },
