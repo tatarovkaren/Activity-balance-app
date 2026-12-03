@@ -3,7 +3,7 @@
 
 import { clampWorkoutGoal } from '../core/workouts';
 import React, { useEffect, useMemo, useState } from 'react';
-import { AppState, useWindowDimensions, View } from 'react-native';
+import { AppState, Pressable, View } from 'react-native';
 import { dayDiff, isISODate, shiftDate, todayISO, type ISODate } from '../core/dates';
 import { adaptiveTDEE, goalForecast, type AdaptiveResult } from '../core/adaptive';
 import { demoClients } from '../core/demo';
@@ -20,7 +20,7 @@ import {
   myCuratorAccount,
   proposeGoal,
 } from '../data/cloud';
-import type { CuratorAccount } from '../core/promo';
+import { REFERRAL, type CuratorAccount } from '../core/promo';
 import { PromoPanel, PromoSidebar, type PromoActions } from './Promo';
 import { dayPlan, GOAL_MODES, validateSetting, type DayPlan, type GoalMode } from '../core/targets';
 import { historyLine, planLine, settingErrorText } from '../ui/targets';
@@ -28,7 +28,8 @@ import { Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, TextField, Fields
 import { useTheme } from '../ui/theme';
 import { goalShort, reasonText } from '../ui/format';
 import { errorText, useI18n, type I18n } from '../i18n';
-import { DatePicker } from '../ui/DatePicker';
+import { CalendarIcon, DatePicker } from '../ui/DatePicker';
+import { DisclosureTrigger, InfoDisclosure } from '../ui/DayDisclosure';
 import { DiaryCharts } from './Charts';
 import { CuratorAdvice } from './Advice';
 import { CuratorDailyReport } from './CuratorDailyReport';
@@ -43,6 +44,7 @@ interface ClientRow {
   r: AdaptiveResult | null;
   status: { text: string; tone: 'ok' | 'warn' | 'muted' };
   weight?: number;
+  weightDate?: ISODate;
   goal: string;
   plan: DayPlan;
 }
@@ -67,13 +69,12 @@ function statusOf(L: I18n, days: DayMap, today: ISODate): ClientRow['status'] {
   return { text: S.filled, tone: 'ok' };
 }
 
-export function CuratorScreen() {
+export function CuratorScreen({ onViewChange }: { onViewChange: (opened: boolean) => void }) {
   const t = useTheme();
   const L = useI18n();
   const { tx, f } = L;
   const C = tx.curator;
-  const { width } = useWindowDimensions();
-  const wide = width >= 900;
+  const A = C.compact;
   const { session, data, setRole, logout, createCuratorAccount, setCuratorPlan, endReferral } = useStore();
   const cloud = session.mode === 'cloud';
   const today = todayISO();
@@ -81,7 +82,11 @@ export function CuratorScreen() {
   const [err, setErr] = useState('');
   const [reportDate, setReportDate] = useState<{ id: string; date: ISODate }>();
   const [showAllReports, setShowAllReports] = useState(false);
-  const [selId, setSelId] = useState<string | null>(null);
+  const [selId, setSelId] = useState<string>();
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [showInvite, setShowInvite] = useState(false);
+  const [showTools, setShowTools] = useState(false);
+  const [lastAction, setLastAction] = useState('');
   const [demoComments, setDemoComments] = useState<Record<string, DayComment[]>>({});
   const [cloudAcc, setCloudAcc] = useState<CuratorAccount | undefined>(undefined);
   const [reload, setReload] = useState(0);
@@ -103,10 +108,10 @@ export function CuratorScreen() {
         setErr(errorText(L, e));
       });
     Promise.all([myCuratorAccount(), curatorReferrals().catch(() => [])])
-      .then(([a, refs]) =>
-        setCloudAcc(a ? { surname: a.surname, displayName: a.display_name, code: a.invite_code, plan: a.plan, createdAt: today, referrals: refs } : undefined),
-      )
-      .catch((e) => setPromoErr(errorText(L, e)));
+      .then(([a, refs]) => {
+        if (current) setCloudAcc(a ? { surname: a.surname, displayName: a.display_name, code: a.invite_code, plan: a.plan, createdAt: today, referrals: refs } : undefined);
+      })
+      .catch((e) => { if (current) setPromoErr(errorText(L, e)); });
     return () => { current = false; };
   }, [cloud, today, L, reload]);
 
@@ -141,7 +146,8 @@ export function CuratorScreen() {
           setReload((n) => n + 1);
         },
         end: async (id, how) => {
-          await endCuratorLink(id, how).catch((e) => setPromoErr(errorText(L, e)));
+          await endCuratorLink(id, how);
+          setRaw(current => current.filter(client => client.id !== id));
           setReload((n) => n + 1);
         },
       }
@@ -152,163 +158,137 @@ export function CuratorScreen() {
       clientData.map((c) => {
         const r = adaptiveTDEE(today, { profile: c.profile, days: c.days }, {});
         let weight: number | undefined;
-        for (let i = 0; i < 14 && !weight; i++) weight = c.days[shiftDate(today, -i)]?.weight;
+        let weightDate: ISODate | undefined;
+        for (let i = 0; i < 14 && !weight; i++) {
+          const date = shiftDate(today, -i);
+          const candidate = c.days[date]?.weight;
+          if (candidate != null && candidate > 0) { weight = candidate; weightDate = date; }
+        }
         const g = goalForecast(r, today, c.profile.goalWeightKg, weight);
-        return { ...c, r, weight, status: statusOf(L, c.days, today), goal: goalShort(L, g), plan: dayPlan(c.profile, c.days, {}, today) };
+        return { ...c, r, weight, weightDate, status: statusOf(L, c.days, today), goal: goalShort(L, g), plan: dayPlan(c.profile, c.days, {}, today) };
       }),
     [clientData, today, L],
   );
-  const attention = rows.filter((r) => r.status.tone === 'warn' || r.r?.reliability === 'low').length;
-  const sel = rows.find((r) => r.id === selId) || rows[0];
+  const needsAttention = (c: ClientRow) => c.status.tone === 'warn' || c.r?.reliability === 'low';
+  const attention = rows.filter(needsAttention).length;
+  const ordered = [...rows].sort((a, b) => Number(needsAttention(b)) - Number(needsAttention(a)));
+  const sel = rows.find(r => r.id === selId);
+  const canEndCoaching = !!sel && (cloud || !!acc?.referrals.some(r => r.id === sel.id && r.status === 'active'));
 
   const reports = useMemo(() => clientData.flatMap(client => Object.entries(client.days)
-    .flatMap(([date, day]) => day.reportSentAt ? [{ id: client.id, name: client.name, date, sentAt: day.reportSentAt }] : []))
+    .flatMap(([date, day]) => isISODate(date) && day.reportSentAt && Number.isFinite(day.reportSentAt)
+      ? [{ id: client.id, name: client.name, date, sentAt: day.reportSentAt }] : []))
     .sort((a, b) => b.sentAt - a.sentAt), [clientData]);
-  const openReport = (id: string, date: ISODate) => {
+  const sentTime = useMemo(() => new Intl.DateTimeFormat(L.lang === 'ru' ? 'ru-RU' : 'en-GB', {
+    day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  }), [L.lang]);
+  const openClient = (id: string, date?: ISODate) => {
+    onViewChange(true);
+    setLastAction('');
     setSelId(id);
-    setReportDate({ id, date });
-    if (typeof document !== 'undefined') {
-      requestAnimationFrame(() => document.getElementById('curator-client-report')?.scrollIntoView({ block: 'start' }));
-    }
+    setReportDate(date ? { id, date } : undefined);
+    setDetailOpen(true);
   };
-  const cols = C.cols;
-
-  const sidebar = (
-    <View style={{ width: wide ? 200 : '100%', paddingRight: wide ? 16 : 0, marginBottom: 12 }}>
-      <T bold size={16}>{C.brand(tx.app.name)}</T>
-      <Gap />
-      {C.menu.map((x, i) => (
-        <T key={x} size={14} color={i === 0 ? t.amber : t.muted} style={{ paddingVertical: 4 }}>{x}</T>
-      ))}
-      <Gap />
-      <PromoSidebar acc={acc} />
-      <Gap />
-      {cloud ? (
-        <>
-          <Btn small title={C.refresh} onPress={() => { setErr(''); setReload((n) => n + 1); }} testID="curatorRefresh" />
-          <Gap h={6} />
-        </>
-      ) : null}
-      <Btn small title={C.myDiary} onPress={() => setRole('client')} />
-      <Gap h={6} />
-      <Btn small title={C.logout} color={t.red} onPress={logout} />
-    </View>
-  );
+  const back = () => {
+    setDetailOpen(false);
+    onViewChange(false);
+  };
+  const end = async (how: 'ended' | 'removed') => {
+    if (!sel || !canEndCoaching) return;
+    await promoActions.end(sel.id, how);
+    setLastAction(A.updated(sel.name));
+    back();
+  };
 
   return (
-    <View style={{ flexDirection: wide ? 'row' : 'column' }}>
-      {sidebar}
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <View>
-            <T size={22} bold>{C.title}</T>
-            <T muted size={13}>
-              {tx.day.title(f.dmy(today), f.weekday(today))}
-              {session.mode !== 'cloud' ? C.demoData : ''}
-            </T>
-          </View>
-          <T size={13} color={attention ? t.amber : t.green}>{C.summary(rows.length - attention, rows.length, attention)}</T>
-        </Row>
+    <View testID="curatorWorkspace">
+      <View testID="curatorDashboard" style={{ display: detailOpen && sel ? 'none' : 'flex' }}>
+        <T size={22} bold>{C.title}</T>
+        <T muted size={13}>
+          {tx.day.title(f.dmy(today), f.weekday(today))}
+          {session.mode !== 'cloud' ? C.demoData : ''}
+        </T>
+        <T size={13} color={attention ? t.amber : t.green}>{C.summary(rows.length - attention, rows.length, attention)}</T>
         {err ? <Note color={t.red}>{err}</Note> : null}
-        <Gap />
-        {reports.length ? (
-          <Card title={C.receivedReports} accent={t.teal}>
-            {(showAllReports ? reports : reports.slice(0, 5)).map(report => (
-              <View key={report.id + ':' + report.date} style={{ marginBottom: 6 }}>
-                <Btn kind="link" title={C.receivedReport(report.name, f.dmy(report.date))}
-                  testID={'curatorReceived-' + report.date}
-                  onPress={() => openReport(report.id, report.date)} />
-              </View>
-            ))}
-            {reports.length > 5 ? <Btn small title={showAllReports ? C.fewerReports : C.allReports}
-              onPress={() => setShowAllReports(open => !open)} /> : null}
-          </Card>
-        ) : null}
-        <Card style={{ padding: 0 }}>
-          {width < 1200 ? rows.map((c) => {
-            const on = sel?.id === c.id;
-            const rel = c.r?.reliability;
-            const values = [
-              c.status.text,
-              (c.weight ? f.num(c.weight) : '—') + ' · ' + (c.r?.slope != null ? f.signed(c.r.slope * 7) : '—'),
-              (c.r?.E != null ? f.int(c.r.E) : '—') + (c.r && c.r.alpha === 0 ? C.formula : ''),
-              rel ? tx.common.reliability[rel] : '—',
-              c.plan.kind === 'ok' ? f.int(c.plan.targets.kcal) + ' · ' + tx.target.modeLower[c.plan.targets.mode] : '—',
-              c.goal,
-            ];
-            return (
-              <View key={c.id} testID="curatorClientCard" style={{ padding: 12, borderBottomWidth: 1, borderColor: t.line, backgroundColor: on ? t.amber + '14' : 'transparent' }}>
-                <T bold size={16} onPress={() => setSelId(c.id)} style={{ textDecorationLine: 'underline' }}>
-                  <T color={c.status.tone === 'warn' ? t.amber : t.green}>● </T>{c.name}
-                </T>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 }}>
-                  {values.map((value, i) => (
-                    <View key={i} style={{ width: '50%', minWidth: 0, paddingRight: 8, paddingBottom: 8 }}>
-                      <T muted size={11}>{cols[i + 1]}</T>
-                      <T size={14} color={i === 0 && c.status.tone === 'warn' ? t.amber : i === 3 && rel === 'low' ? t.amber : i === 3 && rel === 'high' ? t.green : t.text}>{value}</T>
-                    </View>
-                  ))}
-                </View>
-              </View>
-            );
-          }) : (
-          <View>
-            <View style={{ width: '100%' }}>
-              <View style={{ flexDirection: 'row', paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1, borderColor: t.line }}>
-                {cols.map((c, i) => (
-                  <T key={c} muted size={11} style={{ flex: i === 0 ? 1.2 : 1, letterSpacing: 0.8 }}>{c.toUpperCase()}</T>
-                ))}
-              </View>
-              {rows.map((c) => {
-                const on = sel?.id === c.id;
-                const toneC = c.status.tone === 'ok' ? t.text : c.status.tone === 'warn' ? t.amber : t.muted;
-                const rel = c.r?.reliability;
-                return (
-                  <View key={c.id} style={{ flexDirection: 'row', paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1, borderColor: t.line, backgroundColor: on ? t.amber + '14' : 'transparent' }}>
-                    <T size={14} style={{ flex: 1.2 }} bold={on}>
-                      <T color={c.status.tone === 'warn' ? t.amber : t.green}>● </T>
-                      <T onPress={() => setSelId(c.id)} style={{ textDecorationLine: 'underline' }}>{c.name}</T>
-                    </T>
-                    <T size={13} color={toneC} style={{ flex: 1 }}>{c.status.text}</T>
-                    <T mono size={13} style={{ flex: 1 }}>{c.weight ? f.num(c.weight) : '—'} · {c.r?.slope != null ? f.signed(c.r.slope * 7) : '—'}</T>
-                    <T mono size={13} style={{ flex: 1 }}>
-                      {c.r?.E != null ? f.int(c.r.E) : '—'}
-                      {c.r && c.r.alpha === 0 ? <T muted size={11}>{C.formula}</T> : null}
-                    </T>
-                    <T size={13} style={{ flex: 1 }} color={rel === 'high' ? t.green : rel === 'low' ? t.amber : t.text}>{rel ? tx.common.reliability[rel] : '—'}</T>
-                    <T mono size={13} style={{ flex: 1 }} muted={c.plan.kind !== 'ok'}>
-                      {c.plan.kind === 'ok' ? f.int(c.plan.targets.kcal) + ' · ' + tx.target.modeLower[c.plan.targets.mode] : '—'}
-                    </T>
-                    <T size={13} style={{ flex: 1 }} muted={c.goal === '—'}>{c.goal}</T>
-                  </View>
-                );
-              })}
-            </View>
-          </View>
-          )}
+        {lastAction ? <Note color={t.green}>{lastAction}</Note> : null}
+        <Row>
+          <DisclosureTrigger title={A.invite} open={showInvite} onPress={() => setShowInvite(v => !v)} testID="curatorInviteToggle" />
+          <DisclosureTrigger title={A.menu} open={showTools} onPress={() => setShowTools(v => !v)} testID="curatorToolsToggle" />
+        </Row>
+        {showTools ? <Card title={A.menu}>
+          <PromoSidebar acc={acc} />
+          <Gap h={6} />
+          {cloud ? <Btn small title={C.refresh} onPress={() => { setErr(''); setReload(n => n + 1); }}
+            style={{ maxWidth: '100%' }} testID="curatorRefresh" /> : null}
+          <Gap h={6} />
+          <Row>
+            <Btn small title={C.myDiary} onPress={() => setRole('client')} testID="curatorMyDiary" />
+            <Btn small title={C.logout} color={t.red} onPress={logout} />
+          </Row>
+        </Card> : null}
+        {showInvite ? <View testID="promoPanel">
+          <PromoPanel acc={acc} actions={promoActions} err={promoErr} manageInClient />
+        </View> : null}
+
+        <Card title={C.receivedReports} accent={t.teal}>
+          {!reports.length ? <T muted size={13}>{A.emptyReports}</T> : null}
+          {(showAllReports ? reports : reports.slice(0, 5)).map(report => (
+            <Pressable key={report.id + ':' + report.date} accessibilityRole="button"
+              accessibilityLabel={C.receivedReport(report.name, f.dmy(report.date))}
+              testID={'curatorReceived-' + report.date}
+              onPress={() => openClient(report.id, report.date)}
+              style={({ pressed }) => ({ paddingVertical: 8, borderBottomWidth: 1, borderColor: t.line, opacity: pressed ? .7 : 1 })}>
+              <T bold size={14}>{report.name}</T>
+              <T size={13}>{A.reportFor(f.dmy(report.date))}</T>
+              <T muted size={12}>{A.sentAt(sentTime.format(new Date(report.sentAt)))}</T>
+            </Pressable>
+          ))}
+          {reports.length > 5 ? <Btn small title={showAllReports ? C.fewerReports : C.allReports}
+            onPress={() => setShowAllReports(open => !open)} style={{ maxWidth: '100%' }} /> : null}
         </Card>
 
-        {sel ? (
-          <View nativeID="curator-client-report">
-            <ClientDay key={sel.id} c={sel} today={today} cloud={cloud} reload={reload}
-              reportDate={reportDate?.id === sel.id ? reportDate.date : undefined}
-              onDate={(date) => setReportDate({ id: sel.id, date })}
-              demoComments={demoComments[sel.id] || []} onDemoComment={(entry) => {
-                setDemoComments((cur) => ({ ...cur, [sel.id]: [...(cur[sel.id] || []), entry] }));
-              }}
-            />
-          </View>
-        ) : null}
-
-        <View testID="promoPanel">
-          <PromoPanel acc={acc} actions={promoActions} err={promoErr} />
-        </View>
+        <T bold size={15} style={{ marginBottom: 6 }}>{A.clientList}</T>
+        {!ordered.length ? <Card><T muted size={13}>{A.emptyClients}</T></Card> : null}
+        {ordered.map((c, idx) => {
+          const warn = needsAttention(c);
+          const on = selId === c.id;
+          const reason = c.status.tone === 'warn' ? c.status.text : c.r?.reliability === 'low' ? A.lowReliability : c.status.text;
+          return <View key={c.id} testID="curatorClientCard">
+            {(idx === 0 || needsAttention(ordered[idx - 1]) !== warn) ? <T muted size={12} style={{ marginBottom: 6 }}>{warn ? A.attention : A.otherClients}</T> : null}
+            <Pressable accessibilityRole="button" accessibilityLabel={A.openClient(c.name)}
+              testID={'curatorOpenClient-' + c.id} onPress={() => openClient(c.id)}
+              style={({ pressed }) => ({
+                minHeight: 48, marginBottom: 8, padding: 10, borderWidth: 1, borderRadius: 12,
+                borderColor: on ? t.amber : t.line, backgroundColor: on ? t.amber + '14' : t.card,
+                opacity: pressed ? .7 : 1,
+              })}>
+              <T bold size={15}>{c.name}</T>
+              <T size={13} color={warn ? t.amber : t.muted}>{reason}</T>
+              {c.weight != null && c.weightDate ? <T muted size={12}>{A.lastWeighIn(f.num(c.weight, 2), f.dm(c.weightDate))}</T> : null}
+            </Pressable>
+          </View>;
+        })}
       </View>
+
+      {detailOpen && sel ? (
+        <View testID="curatorClientDetail">
+          <Btn kind="link" title={A.back} onPress={back} testID="curatorBackToClients" />
+          <Gap h={8} />
+          <ClientDay key={sel.id} c={sel} today={today} cloud={cloud} reload={reload}
+            reportDate={reportDate?.id === sel.id ? reportDate.date : undefined}
+            formatSentAt={ms => sentTime.format(new Date(ms))} onEnd={canEndCoaching ? end : undefined}
+            onDate={(date) => setReportDate({ id: sel.id, date })}
+            demoComments={demoComments[sel.id] || []} onDemoComment={(entry) => {
+              setDemoComments((cur) => ({ ...cur, [sel.id]: [...(cur[sel.id] || []), entry] }));
+            }}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }
 
-function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, onDemoComment }: {
+function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, onDemoComment, formatSentAt, onEnd }: {
   c: ClientRow;
   today: ISODate;
   cloud: boolean;
@@ -317,16 +297,22 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
   onDate: (date: ISODate) => void;
   demoComments: DayComment[];
   onDemoComment: (entry: DayComment) => void;
+  formatSentAt: (ms: number) => string;
+  onEnd?: (how: 'ended' | 'removed') => Promise<void>;
 }) {
   const t = useTheme();
   const L = useI18n();
   const { tx, f } = L;
   const C = tx.curator;
   const R = C.daily;
+  const A = C.compact;
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const [showCharts, setShowCharts] = useState(false);
+  const [showDynamics, setShowDynamics] = useState(false);
+  const [showManagement, setShowManagement] = useState(false);
+  const [endChoice, setEndChoice] = useState<'ended' | 'removed'>();
+  const [ending, setEnding] = useState(false);
+  const [endError, setEndError] = useState<string>();
   const [panel, setPanel] = useState<'comment' | 'proposal' | null>(null);
-  const [showHistory, setShowHistory] = useState(false);
   const [drafts, setDrafts] = useState<Record<ISODate, string>>({});
   const [loaded, setLoaded] = useState<Record<ISODate, DayComment[]>>({});
   const [saving, setSaving] = useState(false);
@@ -336,7 +322,7 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
   const latest = dates[dates.length - 1] ?? today;
   const d = reportDate ?? latest;
   const e = c.days[d];
-  const historyPlan = showHistory && e && d !== today ? dayPlan(c.profile, c.days, {}, d) : c.plan;
+  const historyPlan = showDynamics && e && d !== today ? dayPlan(c.profile, c.days, {}, d) : c.plan;
   const comments = cloud ? loaded[d] || [] : demoComments.filter((x) => x.date === d);
   const comment = drafts[d] || '';
 
@@ -374,66 +360,106 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
     }
   };
 
+  const confirmEnd = async () => {
+    if (!onEnd || !endChoice || ending) return;
+    setEnding(true);
+    setEndError(undefined);
+    try {
+      await onEnd(endChoice);
+      setEndChoice(undefined);
+    } catch (err) {
+      setEndError(errorText(L, err));
+    } finally {
+      setEnding(false);
+    }
+  };
+
   return (
-    <Card title={C.dayTitle(c.name, f.dm(/^\d{4}-\d{2}-\d{2}$/.test(d) ? d : latest))} accent={t.amber}>
-      <Btn title={C.pickReportDate(f.dmy(d))} onPress={() => setCalendarOpen(true)} testID="curatorDiaryDate" />
-      <DatePicker visible={calendarOpen} value={isISODate(d) && d <= today ? d : today} max={today}
-        marked={date => !!c.days[date]} onPick={onDate} onClose={() => setCalendarOpen(false)} />
-      <Gap h={8} />
-      {e?.reportSentAt ? <Note color={t.teal}>{C.reportReceived}</Note> : null}
-      {e ? <CuratorDailyReport date={d} entry={e} days={c.days} profile={c.profile}
-        todayPlan={d === today ? c.plan : undefined} todayTrend={d === today ? c.r : undefined} /> : <T muted size={13}>{C.diaryDateMissing}</T>}
-      {e && (comments.length > 0 || readError === d) ? (
-        <View testID="curatorDayComments">
-          <Divider />
-          <T size={13} bold>{R.coachComments}</T>
-          {readError === d ? <Note color={t.amber}>{R.commentReadError}</Note> : null}
-          {comments.map((x) => <T key={x.id} size={13} color={t.violet}>{C.you(x.text)}</T>)}
-        </View>
-      ) : null}
-      <Divider />
-      <Fields>
-        {e ? <Btn title={C.commentPh} kind="solid" testID="curatorCommentToggle"
-          onPress={() => setPanel((cur) => cur === 'comment' ? null : 'comment')} /> : null}
-        <Btn title={C.proposeTitle} testID="curatorProposalToggle"
-          onPress={() => setPanel((cur) => cur === 'proposal' ? null : 'proposal')} />
-      </Fields>
-      {e && panel === 'comment' ? (
-        <>
-          <Gap h={8} />
-          <T muted size={12}>{R.commentDestination(f.dmy(d))}</T>
-          <Fields>
-            <TextField value={comment} onChange={(value) => setDrafts((cur) => ({ ...cur, [d]: value }))}
-              placeholder={C.commentPh} testID="curatorCommentInput" />
+    <>
+      <Card accent={t.amber}>
+        <Row style={{ flexWrap: 'nowrap', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <T bold size={19}>{c.name}</T>
+            <T muted size={13} testID="curatorActiveReportDate">{A.reportFor(f.dmy(d))}</T>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel={C.pickReportDate(f.dmy(d))}
+            onPress={() => setCalendarOpen(true)} testID="curatorDiaryDate"
+            style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10,
+              borderColor: t.line, borderWidth: 1, backgroundColor: t.input }}>
+            <CalendarIcon color={t.text} />
+          </Pressable>
+        </Row>
+        <DatePicker visible={calendarOpen} value={isISODate(d) && d <= today ? d : today} max={today}
+          marked={date => !!c.days[date]} onPick={onDate} onClose={() => setCalendarOpen(false)} />
+        {e?.reportSentAt && Number.isFinite(e.reportSentAt) ? <T muted size={12}>{A.sentAt(formatSentAt(e.reportSentAt))}</T> : null}
+        {e ? <DisclosureTrigger title={C.commentPh} open={panel === 'comment'} testID="curatorCommentToggle"
+          onPress={() => setPanel(cur => cur === 'comment' ? null : 'comment')} /> : null}
+        {e && panel === 'comment' ? (
+          <>
+            <T muted size={12}>{R.commentDestination(f.dmy(d))}</T>
+            <TextField value={comment} onChange={(value) => setDrafts(cur => ({ ...cur, [d]: value }))}
+              placeholder={C.commentPh} testID="curatorCommentInput" multiline />
             <Btn small title={C.send} disabled={saving || !comment.trim()} onPress={sendComment} testID="curatorCommentSend" />
-          </Fields>
-          {sendError?.date === d ? <Note color={t.red}>{sendError.text}</Note> : null}
-        </>
-      ) : null}
-      <View style={{ display: panel === 'proposal' ? 'flex' : 'none' }}><ProposeGoal c={c} /></View>
-      <Gap h={10} />
-      <Btn small kind="link" title={R.history} onPress={() => setShowHistory((cur) => !cur)} />
-      {showHistory ? (
-        <>
-          <Gap h={6} />
-          {c.r?.exclList.length ? (
-            <T muted size={12}>{C.excluded(c.r.exclList.map((x) => `${f.dm(x.d)} ${reasonText(L, x.why)}${x.auto ? C.autoMark : ''}`).join(', '))}</T>
-          ) : null}
-          <T size={13} bold={historyPlan.kind === 'ok'}>{historyPlan.kind === 'none' ? C.goalNone : planLine(L, historyPlan, true)}</T>
-          {c.profile.goals?.length ? (
-            <T muted size={12}>{C.goalHistory([...c.profile.goals].reverse().slice(0, 6).map((g) => historyLine(L, g)).join('; '))}</T>
-          ) : null}
-        </>
-      ) : null}
-      <Btn small title={showCharts ? C.hideClientCharts : C.showClientCharts}
-        onPress={() => setShowCharts(open => !open)} testID="curatorChartsToggle" />
-      {showCharts ? (
-        <View testID="curatorClientCharts" style={{ marginTop: 8 }}>
-          <DiaryCharts sel={today} profile={c.profile} days={c.days} keep={NO_OVERRIDES} advanced />
-        </View>
-      ) : null}
-      <CuratorAdvice id={c.id} profile={c.profile} days={c.days} />
-    </Card>
+            {sendError?.date === d ? <Note color={t.red}>{sendError.text}</Note> : null}
+          </>
+        ) : null}
+        {e && (comments.length > 0 || readError === d) ? (
+          <View testID="curatorDayComments">
+            <Divider />
+            <T size={13} bold>{R.coachComments}</T>
+            {readError === d ? <Note color={t.amber}>{R.commentReadError}</Note> : null}
+            {comments.map(x => <T key={x.id} size={13} color={t.violet}>{C.you(x.text)}</T>)}
+          </View>
+        ) : null}
+        {e ? <CuratorDailyReport date={d} entry={e} days={c.days} profile={c.profile}
+          todayPlan={d === today ? c.plan : undefined} todayTrend={d === today ? c.r : undefined} /> : <T muted size={13}>{C.diaryDateMissing}</T>}
+      </Card>
+
+      <Card accent={t.blue}>
+        <DisclosureTrigger title={A.dynamics} open={showDynamics} onPress={() => setShowDynamics(v => !v)} testID="curatorChartsToggle" />
+        {showDynamics ? (
+          <View testID="curatorClientCharts">
+            {c.weight != null && c.weightDate ? <T size={13}>{A.lastWeighIn(f.num(c.weight, 2), f.dm(c.weightDate))}</T> : null}
+            <T size={13}>{A.goalForecast(c.goal)}</T>
+            <T size={13} bold={historyPlan.kind === 'ok'}>{historyPlan.kind === 'none' ? C.goalNone : planLine(L, historyPlan, true)}</T>
+            {c.profile.goals?.length ? <T muted size={12}>{C.goalHistory([...c.profile.goals].reverse().slice(0, 6).map(g => historyLine(L, g)).join('; '))}</T> : null}
+            <InfoDisclosure label={A.analysisInfo} testID="curatorAnalysisInfo">
+              {c.r?.reliability ? <T muted size={12}>{C.cols[4]}: {tx.common.reliability[c.r.reliability]}</T> : null}
+              {c.r?.E != null ? <T muted size={12}>{C.cols[3]}: {f.int(c.r.E)} {tx.common.kcal}{c.r.alpha === 0 ? C.formula : ''}</T> : null}
+              {c.r?.exclList.length ? <T muted size={12}>{C.excluded(c.r.exclList.map(x => `${f.dm(x.d)} ${reasonText(L, x.why)}${x.auto ? C.autoMark : ''}`).join(', '))}</T> : null}
+            </InfoDisclosure>
+            <DiaryCharts sel={today} profile={c.profile} days={c.days} keep={NO_OVERRIDES} advanced compact />
+          </View>
+        ) : null}
+      </Card>
+
+      <Card accent={t.violet}>
+        <DisclosureTrigger title={C.proposeTitle} open={panel === 'proposal'} testID="curatorProposalToggle"
+          onPress={() => setPanel(cur => cur === 'proposal' ? null : 'proposal')} />
+        <View style={{ display: panel === 'proposal' ? 'flex' : 'none' }}><ProposeGoal c={c} /></View>
+        <CuratorAdvice id={c.id} profile={c.profile} days={c.days} />
+        {onEnd ? <DisclosureTrigger title={A.manage} open={showManagement}
+          onPress={() => { if (!ending) { setShowManagement(v => !v); setEndChoice(undefined); setEndError(undefined); } }}
+          testID="curatorManageToggle" /> : null}
+        {onEnd && showManagement ? (
+          <>
+            {endChoice ? <>
+              <Note>{endChoice === 'ended' ? A.confirmEnd(c.name, REFERRAL.discountPct, REFERRAL.months) : A.confirmUnlink(c.name)}</Note>
+              <Gap h={6} />
+              <Row>
+                <Btn small kind="solid" color={t.red} title={A.confirm} disabled={ending} onPress={confirmEnd} testID="curatorManageConfirm" />
+                <Btn small title={tx.common.cancel} disabled={ending} onPress={() => { setEndChoice(undefined); setEndError(undefined); }} testID="curatorManageCancel" />
+              </Row>
+            </> : <Row>
+              <Btn small title={tx.curatorPromo.end} onPress={() => setEndChoice('ended')} testID="curatorManageEnd"
+                style={{ maxWidth: '100%', flexShrink: 1 }} />
+              <Btn small title={tx.curatorPromo.remove} onPress={() => setEndChoice('removed')} testID="curatorManageUnlink" />
+            </Row>}
+            {endError ? <Note color={t.red}>{endError}</Note> : null}
+          </>
+        ) : null}
+      </Card>
+    </>
   );
 }
 

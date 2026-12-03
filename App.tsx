@@ -51,6 +51,13 @@ function Shell() {
   const [photoMeal, setPhotoMeal] = useState<MealSlot>();
   const [legal, closeLegal] = useLegalRoute();
   const scroll = useRef<ScrollViewInstance>(null);
+  const scrollY = useRef(0);
+  const curatorBackY = useRef(0);
+  const curatorViewChange = (opened: boolean) => {
+    if (opened) curatorBackY.current = scrollY.current;
+    const y = opened ? 0 : curatorBackY.current;
+    requestAnimationFrame(() => requestAnimationFrame(() => scroll.current?.scrollTo({ y, animated: false })));
+  };
   const update = useUpdateAvailable();
   // новый экран открывается сверху (иначе «Помощь» из профиля откроется посередине)
   useEffect(() => {
@@ -118,13 +125,13 @@ function Shell() {
           </View>
         </Pressable>
       ) : null}
-      <ScrollView ref={scroll} contentContainerStyle={{ padding: 16, paddingBottom: 112, width: '100%', maxWidth: maxW, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scroll} onScroll={e => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={16} contentContainerStyle={{ padding: 16, paddingBottom: 112, width: '100%', maxWidth: maxW, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
         {legal ? (
           <LegalView doc={legal} onClose={closeLegal} />
         ) : session.mode === 'none' ? (
           <LoginScreen />
         ) : curator ? (
-          <CuratorScreen />
+          <CuratorScreen key={session.userId} onViewChange={curatorViewChange} />
         ) : onboarding ? (
           <OnboardingScreen />
         ) : (
