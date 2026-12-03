@@ -311,12 +311,14 @@ export function Seg<V extends string>({
   onChange,
   color,
   testID,
+  fit = false,
 }: {
   options: { v: V; label: string }[];
   value: V | undefined;
   onChange: (v: V) => void;
   color?: string;
   testID?: string;
+  fit?: boolean;
 }) {
   const t = useTheme();
   const fs = useFs();
@@ -331,7 +333,7 @@ export function Seg<V extends string>({
             onPress={() => onChange(o.v)}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
-            style={[s.chip, { borderColor: on ? c : t.line, backgroundColor: on ? c + '22' : 'transparent' }]}
+            style={[s.chip, fit && { flexShrink: 1, maxWidth: '100%' }, { borderColor: on ? c : t.line, backgroundColor: on ? c + '22' : 'transparent' }]}
           >
             <Text style={{ color: on ? c : t.text, fontSize: fs(13), fontWeight: on ? '700' : '400' }}>{o.label}</Text>
           </Pressable>
