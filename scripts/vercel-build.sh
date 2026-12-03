@@ -2,7 +2,7 @@
 set -euo pipefail
 
 case "${VERCEL_GIT_COMMIT_REF:-}" in
-  preview/chill-mode-live|preview/profile-energy-tabs|preview/advanced-day-102)
+  preview/chill-mode-live|preview/profile-energy-tabs|preview/advanced-day-102|preview/advanced-analytics-102)
     export EXPO_NO_DOTENV=1 EXPO_PUBLIC_SUPABASE_URL= EXPO_PUBLIC_SUPABASE_ANON_KEY=
     export EXPO_PUBLIC_PHOTO_ENDPOINT= EXPO_PUBLIC_CURATOR_FORM_KEY=disabled
     ;;

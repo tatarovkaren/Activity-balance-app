@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.56.5',
+    ru: ['В Продвинутом режиме «Расход» разделён на выбранный день, недельное среднее и оценку по весу. Прогноз цели виден перед подробностями.', 'На вкладке «Графики» можно выбрать нужный показатель без сброса периода и скачать выбранный график в PNG или PDF.'],
+    en: ['In Advanced mode, Expenditure separates the selected day, weekly average, and weight-based estimate. The goal forecast appears before the details.', 'On Charts, switch metrics without resetting the period and export the selected chart as PNG or PDF.'],
+  },
+  {
     v: '0.56.4',
     ru: ['В Продвинутом режиме отчёт за день теперь сразу под питанием. Формы тренировок и замеров можно свернуть, а пояснения открываются кнопкой i.', 'Кнопка «Свой фудтрекер» теперь называется «Фудтрекер А•Balance».'],
     en: ['In Advanced mode, the daily report is now just below Nutrition. Collapse workout and measurement forms, and tap i to read explanations.', 'The Russian food tracker button now displays the Activity Balance name.'],

@@ -7,6 +7,7 @@ import { downloadBlob, printSvg, svgToPng } from './files';
 import { LIGHT, useTextScale, useTheme } from './theme';
 import { useI18n } from '../i18n';
 import type { ISODate } from '../core/dates';
+import { DisclosureTrigger, InfoDisclosure } from './DayDisclosure';
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -14,15 +15,21 @@ export function Chart({
   spec,
   height = 180,
   exportName,
+  compact = false,
+  unit,
 }: {
   spec: Omit<ChartSpec, 'width' | 'height' | 'fmt' | 'cursor'>;
   height?: number;
   /** Имя файла для выгрузки; без него кнопок выгрузки нет. */
   exportName?: string;
+  compact?: boolean;
+  unit?: string;
 }) {
   const t = useTheme();
   const k = useTextScale();
   const { tx, f } = useI18n();
+  const [formats, setFormats] = useState(false);
+  const [exportFailed, setExportFailed] = useState(false);
   const [w, setW] = useState(0);
   const [cursor, setCursor] = useState<ISODate | null>(null);
   type Box = {
@@ -58,11 +65,21 @@ export function Chart({
     } else pick(pageX);
   };
 
+  const toPng = async () => {
+    if (!exportName) return;
+    setExportFailed(false);
+    try {
+      const b = await svgToPng(exportSpec(), 720, 300);
+      if (b) downloadBlob(exportName + '.png', b);
+      else setExportFailed(true);
+    } catch {
+      setExportFailed(true);
+    }
+  };
   const vals = cur ? valuesAt(spec, cur) : [];
   const unusual = cur && spec.marks?.includes(cur);
-  return (
-    <View>
-      <View style={{ minHeight: Math.round(38 * k), marginBottom: 4, flexDirection: 'row', alignItems: 'flex-start' }}>
+  const caption = (
+    <View testID={compact ? "chartCursorValues" : undefined} style={{ minHeight: Math.round(38 * k), marginBottom: 4, flexDirection: 'row', alignItems: 'flex-start' }}>
         {cur ? (
           <>
             <View style={{ flex: 1 }}>
@@ -72,15 +89,15 @@ export function Chart({
               </T>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 2, marginTop: 2 }}>
                 {vals.map((v) => (
-                  <View key={v.label} style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <View key={v.label} style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', maxWidth: '100%' }}>
                     <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: v.color, marginRight: 5 }} />
                     <T size={12} muted>{v.label} </T>
-                    <T size={14} bold mono>{fmtValue(v.v, f)}</T>
+                    <T size={14} bold mono>{fmtValue(v.v, f)}{compact && unit ? ' ' + unit : ''}</T>
                   </View>
                 ))}
               </View>
             </View>
-            <Pressable onPress={() => setCursor(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel="×">
+            <Pressable onPress={() => setCursor(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel={tx.charts.compact.clearCursor}>
               <T muted size={18}>×</T>
             </Pressable>
           </>
@@ -88,7 +105,12 @@ export function Chart({
           <T muted size={11}>{tx.charts.scrubHint}</T>
         )}
       </View>
+  );
+  return (
+    <View>
+      {!compact ? caption : null}
       <View
+        testID={compact ? 'interactiveChart' : undefined}
         ref={box as never}
         onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}
         style={[{ height }, Platform.OS === 'web' ? ({ touchAction: 'pan-y', cursor: 'crosshair', userSelect: 'none' } as object) : null]}
@@ -104,19 +126,22 @@ export function Chart({
           </View>
         ) : null}
       </View>
-      {exportName && Platform.OS === 'web' ? (
-        <Row style={{ marginTop: 6 }}>
-          <Btn
-            small
-            title="PNG"
-            onPress={async () => {
-              const b = await svgToPng(exportSpec(), 720, 300);
-              if (b) downloadBlob(exportName + '.png', b);
-            }}
-          />
-          <Btn small title="PDF" onPress={() => printSvg(spec.title || exportName, exportSpec())} />
+      {compact && cur ? caption : null}
+      {compact ? (
+        <Row gap={4}>
+          <InfoDisclosure label={tx.charts.compact.scrubInfo} testID="chartHelp"><T muted size={13}>{tx.charts.scrubHint}</T></InfoDisclosure>
+          {exportName && Platform.OS === 'web' ? <DisclosureTrigger title={tx.charts.compact.download} open={formats}
+            onPress={() => setFormats(!formats)} testID="chartExportToggle" /> : null}
         </Row>
       ) : null}
+      {exportName && Platform.OS === 'web' && (!compact || formats) ? (
+        <Row style={{ marginTop: 6 }}>
+          <Btn small title="PNG" onPress={toPng} testID={compact ? 'chartExportPng' : undefined} />
+          <Btn small title="PDF" onPress={() => printSvg(spec.title || exportName, exportSpec())}
+            testID={compact ? 'chartExportPdf' : undefined} />
+        </Row>
+      ) : null}
+      {exportFailed ? <T color={t.red}>{tx.charts.compact.exportFailed}</T> : null}
     </View>
   );
 }
