@@ -11,7 +11,7 @@ import { Btn, Card, DateField, Fields, Gap, Row, T } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 import { fatSecretPeriod } from '../../supabase/functions/_shared/fatsecret-period';
 
-export function FatSecretManual({ callback, date, onClose }: { callback: FatSecretCallback | null; date?: ISODate; onClose: () => void }) {
+export function FatSecretManual({ callback, date, onClose, backLabel }: { callback: FatSecretCallback | null; date?: ISODate; onClose: () => void; backLabel?: string }) {
   const { f, tx } = useI18n();
   const F = tx.fatsecretManual;
   const t = useTheme();
@@ -98,7 +98,7 @@ export function FatSecretManual({ callback, date, onClose }: { callback: FatSecr
     <View testID="fatsecretManual">
       <Row style={{ justifyContent: 'space-between' }}>
         <T bold size={24}>FatSecret</T>
-        <Btn small kind="link" title={tx.chill.food} onPress={onClose} disabled={busy} />
+        <Btn small kind="link" title={backLabel || tx.chill.food} onPress={onClose} disabled={busy} />
       </Row>
       <Gap h={10} />
       <Card>

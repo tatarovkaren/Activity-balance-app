@@ -836,6 +836,21 @@ export const ru = {
   },
 
   profile: {
+    compact: {
+      goals: 'Мои данные и цели', appearance: 'Режим и оформление', curator: 'Куратор и доступ', account: 'Справка и аккаунт',
+      weight: (value: string) => `Цель ${value} кг`, noWeight: 'Целевой вес не задан',
+      calories: (value: string) => `${value} ккал/день`, protein: (value: string) => `белок ${value} г/день`,
+      noTargets: 'Планки пока не рассчитаны',
+      checkingSource: 'FatSecret: проверяем подключение', unknownSource: 'FatSecret: статус не удалось проверить',
+      sourceUnavailable: 'Прямое подключение FatSecret недоступно; CSV можно импортировать',
+      manageSource: 'Управлять подключением FatSecret',
+      noCurator: 'Куратор не подключён', curatorSince: (name: string, date: string) => `${name} · дневник с ${date}`,
+      photosAllowed: 'фото доступны', photosHidden: 'фото скрыты',
+      localNotifications: 'Для доставки нужен аккаунт',
+      enabledNotifications: (count: number) => `Включено: ${count} из 5`,
+      weighTime: (time: string) => `вес в ${time}`, diaryTime: (time: string) => `дневник в ${time}`,
+      version: (v: string) => `Версия ${v}`,
+    },
     layout: {
       title: 'Компоновка экрана',
       auto: 'Авто',

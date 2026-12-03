@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.56.6',
+    ru: ['В Продвинутом режиме настройки профиля собраны в шесть разделов. Целевой вес, калории и белок видны ещё до открытия формы.', 'В «Источниках данных» виден статус FatSecret и доступно управление подключением.'],
+    en: ['Advanced profiles group settings into six sections. Goal weight, calories and protein are visible before opening their settings.', 'Data sources shows the FatSecret connection status and provides a shortcut to manage it.'],
+  },
+  {
     v: '0.56.5',
     ru: ['В Продвинутом режиме «Расход» разделён на выбранный день, недельное среднее и оценку по весу. Прогноз цели виден перед подробностями.', 'На вкладке «Графики» можно выбрать нужный показатель без сброса периода и скачать выбранный график в PNG или PDF.'],
     en: ['In Advanced mode, Expenditure separates the selected day, weekly average, and weight-based estimate. The goal forecast appears before the details.', 'On Charts, switch metrics without resetting the period and export the selected chart as PNG or PDF.'],

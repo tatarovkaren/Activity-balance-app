@@ -41,6 +41,7 @@ function Shell() {
   const { tx } = useI18n();
   const [fatSecretCallback, setFatSecretCallback] = useState(readFatSecretCallback);
   const [fatSecretDate, setFatSecretDate] = useState(() => fatSecretCallback?.date);
+  const [fatSecretReturn, setFatSecretReturn] = useState<'day' | 'food' | 'profile'>(() => fatSecretCallback?.date ? 'day' : 'food');
   const [tab, setTab] = useState<Tab>(() => fatSecretCallback ? 'fatsecret' : 'day');
   useEffect(() => {
     if (fatSecretCallback) clearFatSecretCallback();
@@ -91,8 +92,9 @@ function Shell() {
   // первый шаг клиента — анкета: возраст, рост, вес
   const onboarding = session.mode !== 'none' && !curator && !data.profile.onboarded;
   const hasFatSecret = session.mode === 'cloud' && fatSecretAvailable();
-  const openFatSecret = (date?: ISODate) => {
+  const openFatSecret = (date?: ISODate, from: 'day' | 'food' | 'profile' = date ? 'day' : 'food') => {
     setFatSecretDate(date);
+    setFatSecretReturn(from);
     setTab('fatsecret');
   };
   const openFatSecretDay = hasFatSecret ? () => openFatSecret(sel) : undefined;
@@ -141,7 +143,8 @@ function Shell() {
             ) : null}
             {tab === 'food' && !foodMeal ? <FoodDiary date={sel} setDate={setSel} onClose={() => setTab('day')} onAdd={setFoodMeal} onFatSecret={hasFatSecret ? () => openFatSecret() : undefined} /> : null}
             {tab === 'fatsecret' && hasFatSecret ? <FatSecretManual key={session.userId} callback={fatSecretCallback} date={fatSecretDate}
-              onClose={() => { setFatSecretCallback(null); setTab(fatSecretDate ? 'day' : 'food'); }} /> : null}
+              backLabel={fatSecretReturn === 'profile' ? tx.tabs.profile : undefined}
+              onClose={() => { setFatSecretCallback(null); setTab(fatSecretReturn); }} /> : null}
             {tab === 'fact' ? <FactScreen sel={sel} setSel={setSel} /> : null}
             {tab === 'charts' ? <ChartsScreen sel={sel} /> : null}
             {tab === 'foodPhoto' ? (
@@ -150,7 +153,8 @@ function Shell() {
                 <PhotoScreen key={photoMeal} sel={sel} meal={photoMeal} onBack={() => setTab('food')} backLabel={tx.catalog.title} />
               </>
             ) : null}
-            {tab === 'profile' ? <ProfileScreen openHand={() => setTab('hand')} openHelp={() => setTab('help')} openWiki={() => setTab('wiki')} /> : null}
+            {tab === 'profile' ? <ProfileScreen openHand={() => setTab('hand')} openHelp={() => setTab('help')} openWiki={() => setTab('wiki')}
+              openFatSecret={hasFatSecret ? () => openFatSecret(undefined, 'profile') : undefined} /> : null}
             {tab === 'help' ? <HelpScreen onClose={() => setTab('profile')} /> : null}
             {tab === 'wiki' ? <WikiScreen onClose={() => setTab('profile')} /> : null}
             {tab === 'hand' ? <HandSetup initial={data.hand} onDone={() => setTab('profile')} /> : null}
