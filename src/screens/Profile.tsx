@@ -435,7 +435,8 @@ export function ProfileScreen({ openHand, openHelp, openWiki, openFatSecret }: {
         </Row>
         <Divider />
         <Row>
-          <Btn small title={P.toCurator} onPress={() => setRole('curator')} testID="toCurator" />
+          <Btn small title={P.toCurator} onPress={() => setRole('curator')} testID="toCurator"
+            style={advanced ? { maxWidth: '100%', flexShrink: 1 } : undefined} />
           <Btn small title={session.mode === 'demo' ? P.logoutDemo : P.logout} color={t.red} onPress={logout} />
         </Row>
       </Card>
