@@ -14,7 +14,7 @@ export function DisclosureTrigger({ title, label, open, onPress, testID, info = 
 }) {
   const t = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label || title} accessibilityState={{ expanded: open }}
+    <Pressable accessibilityRole="button" accessibilityLabel={label || title} accessibilityState={{ expanded: open }} aria-expanded={open}
       onPress={onPress} testID={testID}
       style={({ pressed }) => ({
         alignSelf: 'flex-start', maxWidth: '100%', minHeight: 44, minWidth: 44,

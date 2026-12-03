@@ -143,7 +143,7 @@ export function DayScreen({
   const makeReport = async (action: 'send' | 'download' = 'download') => {
     const rep = reportSvg(L, { date: sel, name: profile.name || D.report.clientFallback, profile, e, energy: en, adaptive: r, prevWeight: prevW, plan, score, days, colorblind: profile.palette === 'colorblind' });
     if (Platform.OS === 'web' && action === 'download') {
-      const b = await svgToPng(rep.svg, rep.w, rep.h);
+      const b = await svgToPng(rep.svg, rep.w, rep.h).catch(() => null);
       if (b) downloadBlob(`${tx.report.file}-${sel}.png`, b);
       else setReportMsg({ date: sel, text: compact.pngError, ok: false });
     }
