@@ -302,7 +302,7 @@ export const ru = {
     },
     food: {
       title: 'Питание · КБЖУ',
-      ownTracker: 'Свой фудтрекер',
+      ownTracker: 'Фудтрекер А•Balance',
       directFatSecret: 'Загрузить из FatSecret',
       csvImport: 'Импорт через CSV',
       importFs: 'Импорт FatSecret',
