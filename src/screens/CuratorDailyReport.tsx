@@ -1,5 +1,5 @@
 import React, { memo, useMemo } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { adaptiveTDEE, makeDayModel, type AdaptiveResult } from '../core/adaptive';
 import { type ISODate } from '../core/dates';
 import { dayKcal } from '../core/energy';
@@ -10,6 +10,7 @@ import { completedWorkouts } from '../core/workout-sessions';
 import { reasonText, workoutDetails, workoutName } from '../ui/format';
 import { Divider, Gap, Note, T, Row } from '../ui/kit';
 import { useTheme } from '../ui/theme';
+import { InfoDisclosure } from '../ui/DayDisclosure';
 
 export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry, days, profile, todayPlan, todayTrend }: {
   date: ISODate;
@@ -23,6 +24,8 @@ export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry
   const L = useI18n();
   const { tx, f } = L;
   const R = tx.curator.daily;
+  const A = tx.curator.compact;
+  const narrow = useWindowDimensions().width < 440;
   const model = useMemo(() => makeDayModel({ profile, days }), [profile, days]);
   const weightDate = entry.weight != null ? date : Object.keys(days).reduce<ISODate | undefined>((latest, day) =>
     day < date && days[day].weight != null && (!latest || day > latest) ? day : latest, undefined);
@@ -69,7 +72,7 @@ export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry
       </Row>
       <Gap h={8} />
       <View testID="curatorEnergyBalance" style={{ padding: 12, backgroundColor: t.amber + '0D', borderColor: t.amber + '44', borderWidth: 1, borderRadius: 12 }}>
-        <T size={13} bold>{R.energy}</T>
+        <T size={13} bold>{A.balanceHeading}</T>
         <T size={22} bold color={balance == null ? t.muted : balance < 0 ? t.green : balance > 0 ? t.amber : t.text}>
           {balance == null ? '—' : R.balance(balance, f.int(Math.abs(balance)), tx.common.kcal)}
         </T>
@@ -77,17 +80,35 @@ export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry
           <T size={13} muted>{R.intake} <T bold>{display(intake, true)}</T></T>
           <T size={13} muted>{tx.report.spent} <T bold>{display(spent, true)}</T></T>
         </Row>
+        <InfoDisclosure label={A.balanceInfo} testID="curatorBalanceInfo"><T size={13}>{A.balanceMethod}</T></InfoDisclosure>
+      </View>
+      <Gap h={8} />
+      <View testID="curatorTargetDeviation">
+        <T size={13} bold>{A.targetHeading}</T>
+        <T size={15}>{intake == null || target?.kcal == null ? '—' : diff(intake, target.kcal, true) + ' ' + tx.common.kcal}</T>
+        <T muted size={12}>{A.targetIntake(display(intake, true), display(target?.kcal, true))}</T>
       </View>
       <Gap h={12} />
       <T size={14} bold>{tx.report.food}</T>
       <View testID="curatorNutritionTable">
-        <NutritionRow values={[R.metric, R.fact, R.target, R.delta]} header />
-        {nutrition.map(({ label, fact, goal, kcal }) => (
-          <NutritionRow key={label} values={[
-            `${label}, ${kcal ? tx.common.kcal : tx.common.g}`,
-            display(fact, kcal), display(goal, kcal), diff(fact, goal, kcal),
-          ]} />
-        ))}
+        {!narrow ? <NutritionRow values={[R.metric, R.fact, R.target, R.delta]} header /> : null}
+        {nutrition.map(({ label, fact, goal, kcal }) => {
+          const title = `${label}, ${kcal ? tx.common.kcal : tx.common.g}`;
+          const values = [display(fact, kcal), display(goal, kcal), diff(fact, goal, kcal)];
+          return narrow ? (
+            <View key={label} style={{ paddingVertical: 6, borderBottomWidth: 1, borderColor: t.line }}>
+              <T size={13} bold>{title}</T>
+              <Row gap={6}>
+                {[R.fact, R.target, R.delta].map((label, i) => (
+                  <View key={label} style={{ flexGrow: 1, flexShrink: 1, flexBasis: 54, minWidth: 0 }}>
+                    <T muted size={11}>{label}</T>
+                    <T bold={i === 0} size={13}>{values[i]}</T>
+                  </View>
+                ))}
+              </Row>
+            </View>
+          ) : <NutritionRow key={label} values={[title, ...values]} />;
+        })}
       </View>
       <Gap h={12} />
       <T size={14} bold>{R.activity}</T>

@@ -196,7 +196,7 @@ export interface PromoActions {
 }
 
 /** Код, ссылка, тариф и места; ниже — кто пришёл по коду. */
-export function PromoPanel({ acc, actions, err }: { acc: CuratorAccount | undefined; actions: PromoActions; err?: string }) {
+export function PromoPanel({ acc, actions, err, manageInClient = false }: { acc: CuratorAccount | undefined; actions: PromoActions; err?: string; manageInClient?: boolean }) {
   const t = useTheme();
   const L = useI18n();
   const { tx, f } = L;
@@ -269,7 +269,7 @@ export function PromoPanel({ acc, actions, err }: { acc: CuratorAccount | undefi
           <>
             <Gap h={4} />
             <T muted size={12}>{Q.link}</T>
-            <T mono size={12} style={{ marginBottom: 6 }}>{link}</T>
+            <T mono size={12} style={{ marginBottom: 6 }}>{manageInClient ? link.replace(/([/:?&=])/g, "$1\u200b") : link}</T>
           </>
         ) : null}
         <Row style={{ flexWrap: 'wrap' }}>
@@ -283,7 +283,7 @@ export function PromoPanel({ acc, actions, err }: { acc: CuratorAccount | undefi
         {actions.setPlan ? (
           <>
             <Gap h={6} />
-            <Seg<CuratorPlan> value={acc.plan} onChange={actions.setPlan} options={CURATOR_PLANS.map((p) => ({ v: p, label: `${Q.plans[p]} · ${CURATOR_LIMITS[p].seats}` }))} testID="promoPlan" />
+            <Seg<CuratorPlan> value={acc.plan} fit={manageInClient} onChange={actions.setPlan} options={CURATOR_PLANS.map((p) => ({ v: p, label: `${Q.plans[p]} · ${CURATOR_LIMITS[p].seats}` }))} testID="promoPlan" />
             <T muted size={12}>{Q.planDemo}</T>
           </>
         ) : null}
@@ -298,7 +298,7 @@ export function PromoPanel({ acc, actions, err }: { acc: CuratorAccount | undefi
         <Divider />
         <T size={13}>{Q.bonus(bonus.paid, bonus.months, bonus.toNext)}</T>
         <T muted size={12}>{Q.bonusNote}</T>
-        <T muted size={12}>{Q.endHint(REFERRAL.discountPct, REFERRAL.months)}</T>
+        {manageInClient ? null : <T muted size={12}>{Q.endHint(REFERRAL.discountPct, REFERRAL.months)}</T>}
       </Card>
     </>
   );
@@ -315,7 +315,7 @@ export function PromoPanel({ acc, actions, err }: { acc: CuratorAccount | undefi
           </T>
         </Row>
         {r.paidAt ? <T size={12} color={t.violet}>{Q.paid}</T> : null}
-        {on ? (
+        {on && !manageInClient ? (
           <Row style={{ marginTop: 4 }}>
             <Btn small title={Q.end} onPress={() => onEnd('ended')} testID={'refEnd-' + r.id} />
             <Btn small title={Q.remove} color={t.red} onPress={() => onEnd('removed')} testID={'refRemove-' + r.id} />

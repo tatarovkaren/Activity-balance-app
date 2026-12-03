@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.56.7',
+    ru: ['В кабинете куратора пришедшие отчёты и клиенты, которым нужно внимание, видны в начале списка. Отчёт открывается сразу за выбранную дату.', 'Динамика клиента, комментарии и управление ведением доступны из его карточки. Баланс и отклонение от плана показаны отдельно.'],
+    en: ['Incoming reports and clients needing attention appear first in the coach dashboard. Reports open directly on the selected date.', 'Open a client to see progress, comments and coaching controls. Energy balance and the difference from target are shown separately.'],
+  },
+  {
     v: '0.56.6',
     ru: ['В Продвинутом режиме настройки профиля собраны в шесть разделов. Целевой вес, калории и белок видны ещё до открытия формы.', 'В «Источниках данных» виден статус FatSecret и доступно управление подключением.'],
     en: ['Advanced profiles group settings into six sections. Goal weight, calories and protein are visible before opening their settings.', 'Data sources shows the FatSecret connection status and provides a shortcut to manage it.'],
