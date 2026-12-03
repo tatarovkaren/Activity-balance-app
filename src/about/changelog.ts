@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.56.4',
+    ru: ['В Продвинутом режиме отчёт за день теперь сразу под питанием. Формы тренировок и замеров можно свернуть, а пояснения открываются кнопкой i.', 'Кнопка «Свой фудтрекер» теперь называется «Фудтрекер А•Balance».'],
+    en: ['In Advanced mode, the daily report is now just below Nutrition. Collapse workout and measurement forms, and tap i to read explanations.', 'The Russian food tracker button now displays the Activity Balance name.'],
+  },
+  {
     v: '0.56.3',
     ru: ['Кнопка FatSecret на вкладке «День» загружает питание за выбранную дату, в том числе за вчера.'],
     en: ['The FatSecret button on the Day tab loads nutrition for the selected date, including yesterday.'],
