@@ -40,12 +40,12 @@ function Shell() {
   const fs = useFs();
   const { tx } = useI18n();
   const [fatSecretCallback, setFatSecretCallback] = useState(readFatSecretCallback);
-  const [fatSecretToday, setFatSecretToday] = useState(() => fatSecretCallback?.today ?? false);
+  const [fatSecretDate, setFatSecretDate] = useState(() => fatSecretCallback?.date);
   const [tab, setTab] = useState<Tab>(() => fatSecretCallback ? 'fatsecret' : 'day');
   useEffect(() => {
     if (fatSecretCallback) clearFatSecretCallback();
   }, [fatSecretCallback]);
-  const [sel, setSel] = useState<ISODate>(todayISO());
+  const [sel, setSel] = useState<ISODate>(() => fatSecretCallback?.date ?? todayISO());
   const [foodMeal, setFoodMeal] = useState<MealSlot | null>(null);
   const [photoMeal, setPhotoMeal] = useState<MealSlot>();
   const [legal, closeLegal] = useLegalRoute();
@@ -91,11 +91,11 @@ function Shell() {
   // первый шаг клиента — анкета: возраст, рост, вес
   const onboarding = session.mode !== 'none' && !curator && !data.profile.onboarded;
   const hasFatSecret = session.mode === 'cloud' && fatSecretAvailable();
-  const openFatSecret = (today: boolean) => {
-    setFatSecretToday(today);
+  const openFatSecret = (date?: ISODate) => {
+    setFatSecretDate(date);
     setTab('fatsecret');
   };
-  const openFatSecretToday = hasFatSecret ? () => openFatSecret(true) : undefined;
+  const openFatSecretDay = hasFatSecret ? () => openFatSecret(sel) : undefined;
   const openFood = () => {
     setFoodMeal(null);
     setTab('food');
@@ -127,7 +127,7 @@ function Shell() {
           <OnboardingScreen />
         ) : (
           <>
-            {tab === 'day' ? data.profile.uiMode === 'chill' ? <ChillDay sel={sel} setSel={setSel} openCharts={() => setTab('charts')} openFood={openFood} openFatSecret={openFatSecretToday} /> : <DayScreen sel={sel} setSel={setSel} openFood={openFood} openFatSecret={openFatSecretToday} /> : null}
+            {tab === 'day' ? data.profile.uiMode === 'chill' ? <ChillDay sel={sel} setSel={setSel} openCharts={() => setTab('charts')} openFood={openFood} openFatSecret={openFatSecretDay} /> : <DayScreen sel={sel} setSel={setSel} openFood={openFood} openFatSecret={openFatSecretDay} /> : null}
             {(tab === 'food' || tab === 'foodPhoto') && foodMeal ? (
               <View style={tab === 'foodPhoto' ? { display: 'none' } : undefined}>
                 <FoodScreen
@@ -139,9 +139,9 @@ function Shell() {
                 />
               </View>
             ) : null}
-            {tab === 'food' && !foodMeal ? <FoodDiary date={sel} setDate={setSel} onClose={() => setTab('day')} onAdd={setFoodMeal} onFatSecret={hasFatSecret ? () => openFatSecret(false) : undefined} /> : null}
-            {tab === 'fatsecret' && hasFatSecret ? <FatSecretManual key={session.userId} callback={fatSecretCallback} today={fatSecretToday}
-              onClose={() => { setFatSecretCallback(null); setTab(fatSecretToday ? 'day' : 'food'); }} /> : null}
+            {tab === 'food' && !foodMeal ? <FoodDiary date={sel} setDate={setSel} onClose={() => setTab('day')} onAdd={setFoodMeal} onFatSecret={hasFatSecret ? () => openFatSecret() : undefined} /> : null}
+            {tab === 'fatsecret' && hasFatSecret ? <FatSecretManual key={session.userId} callback={fatSecretCallback} date={fatSecretDate}
+              onClose={() => { setFatSecretCallback(null); setTab(fatSecretDate ? 'day' : 'food'); }} /> : null}
             {tab === 'fact' ? <FactScreen sel={sel} setSel={setSel} /> : null}
             {tab === 'charts' ? <ChartsScreen sel={sel} /> : null}
             {tab === 'foodPhoto' ? (

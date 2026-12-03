@@ -121,12 +121,12 @@ export const en: Dict = {
 
   fatsecretManual: {
     loadToday: 'Load today from FatSecret',
-    todayRule: 'You can import today into an empty day or refresh a previous FatSecret import.',
+    selectedDayRule: 'Import nutrition into an empty day or update a previous FatSecret import.',
     canUpdate: 'Update available',
     before: 'Saved',
     after: 'From FatSecret',
     updateToday: 'Update nutrition',
-    updated: 'Today’s nutrition was updated.',
+    updated: 'Nutrition updated.',
     connected: 'FatSecret connected',
     disconnected: 'Connect your FatSecret account to import manually.',
     unavailable: 'Direct import is not configured in this build.',

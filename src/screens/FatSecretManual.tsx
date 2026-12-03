@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { shiftDate, todayISO } from '../core/dates';
+import { shiftDate, todayISO, type ISODate } from '../core/dates';
 import type { DayEntry } from '../core/types';
 import { normDate } from '../core/importers';
 import { planFatSecretImport, type FatSecretDay } from '../core/fatsecretSync';
@@ -11,13 +11,13 @@ import { Btn, Card, DateField, Fields, Gap, Row, T } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 import { fatSecretPeriod } from '../../supabase/functions/_shared/fatsecret-period';
 
-export function FatSecretManual({ callback, today, onClose }: { callback: FatSecretCallback | null; today: boolean; onClose: () => void }) {
+export function FatSecretManual({ callback, date, onClose }: { callback: FatSecretCallback | null; date?: ISODate; onClose: () => void }) {
   const { f, tx } = useI18n();
   const F = tx.fatsecretManual;
   const t = useTheme();
   const { session, data, applyFatSecret, refreshFatSecret } = useStore();
   const [status, setStatus] = useState<{ configured: boolean; connected: boolean } | null>(null);
-  const [from, setFrom] = useState(() => f.dateInput(today ? todayISO() : shiftDate(todayISO(), -29)));
+  const [from, setFrom] = useState(() => f.dateInput(date ?? shiftDate(todayISO(), -29)));
   const [to, setTo] = useState(() => f.dateInput(todayISO()));
   const [review, setReview] = useState<{ days: FatSecretDay[]; incompleteCount: number } | null>(null);
   const [omitted, setOmitted] = useState<string[]>([]);
@@ -66,11 +66,10 @@ export function FatSecretManual({ callback, today, onClose }: { callback: FatSec
       const connection = await callFatSecret<{ configured: boolean; connected: boolean }>(account, 'status');
       setStatus(connection);
       if (callback) {
-        await callFatSecret(account, 'complete', callback);
+        await callFatSecret(account, 'complete', { token: callback.token, verifier: callback.verifier });
         setStatus({ configured: true, connected: true });
       }
-      if (today && connection.configured && (connection.connected || callback)) {
-        const date = todayISO();
+      if (date && connection.configured && (connection.connected || callback)) {
         await readReview(date, date);
       }
     });
@@ -81,19 +80,18 @@ export function FatSecretManual({ callback, today, onClose }: { callback: FatSec
     const { authorize } = await callFatSecret<{ authorize: string }>(account, 'start');
     const url = new URL(authorize);
     if (url.origin !== 'https://authentication.fatsecret.com' || url.pathname !== '/oauth/authorize') throw new Error('request_failed');
-    window.sessionStorage.setItem('fatsecretToday', today ? '1' : '0');
+    window.sessionStorage.setItem('fatsecretDate', date ?? '');
     window.location.assign(url);
   });
   const loadReview = () => perform(() => {
-    const date = todayISO();
-    return today ? readReview(date, date) : readReview(normDate(from), normDate(to));
+    return date ? readReview(date, date) : readReview(normDate(from), normDate(to));
   });
   const totals = (entry: DayEntry) => {
     const number = (value: number | undefined, digits: number) => value == null ? '—' : f.num(value, digits);
     return F.totals(number(entry.kcal, 1), number(entry.protein, 2), number(entry.fat, 2), number(entry.carbs, 2));
   };
   const rows = review ? planFatSecretImport(review.days, data.days) : [];
-  const refreshable = today ? rows.find(row => row.status === 'conflict' && row.existing?.fatsecretImportId && !row.existing.photoMeals?.length) : undefined;
+  const refreshable = date && date >= shiftDate(todayISO(), -1) ? rows.find(row => row.status === 'conflict' && row.existing?.fatsecretImportId && !row.existing.photoMeals?.length) : undefined;
   const selected = rows.filter(row => row.status === 'new' && !omitted.includes(row.date));
 
   return (
@@ -121,8 +119,8 @@ export function FatSecretManual({ callback, today, onClose }: { callback: FatSec
         ) : null}
       </Card>
       {status?.connected && status.configured ? (
-        <Card title={F.period}>
-          {!today ? <Fields>
+        <Card title={date ? f.longDate(date) : F.period}>
+          {!date ? <Fields>
             <DateField label={F.from} value={from} onChange={value => { setFrom(value); setReview(null); }} testID="fatsecretFrom" />
             <DateField label={F.to} value={to} onChange={value => { setTo(value); setReview(null); }} testID="fatsecretTo" />
           </Fields> : null}
@@ -132,7 +130,7 @@ export function FatSecretManual({ callback, today, onClose }: { callback: FatSec
       ) : null}
       {review ? (
         <Card title={F.review}>
-          <T muted>{today ? F.todayRule : F.rule}</T>
+          <T muted>{date && date >= shiftDate(todayISO(), -1) ? F.selectedDayRule : F.rule}</T>
           {!rows.length ? <T>{F.empty}</T> : null}
           {review.incompleteCount ? <T muted>{F.incomplete(review.incompleteCount)}</T> : null}
           {rows.map(row => (

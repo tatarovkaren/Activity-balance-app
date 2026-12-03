@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.56.3',
+    ru: ['Кнопка FatSecret на вкладке «День» загружает питание за выбранную дату, в том числе за вчера.'],
+    en: ['The FatSecret button on the Day tab loads nutrition for the selected date, including yesterday.'],
+  },
+  {
     v: '0.56.2',
     ru: ['В английской версии календарь остаётся справа при смене даты, а дни недели и месяцы в заголовке сокращены.'],
     en: ['The calendar button stays on the right when you change dates. The English Day header uses short weekdays and months.'],
