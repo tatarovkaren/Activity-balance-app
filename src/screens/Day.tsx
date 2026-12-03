@@ -21,7 +21,7 @@ import { CalendarIcon, DatePicker } from '../ui/DatePicker';
 import { backupDue } from '../core/backup';
 import { dayPart, greetName } from '../core/greeting';
 import { useBackupExport } from '../ui/backup';
-import { DAY_CLOSE_HOUR, scoreDay, scoreSteps, type DayScore } from '../core/dayscore';
+import { DAY_CLOSE_HOUR, dayClosed, scoreDay, scoreSteps, type DayScore } from '../core/dayscore';
 import { DayLabel, metricText, scoreColor, ScoreRow } from '../ui/score';
 import { AdviceCard } from './Advice';
 import { WeekStrip, WeekCount } from '../ui/week';
@@ -29,6 +29,9 @@ import { weekWorkouts } from '../core/workouts';
 import { completedWorkouts, workoutSessionPatch, workoutSessions } from '../core/workout-sessions';
 import { DayFoodActions } from '../ui/DayFoodActions';
 import { WorkoutFields } from '../ui/WorkoutFields';
+import { DisclosureTrigger, InfoDisclosure } from '../ui/DayDisclosure';
+
+const reportTimestamp = () => Date.now();
 
 export function DayScreen({
   sel,
@@ -61,13 +64,19 @@ export function DayScreen({
   const stepsScore = score ? score.steps : scoreSteps(e.steps, profile.stepGoal, sel === todayISO() && new Date().getHours() < DAY_CLOSE_HOUR);
   const mode = plan.kind === 'none' ? undefined : plan.setting.mode;
   const [confirmClear, setConfirmClear] = useState(false);
-  const [reportMsg, setReportMsg] = useState('');
+  const [reportMsg, setReportMsg] = useState<{ date: ISODate; text: string; ok: boolean }>();
+  const [foodEdit, setFoodEdit] = useState<ISODate>();
+  const [measureEdit, setMeasureEdit] = useState<ISODate>();
+  const [commentEdit, setCommentEdit] = useState<ISODate>();
+  const [photoDetails, setPhotoDetails] = useState<ISODate>();
   const [calOpen, setCalOpen] = useState(false);
   const saveBackup = useBackupExport();
   // в облаке данные и так сохраняются на сервере — напоминание только без входа и в демо
   const due = session.mode === 'cloud' ? null : backupDue(data.lastBackupAt, Object.keys(days), profile.backupReminder);
   const adv = useAdvanced();
   const today = todayISO();
+  const compact = D.compact;
+  const closeStatus = dayClosed(e, sel);
   const set = (patch: Parameters<typeof setDay>[1]) => setDay(sel, patch);
   /** День с записями — точка в календаре. */
   const hasEntry = (dd: ISODate) => {
@@ -131,24 +140,67 @@ export function DayScreen({
     ...ANOMALY_REASONS.filter((k) => k !== 'cycle' || profile.sex === 'female').map((k) => ({ v: k, label: tx.common.reason[k] })),
   ];
 
-  const makeReport = async (sentAt?: number) => {
+  const makeReport = async (action: 'send' | 'download' = 'download') => {
     const rep = reportSvg(L, { date: sel, name: profile.name || D.report.clientFallback, profile, e, energy: en, adaptive: r, prevWeight: prevW, plan, score, days, colorblind: profile.palette === 'colorblind' });
-    if (Platform.OS === 'web' && sentAt === undefined) {
+    if (Platform.OS === 'web' && action === 'download') {
       const b = await svgToPng(rep.svg, rep.w, rep.h);
       if (b) downloadBlob(`${tx.report.file}-${sel}.png`, b);
+      else setReportMsg({ date: sel, text: compact.pngError, ok: false });
     }
-    if (sentAt !== undefined) {
-      // отправка отчёта куратору закрывает день
-      set({ reportSentAt: sentAt });
-      setReportMsg(data.curator ? D.report.sent(dm(sel), data.curator.name) : D.report.noCurator);
+    if (action === 'send') {
+      // День закрывается отчётом только при наличии куратора.
+      if (adv && !data.curator) {
+        setReportMsg({ date: sel, text: D.report.noCurator, ok: false });
+        return;
+      }
+      set({ reportSentAt: reportTimestamp() });
+      setReportMsg({ date: sel, text: data.curator ? D.report.sent(dm(sel), data.curator.name) : D.report.noCurator, ok: !!data.curator });
     }
   };
+
+  const sendReport = () => makeReport('send');
+  const closeDay = () => set({ closedAt: reportTimestamp() });
+  const reportButtons = (
+    <Row gap={8} style={{ marginTop: adv ? 8 : 0, marginBottom: 6 }}>
+      <Btn kind="solid" title={D.report.send} onPress={sendReport} style={{ flexGrow: 1, flexShrink: 1, maxWidth: '100%' }} testID="sendReport" />
+      {Platform.OS === 'web' ? <Btn title={D.report.image} onPress={() => makeReport()} testID="downloadReport" style={{ flexGrow: 1, flexShrink: 1, maxWidth: '100%' }} /> : null}
+    </Row>
+  );
+  const reportNotice = reportMsg?.date === sel ? <Note color={reportMsg.ok ? t.green : t.red}>{reportMsg.text}</Note> : null;
+  const foodFields = (
+    <>
+      <NumField big={!adv} label={D.food.kcal} value={kcalShown} onChange={(v) => set({ kcal: v == null ? undefined : Math.round(v), kcalManual: v != null })} placeholder="0" autoFocus={adv} testID="kcal" />
+      {!adv && score ? <ScoreRow m={score.kcal} kind="kcal" unit={tx.common.kcal} testID="kcalScore" /> : null}
+      <Gap h={6} />
+      <Fields>
+        <View>
+          <NumField label={D.food.p} value={e.protein} onChange={(v) => set({ protein: v })} digits={1} testID="protein" />
+          {!adv && tg ? <FactTarget fact={e.protein} target={tg.protein} tone="none" unit testID="proteinTarget" /> : null}
+        </View>
+        <View>
+          <NumField label={D.food.f} value={e.fat} onChange={(v) => set({ fat: v })} digits={1} testID="fat" />
+          {!adv && tg ? <FactTarget fact={e.fat} target={tg.fat} tone={fatTone(e.fat, tg.weight)} unit testID="fatTarget" /> : null}
+        </View>
+        <View>
+          <NumField label={D.food.c} value={e.carbs} onChange={(v) => set({ carbs: v })} digits={1} testID="carbs" />
+          {!adv && tg ? <FactTarget fact={e.carbs} target={tg.carbs} tone="none" unit testID="carbsTarget" /> : null}
+        </View>
+      </Fields>
+    </>
+  );
+  const compactNutrition = [
+    { label: D.food.kcal, value: kcalShown, target: tg?.kcal, unit: tx.common.kcal, tone: score?.kcal.tone },
+    { label: D.food.p, value: e.protein, target: tg?.protein, unit: tx.common.g, tone: score?.protein.tone },
+    { label: D.food.f, value: e.fat, target: tg?.fat, unit: tx.common.g, tone: undefined },
+    { label: D.food.c, value: e.carbs, target: tg?.carbs, unit: tx.common.g, tone: undefined },
+  ];
+  const openFoodEdit = () => setFoodEdit(sel);
 
   return (
     <View>
       {/* шапка с датой */}
-      <Row style={compactDate ? { alignItems: 'flex-start', flexWrap: 'nowrap', marginBottom: 12 } : { justifyContent: 'space-between', marginBottom: 12 }}>
-        <View style={compactDate ? { flex: 1, minWidth: 0 } : { flexShrink: 1 }}>
+      <Row style={adv ? { alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 12 } : compactDate ? { alignItems: 'flex-start', flexWrap: 'nowrap', marginBottom: 12 } : { justifyContent: 'space-between', marginBottom: 12 }}>
+        <View style={adv ? { flexGrow: 1, flexBasis: 124, minWidth: 0 } : compactDate ? { flex: 1, minWidth: 0 } : { flexShrink: 1 }}>
           <T muted size={11} style={{ letterSpacing: 1.5 }}>{D.motto}</T>
           {greetName(profile.name) ? (
             <T size={15} color={t.amber} numberOfLines={1} style={{ marginTop: 2 }}>
@@ -158,9 +210,9 @@ export function DayScreen({
           <T size={22} bold>
             {D.title(sel === today ? tx.common.today : sel === shiftDate(today, -1) ? tx.common.yesterday : dateLabel, weekday, sel >= shiftDate(today, -1))}
           </T>
-          {e.reportSentAt ? <T muted size={12}>{D.reportSent}</T> : null}
+          {!adv && e.reportSentAt ? <T muted size={12}>{D.reportSent}</T> : null}
         </View>
-        <Row gap={6} style={compactDate ? { flexShrink: 0, flexWrap: 'nowrap' } : { marginLeft: 'auto', justifyContent: 'flex-end' }}>
+        <Row gap={6} style={adv ? { marginLeft: 'auto', justifyContent: 'flex-end', maxWidth: '100%' } : compactDate ? { flexShrink: 0, flexWrap: 'nowrap' } : { marginLeft: 'auto', justifyContent: 'flex-end' }}>
           <Btn small title="‹" onPress={() => setSel(shiftDate(sel, -1))} testID="prevDay" />
           {sel !== today ? <Btn small title={tx.common.today} onPress={() => setSel(today)} /> : null}
           <Btn small title="›" onPress={() => setSel(shiftDate(sel, 1))} disabled={sel >= today} testID="nextDay" />
@@ -202,11 +254,11 @@ export function DayScreen({
       ) : null}
 
       <ProposalCards />
-      {sel === today ? <AdviceCard /> : null}
+      {!adv && sel === today ? <AdviceCard /> : null}
 
       <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
         {/* Вес */}
-        <Card title={D.weight.title} accent={t.blue} style={{ flexGrow: 1, flexBasis: 160 }}>
+        <Card title={D.weight.title} accent={t.blue} style={{ flexGrow: 1, flexBasis: adv ? 109 : 160 }}>
           <NumField big value={e.weight} onChange={(v) => set({ weight: v })} placeholder={D.weight.placeholder} digits={2} suffix={tx.common.kg} testID="weight" />
           <Gap h={6} />
           {dW != null ? (
@@ -219,7 +271,7 @@ export function DayScreen({
         </Card>
 
         {/* Шаги */}
-        <Card title={D.steps.title} accent={t.green} style={{ flexGrow: 1, flexBasis: 160 }}>
+        <Card title={D.steps.title} accent={t.green} style={{ flexGrow: 1, flexBasis: adv ? 109 : 160 }}>
           <NumField big value={e.steps} onChange={(v) => set({ steps: v == null ? undefined : Math.round(v) })} placeholder="0" testID="steps" />
           <Gap h={8} />
           <Bar value={(e.steps || 0) / (profile.stepGoal || 10000)} color={e.steps ? scoreColor(t, stepsScore.tone) : t.green} />
@@ -235,23 +287,37 @@ export function DayScreen({
       <Card title={D.food.title} accent={t.amber} right={score ? <DayLabel s={score} testID="dayLabel" /> : null}>
         <DayFoodActions date={sel} setDate={setSel} openFood={openFood} openFatSecret={openFatSecret} />
         <Gap h={10} />
-        <NumField big label={D.food.kcal} value={kcalShown} onChange={(v) => set({ kcal: v == null ? undefined : Math.round(v), kcalManual: v != null })} placeholder="0" testID="kcal" />
-        {score ? <ScoreRow m={score.kcal} kind="kcal" unit={tx.common.kcal} testID="kcalScore" /> : null}
-        <Gap h={6} />
-        <Fields>
-          <View>
-            <NumField label={D.food.p} value={e.protein} onChange={(v) => set({ protein: v })} digits={1} testID="protein" />
-            {tg ? <FactTarget fact={e.protein} target={tg.protein} tone="none" unit testID="proteinTarget" /> : null}
-          </View>
-          <View>
-            <NumField label={D.food.f} value={e.fat} onChange={(v) => set({ fat: v })} digits={1} testID="fat" />
-            {tg ? <FactTarget fact={e.fat} target={tg.fat} tone={fatTone(e.fat, tg.weight)} unit testID="fatTarget" /> : null}
-          </View>
-          <View>
-            <NumField label={D.food.c} value={e.carbs} onChange={(v) => set({ carbs: v })} digits={1} testID="carbs" />
-            {tg ? <FactTarget fact={e.carbs} target={tg.carbs} tone="none" unit testID="carbsTarget" /> : null}
-          </View>
-        </Fields>
+        {adv ? (
+          <>
+            <Row gap={6}>
+              {compactNutrition.map(({ label, value, target, unit, tone }) => (
+                <Pressable key={label} accessibilityRole="button"
+                  accessibilityLabel={label + ': ' + (value == null ? '—' : f.num(value, 1)) + ' ' + unit}
+                  onPress={openFoodEdit} style={{ flexBasis: 86, flexGrow: 1, padding: 6, borderRadius: 8, backgroundColor: t.input }}>
+                  <T muted size={12}>{label}</T>
+                  <T bold size={13} color={tone ? scoreColor(t, tone) : t.text}>
+                    {value == null ? '—' : f.num(value, 1)}{target == null ? '' : ' / ' + int(target)} {unit}
+                  </T>
+                </Pressable>
+              ))}
+            </Row>
+            <Row>
+              <DisclosureTrigger title={compact.manual} open={foodEdit === sel}
+                onPress={() => setFoodEdit(foodEdit === sel ? undefined : sel)} testID="dayManualEntry" />
+            </Row>
+            {foodEdit === sel ? foodFields : null}
+            {score && (score.kcal.status === 'over' || score.kcal.status === 'under' || score.protein.status === 'under') ? (
+              <T size={12} testID="dayNutritionWarning">
+                {D.food.kcal}: {metricText(L, score.kcal, 'kcal')} · {D.food.p}: {metricText(L, score.protein, 'protein')}
+              </T>
+            ) : null}
+            {tg && fatTone(e.fat, tg.weight) === 'bad' ? <Note>{tx.target.fatLow}</Note> : null}
+            <InfoDisclosure label={compact.foodInfo} testID="dayNutritionInfo" key={sel}>
+              <T size={13}>{compact.rules}</T>
+              {e.kcalManual || autoKcal != null ? <T muted size={12}>{e.kcalManual ? D.food.manual : D.food.auto}</T> : null}
+            </InfoDisclosure>
+          </>
+        ) : foodFields}
         {mismatch ? (
           <View style={{ marginTop: 8, padding: 10, borderRadius: 10, borderWidth: 1, borderColor: t.amber }} testID="kcalMismatch">
             <Note>{D.food.mismatch(int(mismatch.kcal), int(mismatch.macro), (mismatch.diff > 0 ? '+' : '−') + int(Math.abs(mismatch.diff)))}</Note>
@@ -261,18 +327,19 @@ export function DayScreen({
             </Row>
           </View>
         ) : null}
-        {score ? (
+        {!adv && score ? (
           <>
             <ScoreRow m={score.protein} kind="protein" unit={tx.common.g} testID="proteinScore" />
             <DaySummary s={score} />
           </>
         ) : null}
-        <Gap h={6} />
-        <T muted size={12}>
+        {!adv ? <T muted size={12}>
           {e.kcalManual ? D.food.manual : autoKcal != null ? D.food.auto : ''}
           {tg ? tx.target.targetLabel + (fatTone(e.fat, tg.weight) === 'bad' ? ' · ' + tx.target.fatLow : '') : D.food.fsHint}
-        </T>
-        {e.photoMeals?.length ? (
+        </T> : null}
+        {adv && !!e.photoMeals?.length ? <DisclosureTrigger title={compact.photos}
+          open={photoDetails === sel} onPress={() => setPhotoDetails(photoDetails === sel ? undefined : sel)} /> : null}
+        {e.photoMeals?.length && (!adv || photoDetails === sel) ? (
           <>
             <Divider />
             <T muted size={12}>{D.food.photoMeals}</T>
@@ -298,11 +365,30 @@ export function DayScreen({
         ) : null}
       </Card>
 
+      {adv ? (
+        <View testID="dailyReportCard">
+          <Card title={compact.report} accent={t.blue}>
+            <T bold>{f.dmy(sel)}</T>
+            <T muted size={12}>
+              {e.reportSentAt ? compact.sent : compact.notSent}{closeStatus ? ' · ' + compact.closed : ''}
+            </T>
+            {kcalShown == null ? <DisclosureTrigger title={compact.noFood + ': ' + compact.manual}
+              open={foodEdit === sel} onPress={() => setFoodEdit(foodEdit === sel ? undefined : sel)} testID="reportMissingNutrition" /> : null}
+            {reportButtons}
+            {reportNotice}
+            {closeStatus == null ? <Btn small title={D.score.close} onPress={closeDay} testID="closeDay" /> : null}
+            {closeStatus === 'button' ? <Btn small kind="link" title={D.score.reopen}
+              onPress={() => set({ closedAt: undefined })} testID="reopenDay" /> : null}
+          </Card>
+        </View>
+      ) : null}
+      {adv && sel === today ? <AdviceCard /> : null}
+
       {/* Тренировка */}
       <Card title={D.workout.title} accent={t.red} right={<WeekCount w={week} />}>
         <WeekStrip w={week} sel={sel} curator={!!data.curator} onPick={setSel} />
         <Gap h={10} />
-        <WorkoutFields entry={e} onChange={(update) => setDay(sel, (day) => workoutSessionPatch(update(workoutSessions(day)), day))} advanced={adv} pace={d.pace} />
+        <WorkoutFields key={adv ? sel : undefined} compact={adv} entry={e} onChange={(update) => setDay(sel, (day) => workoutSessionPatch(update(workoutSessions(day)), day))} advanced={adv} pace={d.pace} />
       </Card>
 
       {/* Замеры */}
@@ -310,6 +396,11 @@ export function DayScreen({
         {mh.kind === 'next' ? <T muted size={13}>{D.body.next(f.dmy(mh.date), mh.inDays)}</T> : null}
         {mh.kind === 'due' ? <Note>{D.body.due(f.dmy(mh.last), mh.agoDays)}</Note> : null}
         {mh.kind === 'first' ? <Note>{D.body.first(profile.sex === 'female')}</Note> : null}
+        {adv ? <DisclosureTrigger title={mh.kind === 'none' ? compact.measureEdit : compact.measures}
+          open={measureEdit === sel} onPress={() => setMeasureEdit(measureEdit === sel ? undefined : sel)}
+          testID="dayMeasurementsToggle" /> : null}
+        {!adv || measureEdit === sel ? <>
+          {adv ? <InfoDisclosure label={compact.measureInfo} testID="dayMeasurementsInfo"><T size={13}>{compact.measureTips}</T></InfoDisclosure> : null}
         <Gap h={6} />
         <Fields>
           <NumField label={D.body.neck} value={e.neck} onChange={(v) => set({ neck: v })} digits={1} placeholder={carried?.neck != null ? f.input(carried.neck) : undefined} testID="neck" />
@@ -363,6 +454,7 @@ export function DayScreen({
             <T mono>{age != null && norm ? `${age} · ${norm[0]}–${norm[1]}%` : '—'}</T>
           </View>
         </Row>
+        </> : null}
       </Card>
 
       {/* Комментарии куратора к этому дню */}
@@ -381,7 +473,7 @@ export function DayScreen({
 
       {/* Комментарий */}
       <Card title={D.comment.title} accent={t.violet}>
-        <TextField multiline value={e.comment} onChange={(v) => set({ comment: v })} placeholder={D.comment.placeholder} testID="comment" />
+        {!adv ? <TextField multiline value={e.comment} onChange={(v) => set({ comment: v })} placeholder={D.comment.placeholder} testID="comment" /> : null}
         <Gap h={8} />
         <T muted size={12}>{D.comment.wellbeing}</T>
         <Row gap={6}>
@@ -399,6 +491,12 @@ export function DayScreen({
             );
           })}
         </Row>
+        {adv ? <DisclosureTrigger title={compact.comment + (e.anomaly ? ' · ' + tx.common.reason[e.anomaly] : '')}
+          open={commentEdit === sel} onPress={() => setCommentEdit(commentEdit === sel ? undefined : sel)}
+          testID="dayCommentToggle" /> : null}
+        {adv && commentEdit !== sel && e.comment ? <T muted size={12} numberOfLines={1}>{e.comment}</T> : null}
+        {!adv || commentEdit === sel ? <>
+          {adv ? <TextField multiline value={e.comment} onChange={(v) => set({ comment: v })} placeholder={D.comment.placeholder} testID="comment" /> : null}
         <Gap h={10} />
         <T muted size={12}>{D.comment.unusual}</T>
         <Seg
@@ -413,13 +511,10 @@ export function DayScreen({
         {profile.sex === 'female' && e.anomaly === 'cycle' ? (
           <Note color={t.violet}>{D.comment.cycleNote}</Note>
         ) : null}
+        </> : null}
       </Card>
 
-      <Row gap={8} style={{ marginBottom: 6 }}>
-        <Btn kind="solid" title={D.report.send} onPress={() => makeReport(Date.now())} style={{ flexGrow: 1 }} testID="sendReport" />
-        {Platform.OS === 'web' ? <Btn title={D.report.image} onPress={() => makeReport()} style={{ flexGrow: 1 }} /> : null}
-      </Row>
-      {reportMsg ? <Note color={t.green}>{reportMsg}</Note> : null}
+      {!adv ? <>{reportButtons}{reportNotice}</> : null}
       <Gap h={6} />
       {confirmClear ? (
         <Row>

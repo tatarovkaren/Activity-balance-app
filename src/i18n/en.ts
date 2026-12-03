@@ -200,6 +200,16 @@ export const en: Dict = {
   },
 
   day: {
+    compact: {
+      report: 'Daily report', sent: 'Report sent', notSent: 'Report not sent yet',
+      closed: 'Day closed', noFood: 'No nutrition logged',
+      manual: 'Enter nutrition manually', foodInfo: 'How calories and protein are scored',
+      rules: 'Day scoring uses calories, protein and steps. Calories within 5% are on target; within 10% is close. Protein meets the goal from 100%.',
+      measures: 'Enter measurements', measureEdit: 'View or edit measurements',
+      measureInfo: 'How to take measurements', measureTips: 'Keep the tape level and snug without squeezing. Measure your waist after a normal exhale.',
+      comment: 'Comment and unusual day', photos: 'Meal details',
+      pngError: 'Could not download the PNG. Try again.',
+    },
     motto: 'PROCESS · DISCIPLINE',
     greet: (part, name) => `${{ morning: 'Good morning', day: 'Good afternoon', evening: 'Good evening', night: 'Good night' }[part]}, ${name}`,
     curatorNotes: 'Coach comment',

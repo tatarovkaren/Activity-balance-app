@@ -121,6 +121,7 @@ export function NumField({
   width,
   testID,
   suffix,
+  autoFocus,
 }: {
   label?: string;
   value: number | undefined;
@@ -132,6 +133,7 @@ export function NumField({
   width?: number | `${number}%`;
   testID?: string;
   suffix?: string;
+  autoFocus?: boolean;
 }) {
   const t = useTheme();
   const { f } = useI18n();
@@ -150,6 +152,7 @@ export function NumField({
       <View style={[s.inputWrap, { backgroundColor: t.input, borderColor: t.line }]}>
         <TextInput
           testID={testID}
+          autoFocus={autoFocus}
           editable={!disabled}
           value={text}
           placeholder={placeholder}
