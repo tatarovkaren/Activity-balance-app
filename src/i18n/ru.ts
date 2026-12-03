@@ -127,12 +127,12 @@ export const ru = {
 
   fatsecretManual: {
     loadToday: 'Загрузить сегодня из FatSecret',
-    todayRule: 'КБЖУ за сегодня можно загрузить в пустой день или обновить после предыдущего импорта из FatSecret.',
+    selectedDayRule: 'КБЖУ за выбранный день можно загрузить в пустой день или обновить после предыдущего импорта из FatSecret.',
     canUpdate: 'Доступно обновление',
     before: 'Сейчас',
     after: 'Из FatSecret',
     updateToday: 'Обновить КБЖУ',
-    updated: 'КБЖУ за сегодня обновлены.',
+    updated: 'КБЖУ обновлены.',
     connected: 'FatSecret подключён',
     disconnected: 'Подключи свой аккаунт FatSecret для ручного импорта.',
     unavailable: 'Прямой импорт ещё не настроен в этой сборке.',
