@@ -123,6 +123,7 @@ export function NumField({
   suffix,
   autoFocus,
   fitTextScale,
+  compactValue,
   accessibilityLabel,
 }: {
   label?: string;
@@ -137,6 +138,7 @@ export function NumField({
   suffix?: string;
   autoFocus?: boolean;
   fitTextScale?: number;
+  compactValue?: boolean;
   accessibilityLabel?: string;
 }) {
   const t = useTheme();
@@ -149,12 +151,12 @@ export function NumField({
     if (f !== previous.format || parseNum(text, f.decimal) !== value) setText(f.input(value));
   }
   const k = useFs();
-  const preferredSize = k(big ? (text.length > 6 ? 22 : 27) : 16);
+  const preferredSize = k(compactValue ? 22 : big ? (text.length > 6 ? 22 : 27) : 16);
   const [inputWidth, setInputWidth] = useState(0);
   // The layout width excludes the sibling unit, but still includes the input padding.
   const characters = Math.max(1, (text || placeholder || '').length);
   const fitSize = inputWidth > 0 ? Math.floor((inputWidth - 16) / (0.65 * characters * (fitTextScale || 1))) : preferredSize;
-  const fs = fitTextScale ? Math.max(16, Math.min(preferredSize, fitSize)) : preferredSize;
+  const fs = fitTextScale ? Math.max(compactValue ? 13 : 16, Math.min(preferredSize, fitSize)) : preferredSize;
   return (
     <View style={{ width: width as any, alignSelf: width ? undefined : 'stretch', opacity: disabled ? 0.4 : 1 }}>
       {label ? <Text style={[s.label, { color: t.muted, fontSize: k(12) }]}>{label}</Text> : null}
