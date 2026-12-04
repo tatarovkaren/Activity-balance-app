@@ -1,0 +1,54 @@
+import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
+import { activeCount } from '../core/promo';
+import { hasActiveCuratorClients } from '../data/cloud';
+import { SELF_ID, useStore } from '../data/store';
+import { useI18n } from '../i18n';
+import { Btn, Row } from './kit';
+import { useTheme } from './theme';
+import { coachSwitchColors } from './palette';
+
+export function DayCuratorShortcut() {
+  const { session, data, setRole } = useStore();
+  const { tx } = useI18n();
+  const t = useTheme();
+  const owner = session.mode === 'cloud' && session.role === 'client' ? session.userId : undefined;
+  const [result, setResult] = useState<{ owner: string; hasClients: boolean }>();
+
+  useEffect(() => {
+    if (!owner) return;
+    const controller = new AbortController();
+    let pending = false;
+    const refresh = async () => {
+      if (pending || controller.signal.aborted) return;
+      pending = true;
+      try {
+        const hasClients = await hasActiveCuratorClients(owner, controller.signal);
+        if (!controller.signal.aborted) setResult({ owner, hasClients });
+      } catch {
+        if (!controller.signal.aborted) setResult({ owner, hasClients: false });
+      } finally {
+        pending = false;
+      }
+    };
+    void refresh();
+    const focus = AppState.addEventListener('change', state => { if (state === 'active') void refresh(); });
+    const interval = setInterval(() => { if (AppState.currentState === 'active') void refresh(); }, 60_000);
+    return () => { controller.abort(); focus.remove(); clearInterval(interval); };
+  }, [owner]);
+
+  const account = data.curatorAccount;
+  const hasClients = owner
+    ? result?.owner === owner && result.hasClients
+    : session.mode === 'demo' ? !!account && activeCount(account) > 0
+      : session.mode === 'local' && !!account && data.curator?.code === account.code &&
+        account.referrals.some(r => r.id === SELF_ID && r.status === 'active');
+  if (!hasClients || session.role !== 'client') return null;
+
+  return (
+    <Row style={{ marginBottom: 12 }}>
+      <Btn small title={tx.profile.curatorShortcut} onPress={() => setRole('curator')} testID="dayCuratorShortcut"
+        style={{ minHeight: 44, flexShrink: 1, maxWidth: '100%', ...coachSwitchColors(t.dark) }} />
+    </Row>
+  );
+}

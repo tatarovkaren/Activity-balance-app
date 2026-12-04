@@ -35,7 +35,7 @@ const TABS: { id: Exclude<Tab, 'hand' | 'help' | 'wiki' | 'food' | 'foodPhoto' |
 ];
 
 function Shell() {
-  const { ready, session, data, sync, loadingCloud, retryCloud, leaving, logout } = useStore();
+  const { ready, session, data, sync, loadingCloud, retryCloud, leaving, logout, setRole } = useStore();
   const t = useTheme();
   const fs = useFs();
   const { tx } = useI18n();
@@ -62,7 +62,7 @@ function Shell() {
   // новый экран открывается сверху (иначе «Помощь» из профиля откроется посередине)
   useEffect(() => {
     scroll.current?.scrollTo({ y: 0, animated: false });
-  }, [tab, foodMeal]);
+  }, [tab, foodMeal, session.role]);
 
   // при первом открытии в новый день дата становится сегодняшней
   useEffect(() => {
@@ -133,7 +133,8 @@ function Shell() {
         ) : session.mode === 'none' ? (
           <LoginScreen />
         ) : curator ? (
-          <CuratorScreen key={session.userId} onViewChange={curatorViewChange} />
+          <CuratorScreen key={session.userId} onViewChange={curatorViewChange}
+            onOpenDiary={() => { setTab('day'); setRole('client'); }} />
         ) : onboarding ? (
           <OnboardingScreen />
         ) : (

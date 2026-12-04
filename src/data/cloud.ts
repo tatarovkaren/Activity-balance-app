@@ -144,6 +144,16 @@ export interface CuratorClientRow {
   days: DayMap;
 }
 
+/** A presence check for the Day shortcut; never fetches a client ID or diary. */
+export async function hasActiveCuratorClients(owner: string, signal: AbortSignal): Promise<boolean> {
+  const sb = supabase();
+  if (!sb) return false;
+  const { data, error } = await sb.from('curator_links').select('status')
+    .eq('curator_id', owner).eq('status', 'active').limit(1).abortSignal(signal);
+  if (error) throw error;
+  return (data?.length ?? 0) > 0;
+}
+
 export async function curatorClients(sinceISO: ISODate | null): Promise<CuratorClientRow[]> {
   const sb = supabase();
   if (!sb) return [];

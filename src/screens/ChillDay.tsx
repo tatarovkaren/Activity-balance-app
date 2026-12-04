@@ -1,3 +1,4 @@
+import { DayCuratorShortcut } from '../ui/DayCuratorShortcut';
 // Простой режим: данные общие с обычным дневником, но ввод в коротких диалогах.
 // При отмене ничего не записываем. Не создаём отдельный источник данных.
 import React, { useMemo, useState } from 'react';
@@ -151,6 +152,7 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts }: {
           <Btn small title="›" onPress={() => setSel(shiftDate(sel, 1))} disabled={sel >= todayISO()} testID="chillNextDay" />
         </Row>
       </Row>
+      <DayCuratorShortcut />
       <Card title={C.trendsTitle} accent={t.teal}>
         <T bold size={24} testID="chillCurrentWeight">{latestWeight == null ? '—' : f.num(latestWeight, 2) + ' ' + tx.common.kg}</T>
         {weightChange != null ? <T muted>{f.signed(weightChange, 2) + ' ' + tx.common.kg}</T> : <T muted>{C.needTwoWeights}</T>}
