@@ -26,6 +26,7 @@ import { dayPlan, GOAL_MODES, validateSetting, type DayPlan, type GoalMode } fro
 import { historyLine, planLine, settingErrorText } from '../ui/targets';
 import { Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, TextField, Fields } from '../ui/kit';
 import { useTheme } from '../ui/theme';
+import { coachSwitchColors } from '../ui/palette';
 import { goalShort, reasonText } from '../ui/format';
 import { errorText, useI18n, type I18n } from '../i18n';
 import { CalendarIcon, DatePicker } from '../ui/DatePicker';
@@ -212,7 +213,7 @@ export function CuratorScreen({ onViewChange, onOpenDiary }: {
         </T>
         <Row style={{ marginTop: 8, marginBottom: 12, flexWrap: 'nowrap', alignItems: 'stretch' }}>
           <Btn small title={C.myDiary} onPress={onOpenDiary} testID="curatorMyDiary"
-            style={{ minHeight: 44, flex: 1, minWidth: 0 }} />
+            style={{ minHeight: 44, flex: 1, minWidth: 0, ...coachSwitchColors(t.dark) }} />
           <Btn small title={A.invite} onPress={() => setShowInvite(v => !v)} expanded={showInvite}
             testID="curatorInviteToggle" style={{ minHeight: 44, flex: 1, minWidth: 0 }} />
         </Row>

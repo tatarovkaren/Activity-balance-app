@@ -6,6 +6,7 @@ import { SELF_ID, useStore } from '../data/store';
 import { useI18n } from '../i18n';
 import { Btn, Row } from './kit';
 import { useTheme } from './theme';
+import { coachSwitchColors } from './palette';
 
 export function DayCuratorShortcut() {
   const { session, data, setRole } = useStore();
@@ -47,8 +48,7 @@ export function DayCuratorShortcut() {
   return (
     <Row style={{ marginBottom: 12 }}>
       <Btn small title={tx.profile.curatorShortcut} onPress={() => setRole('curator')} testID="dayCuratorShortcut"
-        style={{ minHeight: 44, flexShrink: 1, maxWidth: '100%',
-          backgroundColor: t.dark ? '#332743' : '#EEE6FA', borderColor: t.dark ? '#967BB4' : '#9374AF' }} />
+        style={{ minHeight: 44, flexShrink: 1, maxWidth: '100%', ...coachSwitchColors(t.dark) }} />
     </Row>
   );
 }
