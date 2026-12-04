@@ -4,7 +4,6 @@ import { View } from 'react-native';
 import { ageAt, isISODate, parseISO, todayISO, toLocalISO } from '../core/dates';
 import { MEASURE_FREQS } from '../core/body';
 import {
-  applyFoodDays,
   applyWeights,
   normDate,
   parseBackup,
@@ -18,8 +17,6 @@ import { Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, TextField, DateFi
 import { useTheme } from '../ui/theme';
 import { pickTextFile } from '../ui/files';
 import { useBackupExport } from '../ui/backup';
-import { importFatSecretFile } from '../ui/fatsecret';
-import { importSummaryText } from '../ui/format';
 import { errorText, useI18n } from '../i18n';
 import { LangSwitch } from './Login';
 import { GoalCard, ProposalCards } from './Goal';
@@ -138,7 +135,7 @@ export function ProfileScreen({ openHand, openHelp, openWiki, openFatSecret }: {
   const today = todayISO();
   const computed = useMemo(() => advanced ? dayPlan(data.profile, data.days, data.keep, today) : null,
     [advanced, data.profile, data.days, data.keep, today]);
-  const fsStatus = useFatSecretStatus(advanced && session.mode === 'cloud' && openFatSecret ? session.userId : undefined);
+  const fsStatus = useFatSecretStatus(session.mode === 'cloud' && openFatSecret ? session.userId : undefined);
   const currentCalorieTarget = computed?.kind === 'ok' ? computed.targets.kcal : undefined;
   const currentProteinTarget = computed?.kind === 'ok' ? computed.targets.protein : undefined;
   const goalsSummary = [
@@ -181,14 +178,6 @@ export function ProfileScreen({ openHand, openHelp, openWiki, openFatSecret }: {
     const a = applyWeights(data.days, r.points);
     replaceDays(a.days);
     setMsg({ text: P.weightsDone(a.added, a.kept), ok: true });
-  };
-  const importFood = async () => {
-    const r = await importFatSecretFile();
-    if (!r) return;
-    if (!r.ok) return setMsg({ text: errorText(L, r.error), ok: false });
-    const s = applyFoodDays(data.days, r.days, r.skipped);
-    replaceDays(s.days);
-    setMsg({ text: importSummaryText(L, s), ok: true });
   };
   const saveBackup = useBackupExport();
   const exportAll = () => setMsg({ text: P.backupDone(saveBackup()), ok: true });
@@ -322,14 +311,17 @@ export function ProfileScreen({ openHand, openHelp, openWiki, openFatSecret }: {
   const sources = (
     <>
       <Card title={P.sources} accent={t.green}>
-        {advanced ? <T size={13}>{fsSummary}</T> : <T size={13}>{P.srcFs}</T>}
-        {advanced && openFatSecret ? <Btn small kind="link" title={A.manageSource} onPress={openFatSecret} testID="profileManageFatSecret" /> : null}
+        <T size={13}>{fsSummary}</T>
+        <Row style={{ marginTop: 6, marginBottom: 8 }}>
+          <Btn small title={fsStatus === 'connected' ? A.manageSource : tx.fatsecretManual.connect}
+            onPress={() => openFatSecret?.()} disabled={!openFatSecret} style={{ flexShrink: 1, maxWidth: '100%' }}
+            testID="profileManageFatSecret" />
+        </Row>
         <T size={13}>{P.srcWeight}</T>
         <T muted size={13}>{P.srcHealth}</T>
         <T muted size={13}>{P.srcGarmin}</T>
         <Gap />
         <Row>
-          <Btn small title={P.importFs} onPress={importFood} />
           <Btn small title={P.importWeights} onPress={importWeights} testID="importWeights" />
         </Row>
         <Gap h={6} />
