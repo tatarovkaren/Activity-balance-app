@@ -69,13 +69,15 @@ function statusOf(L: I18n, days: DayMap, today: ISODate): ClientRow['status'] {
   return { text: S.filled, tone: 'ok' };
 }
 
-export function CuratorScreen({ onViewChange }: { onViewChange: (opened: boolean) => void }) {
+export function CuratorScreen({ onViewChange, onOpenDiary }: {
+  onViewChange: (opened: boolean) => void; onOpenDiary: () => void;
+}) {
   const t = useTheme();
   const L = useI18n();
   const { tx, f } = L;
   const C = tx.curator;
   const A = C.compact;
-  const { session, data, setRole, logout, createCuratorAccount, setCuratorPlan, endReferral } = useStore();
+  const { session, data, logout, createCuratorAccount, setCuratorPlan, endReferral } = useStore();
   const cloud = session.mode === 'cloud';
   const today = todayISO();
   const [raw, setRaw] = useState<{ id: string; name: string; profile: Profile; days: DayMap }[]>([]);
@@ -208,26 +210,30 @@ export function CuratorScreen({ onViewChange }: { onViewChange: (opened: boolean
           {tx.day.title(f.dmy(today), f.weekday(today))}
           {session.mode !== 'cloud' ? C.demoData : ''}
         </T>
+        <Row style={{ marginTop: 8, marginBottom: 12 }}>
+          <Btn small title={C.myDiary} onPress={onOpenDiary} testID="curatorMyDiary"
+            style={{ minHeight: 44, flexShrink: 1, maxWidth: '100%' }} />
+        </Row>
         <T size={13} color={attention ? t.amber : t.green}>{C.summary(rows.length - attention, rows.length, attention)}</T>
         {err ? <Note color={t.red}>{err}</Note> : null}
         {lastAction ? <Note color={t.green}>{lastAction}</Note> : null}
-        <Row>
-          <DisclosureTrigger title={A.invite} open={showInvite} onPress={() => setShowInvite(v => !v)} testID="curatorInviteToggle" />
-          <DisclosureTrigger title={A.menu} open={showTools} onPress={() => setShowTools(v => !v)} testID="curatorToolsToggle" />
-        </Row>
-        {showTools ? <Card title={A.menu}>
-          <PromoSidebar acc={acc} />
-          <Gap h={6} />
-          {cloud ? <Btn small title={C.refresh} onPress={() => { setErr(''); setReload(n => n + 1); }}
-            style={{ maxWidth: '100%' }} testID="curatorRefresh" /> : null}
-          <Gap h={6} />
-          <Row>
-            <Btn small title={C.myDiary} onPress={() => setRole('client')} testID="curatorMyDiary" />
-            <Btn small title={C.logout} color={t.red} onPress={logout} />
-          </Row>
-        </Card> : null}
-        {showInvite ? <View testID="promoPanel">
-          <PromoPanel acc={acc} actions={promoActions} err={promoErr} manageInClient />
+        <DisclosureTrigger title={A.menu} open={showTools} onPress={() => {
+          if (showTools) setShowInvite(false);
+          setShowTools(v => !v);
+        }} testID="curatorToolsToggle" />
+        {showTools ? <View testID="curatorDashboardActions">
+          <Card title={A.menu}>
+            <DisclosureTrigger title={A.invite} open={showInvite} onPress={() => setShowInvite(v => !v)} testID="curatorInviteToggle" />
+            <PromoSidebar acc={acc} />
+            <Gap h={6} />
+            {cloud ? <Btn small title={C.refresh} onPress={() => { setErr(''); setReload(n => n + 1); }}
+              style={{ maxWidth: '100%' }} testID="curatorRefresh" /> : null}
+            <Gap h={6} />
+            <Row><Btn small title={C.logout} color={t.red} onPress={logout} /></Row>
+          </Card>
+          {showInvite ? <View testID="promoPanel">
+            <PromoPanel acc={acc} actions={promoActions} err={promoErr} manageInClient />
+          </View> : null}
         </View> : null}
 
         <Card title={C.receivedReports} accent={t.teal}>

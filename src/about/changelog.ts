@@ -10,8 +10,10 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 export const CHANGELOG: ChangelogEntry[] = [
   {
     v: '0.56.13',
-    ru: ['У кураторов с подключёнными клиентами на вкладке «День» появилась кнопка «Кабинет куратора».'],
-    en: ['Coaches with active clients can open their dashboard directly from Day.'],
+    ru: ['У кураторов с активными клиентами на «Дне» появилась кнопка «Кабинет куратора». Кнопка «Мой дневник» возвращает обратно.',
+      'Приглашение клиента теперь в «Действиях кабинета».'],
+    en: ['Coaches with active clients can open the dashboard from Day and return with My log.',
+      'Inviting a client is now under Dashboard actions.'],
   },
   {
     v: '0.56.12',
