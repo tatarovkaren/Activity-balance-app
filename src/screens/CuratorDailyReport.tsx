@@ -12,13 +12,14 @@ import { Divider, Gap, Note, T, Row } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 import { InfoDisclosure } from '../ui/DayDisclosure';
 
-export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry, days, profile, todayPlan, todayTrend }: {
+export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry, days, profile, todayPlan, todayTrend, section = 'all' }: {
   date: ISODate;
   entry: DayEntry;
   days: DayMap;
   profile: Profile;
   todayPlan?: DayPlan;
   todayTrend?: AdaptiveResult | null;
+  section?: 'all' | 'summary' | 'details';
 }) {
   const t = useTheme();
   const L = useI18n();
@@ -26,16 +27,17 @@ export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry
   const R = tx.curator.daily;
   const A = tx.curator.compact;
   const narrow = useWindowDimensions().width < 440;
-  const model = useMemo(() => makeDayModel({ profile, days }), [profile, days]);
+  const summary = section === 'summary';
+  const model = useMemo(() => section === 'details' ? null : makeDayModel({ profile, days }), [profile, days, section]);
   const weightDate = entry.weight != null ? date : Object.keys(days).reduce<ISODate | undefined>((latest, day) =>
     day < date && days[day].weight != null && (!latest || day > latest) ? day : latest, undefined);
   const weight = weightDate === date ? entry.weight : weightDate ? days[weightDate].weight : undefined;
   const intake = dayKcal(entry);
-  const spent = model(entry, date)?.total;
+  const spent = model?.(entry, date)?.total;
   const balance = spent != null && intake != null ? Math.round(intake - spent) : null;
   const plan = todayPlan ?? dayPlan(profile, days, {}, date);
   const target = plan.kind === 'ok' ? plan.targets : undefined;
-  const trend = todayTrend === undefined ? adaptiveTDEE(date, { days, profile }, {}) : todayTrend;
+  const trend = summary ? null : todayTrend === undefined ? adaptiveTDEE(date, { days, profile }, {}) : todayTrend;
   const exclusion = trend?.exclList.find((item) => item.d === date);
   const reason = exclusion?.why ?? entry.anomaly;
   const display = (value: number | undefined, kcal = false) =>
@@ -62,33 +64,55 @@ export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry
     { label: tx.report.wellbeing, value: entry.wellbeing != null ? `${entry.wellbeing}/10` : '—' },
   ];
 
+  const tile = { flex: 1, minWidth: 0, padding: 12, borderColor: t.cardBorder, borderWidth: 1, borderRadius: 12, backgroundColor: t.card } as const;
+  const weightLabel = weightDate && weightDate !== date ? R.lastWeight(f.dmy(weightDate)) : tx.curator.weight;
+  const weightValue = <T size={summary ? 22 : 18} bold testID="curatorReportWeight">{weight == null ? '—' : f.num(weight, 2) + ' ' + tx.common.kg}</T>;
+  const balanceTile = (
+    <View testID="curatorEnergyBalance" style={{
+      ...(summary ? tile : { padding: 12, borderWidth: 1, borderRadius: 12 }),
+      backgroundColor: t.amber + '0D', borderColor: t.amber + '44',
+    }}>
+      <T size={13} bold>{A.balanceHeading}</T>
+      <T size={22} bold color={balance == null ? t.muted : balance < 0 ? t.green : balance > 0 ? t.amber : t.text}>
+        {balance == null ? '—' : R.balance(balance, f.int(Math.abs(balance)), tx.common.kcal)}
+      </T>
+      <Row gap={12}>
+        <T size={13} muted>{R.intake} <T bold>{display(intake, true)}</T></T>
+        <T size={13} muted>{tx.report.spent} <T bold>{display(spent, true)}</T></T>
+      </Row>
+      <InfoDisclosure label={A.balanceInfo} testID="curatorBalanceInfo"><T size={13}>{A.balanceMethod}</T></InfoDisclosure>
+    </View>
+  );
+  const targetTile = (
+    <View testID="curatorTargetDeviation" style={summary ? tile : undefined}>
+      <T size={13} bold>{A.targetHeading}</T>
+      <T size={summary ? 22 : 15} bold={summary}>{intake == null || target?.kcal == null ? '—' : diff(intake, target.kcal, true) + ' ' + tx.common.kcal}</T>
+      <T muted size={12}>{A.targetIntake(display(intake, true), display(target?.kcal, true))}</T>
+    </View>
+  );
+  if (summary) return (
+    <View testID="curatorReportSummary" style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
+      <View style={tile}><T size={13} bold>{weightLabel}</T>{weightValue}</View>
+      {balanceTile}
+      {targetTile}
+    </View>
+  );
+
   return (
     <>
       {reason ? <Note color={t.amber}>{R.excluded(reasonText(L, reason))}</Note> : null}
-      <Gap h={10} />
-      <Row gap={8} style={{ flexWrap: 'wrap', alignItems: 'baseline' }}>
-        <T size={13} muted>{weightDate && weightDate !== date ? R.lastWeight(f.dmy(weightDate)) : tx.curator.weight}</T>
-        <T size={18} bold testID="curatorReportWeight">{weight == null ? '—' : f.num(weight, 2) + ' ' + tx.common.kg}</T>
-      </Row>
-      <Gap h={8} />
-      <View testID="curatorEnergyBalance" style={{ padding: 12, backgroundColor: t.amber + '0D', borderColor: t.amber + '44', borderWidth: 1, borderRadius: 12 }}>
-        <T size={13} bold>{A.balanceHeading}</T>
-        <T size={22} bold color={balance == null ? t.muted : balance < 0 ? t.green : balance > 0 ? t.amber : t.text}>
-          {balance == null ? '—' : R.balance(balance, f.int(Math.abs(balance)), tx.common.kcal)}
-        </T>
-        <Row gap={12}>
-          <T size={13} muted>{R.intake} <T bold>{display(intake, true)}</T></T>
-          <T size={13} muted>{tx.report.spent} <T bold>{display(spent, true)}</T></T>
+      {section === 'all' ? <>
+        <Gap h={10} />
+        <Row gap={8} style={{ flexWrap: 'wrap', alignItems: 'baseline' }}>
+          <T size={13} muted>{weightLabel}</T>
+          {weightValue}
         </Row>
-        <InfoDisclosure label={A.balanceInfo} testID="curatorBalanceInfo"><T size={13}>{A.balanceMethod}</T></InfoDisclosure>
-      </View>
-      <Gap h={8} />
-      <View testID="curatorTargetDeviation">
-        <T size={13} bold>{A.targetHeading}</T>
-        <T size={15}>{intake == null || target?.kcal == null ? '—' : diff(intake, target.kcal, true) + ' ' + tx.common.kcal}</T>
-        <T muted size={12}>{A.targetIntake(display(intake, true), display(target?.kcal, true))}</T>
-      </View>
-      <Gap h={12} />
+        <Gap h={8} />
+        {balanceTile}
+        <Gap h={8} />
+        {targetTile}
+        <Gap h={12} />
+      </> : null}
       <T size={14} bold>{tx.report.food}</T>
       <View testID="curatorNutritionTable">
         {!narrow ? <NutritionRow values={[R.metric, R.fact, R.target, R.delta]} header /> : null}

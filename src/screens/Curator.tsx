@@ -3,7 +3,7 @@
 
 import { clampWorkoutGoal } from '../core/workouts';
 import React, { useEffect, useMemo, useState } from 'react';
-import { AppState, Pressable, View } from 'react-native';
+import { AppState, Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { dayDiff, isISODate, shiftDate, todayISO, type ISODate } from '../core/dates';
 import { adaptiveTDEE, goalForecast, type AdaptiveResult } from '../core/adaptive';
 import { demoClients } from '../core/demo';
@@ -312,12 +312,17 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
   const R = C.daily;
   const A = C.compact;
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const [showDynamics, setShowDynamics] = useState(false);
+  const { width } = useWindowDimensions();
+  const roomy = Platform.OS === 'web' && width >= 760;
+  const twoColumns = roomy && width >= 1024;
+  const [dynamicsOverride, setDynamicsOverride] = useState<boolean>();
+  const showDynamics = dynamicsOverride ?? roomy;
   const [showManagement, setShowManagement] = useState(false);
   const [endChoice, setEndChoice] = useState<'ended' | 'removed'>();
   const [ending, setEnding] = useState(false);
   const [endError, setEndError] = useState<string>();
-  const [panel, setPanel] = useState<'comment' | 'proposal' | null>(null);
+  const [panelOverride, setPanel] = useState<'comment' | 'proposal' | null>();
+  const panel = panelOverride === undefined ? (roomy ? 'comment' : null) : panelOverride;
   const [drafts, setDrafts] = useState<Record<ISODate, string>>({});
   const [loaded, setLoaded] = useState<Record<ISODate, DayComment[]>>({});
   const [saving, setSaving] = useState(false);
@@ -379,32 +384,47 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
     }
   };
 
-  return (
+  const dateButton = {
+    minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10,
+    borderColor: t.line, borderWidth: 1, backgroundColor: t.input,
+  } as const;
+  const header = (
     <>
-      <Card accent={t.amber}>
-        <Row style={{ flexWrap: 'nowrap', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <T bold size={19}>{c.name}</T>
-            <T muted size={13} testID="curatorActiveReportDate">{A.reportFor(f.dmy(d))}</T>
-          </View>
-          <Pressable accessibilityRole="button" accessibilityLabel={C.pickReportDate(f.dmy(d))}
-            onPress={() => setCalendarOpen(true)} testID="curatorDiaryDate"
-            style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10,
-              borderColor: t.line, borderWidth: 1, backgroundColor: t.input }}>
-            <CalendarIcon color={t.text} />
-          </Pressable>
-        </Row>
-        <DatePicker visible={calendarOpen} value={isISODate(d) && d <= today ? d : today} max={today}
+      <Row style={{ flexWrap: 'nowrap', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <T bold size={19}>{c.name}</T>
+          <T muted size={13} testID="curatorActiveReportDate">{A.reportFor(f.dmy(d))}</T>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          {roomy ? <Pressable accessibilityRole="button" accessibilityLabel={tx.catalog.previousDay}
+          onPress={() => onDate(shiftDate(d, -1))} testID="curatorReportPrevDate"
+          style={dateButton}><T size={20}>‹</T></Pressable> : null}
+        <Pressable accessibilityRole="button" accessibilityLabel={C.pickReportDate(f.dmy(d))}
+          onPress={() => setCalendarOpen(true)} testID="curatorDiaryDate"
+          style={dateButton}>
+          <CalendarIcon color={t.text} />
+        </Pressable>
+        {roomy ? <Pressable accessibilityRole="button" accessibilityLabel={tx.catalog.nextDay}
+          accessibilityState={{ disabled: d >= today }} disabled={d >= today}
+          onPress={() => onDate(shiftDate(d, 1))} testID="curatorReportNextDate"
+          style={[dateButton, { opacity: d >= today ? 0.45 : 1 }]}><T size={20}>›</T></Pressable> : null}
+        </View>
+      </Row>
+      <DatePicker visible={calendarOpen} value={isISODate(d) && d <= today ? d : today} max={today}
           marked={date => !!c.days[date]} onPick={onDate} onClose={() => setCalendarOpen(false)} />
         {e?.reportSentAt && Number.isFinite(e.reportSentAt) ? <T muted size={12}>{A.sentAt(formatSentAt(e.reportSentAt))}</T> : null}
-        {e ? <DisclosureTrigger title={C.commentPh} open={panel === 'comment'} testID="curatorCommentToggle"
-          onPress={() => setPanel(cur => cur === 'comment' ? null : 'comment')} /> : null}
+    </>
+  );
+  const commentsPanel = (
+    <>
+      {e ? <DisclosureTrigger title={C.commentPh} open={panel === 'comment'} testID="curatorCommentToggle"
+          onPress={() => setPanel(panel === 'comment' ? null : 'comment')} /> : null}
         {e && panel === 'comment' ? (
           <>
             <T muted size={12}>{R.commentDestination(f.dmy(d))}</T>
             <TextField value={comment} onChange={(value) => setDrafts(cur => ({ ...cur, [d]: value }))}
               placeholder={C.commentPh} testID="curatorCommentInput" multiline />
-            <Btn small title={C.send} disabled={saving || !comment.trim()} onPress={sendComment} testID="curatorCommentSend" />
+            <Btn small style={roomy ? { alignSelf: 'flex-start', minHeight: 44 } : undefined} title={C.send} disabled={saving || !comment.trim()} onPress={sendComment} testID="curatorCommentSend" />
             {sendError?.date === d ? <Note color={t.red}>{sendError.text}</Note> : null}
           </>
         ) : null}
@@ -416,31 +436,50 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
             {comments.map(x => <T key={x.id} size={13} color={t.violet}>{C.you(x.text)}</T>)}
           </View>
         ) : null}
-        {e ? <CuratorDailyReport date={d} entry={e} days={c.days} profile={c.profile}
-          todayPlan={d === today ? c.plan : undefined} todayTrend={d === today ? c.r : undefined} /> : <T muted size={13}>{C.diaryDateMissing}</T>}
-      </Card>
+    </>
+  );
+  const report = (section: 'all' | 'summary' | 'details') =>
+    e ? <CuratorDailyReport date={d} entry={e} days={c.days} profile={c.profile} section={section}
+      todayPlan={d === today ? c.plan : undefined} todayTrend={d === today ? c.r : undefined} /> :
+      section === 'summary' ? null : <T muted size={13}>{C.diaryDateMissing}</T>;
 
-      <Card accent={t.blue}>
-        <DisclosureTrigger title={A.dynamics} open={showDynamics} onPress={() => setShowDynamics(v => !v)} testID="curatorChartsToggle" />
-        {showDynamics ? (
-          <View testID="curatorClientCharts">
-            {c.weight != null && c.weightDate ? <T size={13}>{A.lastWeighIn(f.num(c.weight, 2), f.dm(c.weightDate))}</T> : null}
-            <T size={13}>{A.goalForecast(c.goal)}</T>
-            <T size={13} bold={historyPlan.kind === 'ok'}>{historyPlan.kind === 'none' ? C.goalNone : planLine(L, historyPlan, true)}</T>
-            {c.profile.goals?.length ? <T muted size={12}>{C.goalHistory([...c.profile.goals].reverse().slice(0, 6).map(g => historyLine(L, g)).join('; '))}</T> : null}
-            <InfoDisclosure label={A.analysisInfo} testID="curatorAnalysisInfo">
-              {c.r?.reliability ? <T muted size={12}>{C.cols[4]}: {tx.common.reliability[c.r.reliability]}</T> : null}
-              {c.r?.E != null ? <T muted size={12}>{C.cols[3]}: {f.int(c.r.E)} {tx.common.kcal}{c.r.alpha === 0 ? C.formula : ''}</T> : null}
-              {c.r?.exclList.length ? <T muted size={12}>{C.excluded(c.r.exclList.map(x => `${f.dm(x.d)} ${reasonText(L, x.why)}${x.auto ? C.autoMark : ''}`).join(', '))}</T> : null}
-            </InfoDisclosure>
-            <DiaryCharts sel={today} profile={c.profile} days={c.days} keep={NO_OVERRIDES} advanced compact />
-          </View>
-        ) : null}
-      </Card>
+  return (
+    <>
+      {roomy ? <><Card accent={t.amber}>{header}</Card>{report('summary')}</> : null}
+      <View testID={twoColumns ? 'curatorDetailTwoColumns' : roomy ? 'curatorDetailTablet' : 'curatorDetailPhone'}
+        style={twoColumns ? { flexDirection: 'row', alignItems: 'flex-start', gap: 12 } : undefined}>
+        <View style={twoColumns ? { flex: 1, minWidth: 0 } : undefined}>
+          <Card accent={t.amber}>
+            {!roomy ? <>{header}{commentsPanel}</> : null}
+            {report(roomy ? 'details' : 'all')}
+          </Card>
+          {twoColumns && e ? <Card>{commentsPanel}</Card> : null}
+        </View>
+        <View style={twoColumns ? { flex: 1.2, minWidth: 0 } : undefined}>
+          <Card accent={t.blue}>
+            <DisclosureTrigger title={A.dynamics} open={showDynamics} onPress={() => setDynamicsOverride(!showDynamics)} testID="curatorChartsToggle" />
+            {showDynamics ? (
+              <View testID="curatorClientCharts">
+                {c.weight != null && c.weightDate ? <T size={13}>{A.lastWeighIn(f.num(c.weight, 2), f.dm(c.weightDate))}</T> : null}
+                <T size={13}>{A.goalForecast(c.goal)}</T>
+                <T size={13} bold={historyPlan.kind === 'ok'}>{historyPlan.kind === 'none' ? C.goalNone : planLine(L, historyPlan, true)}</T>
+                {c.profile.goals?.length ? <T muted size={12}>{C.goalHistory([...c.profile.goals].reverse().slice(0, 6).map(g => historyLine(L, g)).join('; '))}</T> : null}
+                <InfoDisclosure label={A.analysisInfo} testID="curatorAnalysisInfo">
+                  {c.r?.reliability ? <T muted size={12}>{C.cols[4]}: {tx.common.reliability[c.r.reliability]}</T> : null}
+                  {c.r?.E != null ? <T muted size={12}>{C.cols[3]}: {f.int(c.r.E)} {tx.common.kcal}{c.r.alpha === 0 ? C.formula : ''}</T> : null}
+                  {c.r?.exclList.length ? <T muted size={12}>{C.excluded(c.r.exclList.map(x => `${f.dm(x.d)} ${reasonText(L, x.why)}${x.auto ? C.autoMark : ''}`).join(', '))}</T> : null}
+                </InfoDisclosure>
+                <DiaryCharts sel={today} profile={c.profile} days={c.days} keep={NO_OVERRIDES} advanced compact />
+              </View>
+            ) : null}
+          </Card>
+        </View>
+      </View>
+      {roomy && !twoColumns && e ? <Card>{commentsPanel}</Card> : null}
 
       <Card accent={t.violet}>
         <DisclosureTrigger title={C.proposeTitle} open={panel === 'proposal'} testID="curatorProposalToggle"
-          onPress={() => setPanel(cur => cur === 'proposal' ? null : 'proposal')} />
+          onPress={() => setPanel(panel === 'proposal' ? null : 'proposal')} />
         <View style={{ display: panel === 'proposal' ? 'flex' : 'none' }}><ProposeGoal c={c} /></View>
         <CuratorAdvice id={c.id} profile={c.profile} days={c.days} />
         {onEnd ? <DisclosureTrigger title={A.manage} open={showManagement}
