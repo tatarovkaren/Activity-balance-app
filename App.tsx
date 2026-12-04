@@ -41,7 +41,7 @@ function Shell() {
   const { tx } = useI18n();
   const [fatSecretCallback, setFatSecretCallback] = useState(readFatSecretCallback);
   const [fatSecretDate, setFatSecretDate] = useState(() => fatSecretCallback?.date);
-  const [fatSecretReturn, setFatSecretReturn] = useState<'day' | 'food' | 'profile'>(() => fatSecretCallback?.date ? 'day' : 'food');
+  const [fatSecretReturn, setFatSecretReturn] = useState<'day' | 'food' | 'profile'>(() => fatSecretCallback?.source ?? (fatSecretCallback?.date ? 'day' : 'food'));
   const [tab, setTab] = useState<Tab>(() => fatSecretCallback ? 'fatsecret' : 'day');
   useEffect(() => {
     if (fatSecretCallback) clearFatSecretCallback();
@@ -152,6 +152,7 @@ function Shell() {
             ) : null}
             {tab === 'food' && !foodMeal ? <FoodDiary date={sel} setDate={setSel} onClose={() => setTab('day')} onAdd={setFoodMeal} onFatSecret={hasFatSecret ? () => openFatSecret() : undefined} /> : null}
             {tab === 'fatsecret' && hasFatSecret ? <FatSecretManual key={session.userId} callback={fatSecretCallback} date={fatSecretDate}
+              connectionOnly={fatSecretReturn === 'profile'}
               backLabel={fatSecretReturn === 'profile' ? tx.tabs.profile : undefined}
               onClose={() => { setFatSecretCallback(null); setTab(fatSecretReturn); }} /> : null}
             {tab === 'fact' ? <FactScreen sel={sel} setSel={setSel} /> : null}
@@ -178,7 +179,9 @@ function Shell() {
           { backgroundColor: t.card, borderTopWidth: 1, borderColor: t.line }]}>
           <View style={{ flexDirection: 'row', maxWidth: maxW, width: '100%', alignSelf: 'center' }}>
             {TABS.map((x) => {
-              const on = tab === x.id || (x.id === 'day' && (tab === 'food' || tab === 'foodPhoto' || tab === 'fatsecret')) || (x.id === 'profile' && (tab === 'hand' || tab === 'help' || tab === 'wiki'));
+              const on = tab === x.id || (x.id === 'day' && (tab === 'food' || tab === 'foodPhoto' ||
+                (tab === 'fatsecret' && fatSecretReturn !== 'profile'))) || (x.id === 'profile' &&
+                (tab === 'hand' || tab === 'help' || tab === 'wiki' || (tab === 'fatsecret' && fatSecretReturn === 'profile')));
               return (
                 <Pressable
                   key={x.id}

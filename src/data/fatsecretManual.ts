@@ -11,7 +11,7 @@ export const fatSecretAvailable = () => Platform.OS === 'web' &&
   process.env.EXPO_PUBLIC_FATSECRET_MANUAL === '1' &&
   (SUPABASE_URL === PREVIEW_URL || SUPABASE_URL === PRODUCTION_URL);
 
-export type FatSecretCallback = { token: string; verifier: string; date?: ISODate };
+export type FatSecretCallback = { token: string; verifier: string; date?: ISODate; source?: 'profile' };
 
 export function readFatSecretCallback(): FatSecretCallback | null {
   if (!fatSecretAvailable() || typeof window === 'undefined') return null;
@@ -21,13 +21,15 @@ export function readFatSecretCallback(): FatSecretCallback | null {
   const storedDate = window.sessionStorage.getItem('fatsecretDate');
   const date = storedDate && /^\d{4}-\d{2}-\d{2}$/.test(storedDate) ? storedDate
     : window.sessionStorage.getItem('fatsecretToday') === '1' ? todayISO() : undefined;
-  return { token: params.get('oauth_token') || '', verifier: params.get('oauth_verifier') || '', date };
+  const source = window.sessionStorage.getItem('fatsecretSource') === 'profile' ? 'profile' : undefined;
+  return { token: params.get('oauth_token') || '', verifier: params.get('oauth_verifier') || '', date: source ? undefined : date, source };
 }
 
 export function clearFatSecretCallback() {
   if (!fatSecretAvailable()) return;
   window.sessionStorage.removeItem('fatsecretToday');
   window.sessionStorage.removeItem('fatsecretDate');
+  window.sessionStorage.removeItem('fatsecretSource');
   const location = new URL(window.location.href);
   location.pathname = '/';
   location.search = '';

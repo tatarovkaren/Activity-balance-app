@@ -11,7 +11,9 @@ import { Btn, Card, DateField, Fields, Gap, Row, T } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 import { fatSecretPeriod } from '../../supabase/functions/_shared/fatsecret-period';
 
-export function FatSecretManual({ callback, date, onClose, backLabel }: { callback: FatSecretCallback | null; date?: ISODate; onClose: () => void; backLabel?: string }) {
+export function FatSecretManual({ callback, date, onClose, backLabel, connectionOnly = false }: {
+  callback: FatSecretCallback | null; date?: ISODate; onClose: () => void; backLabel?: string; connectionOnly?: boolean;
+}) {
   const { f, tx } = useI18n();
   const F = tx.fatsecretManual;
   const t = useTheme();
@@ -69,7 +71,7 @@ export function FatSecretManual({ callback, date, onClose, backLabel }: { callba
         await callFatSecret(account, 'complete', { token: callback.token, verifier: callback.verifier });
         setStatus({ configured: true, connected: true });
       }
-      if (date && connection.configured && (connection.connected || callback)) {
+      if (!connectionOnly && date && connection.configured && (connection.connected || callback)) {
         await readReview(date, date);
       }
     });
@@ -80,7 +82,9 @@ export function FatSecretManual({ callback, date, onClose, backLabel }: { callba
     const { authorize } = await callFatSecret<{ authorize: string }>(account, 'start');
     const url = new URL(authorize);
     if (url.origin !== 'https://authentication.fatsecret.com' || url.pathname !== '/oauth/authorize') throw new Error('request_failed');
-    window.sessionStorage.setItem('fatsecretDate', date ?? '');
+    window.sessionStorage.setItem('fatsecretDate', connectionOnly ? '' : (date ?? ''));
+    if (connectionOnly) window.sessionStorage.setItem('fatsecretSource', 'profile');
+    else window.sessionStorage.removeItem('fatsecretSource');
     window.location.assign(url);
   });
   const loadReview = () => perform(() => {
@@ -118,7 +122,7 @@ export function FatSecretManual({ callback, date, onClose, backLabel }: { callba
           }); }} />
         ) : null}
       </Card>
-      {status?.connected && status.configured ? (
+      {!connectionOnly && status?.connected && status.configured ? (
         <Card title={date ? f.longDate(date) : F.period}>
           {!date ? <Fields>
             <DateField label={F.from} value={from} onChange={value => { setFrom(value); setReview(null); }} testID="fatsecretFrom" />
