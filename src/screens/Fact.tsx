@@ -14,7 +14,7 @@ import { dayPlan, factLags, planForecast } from '../core/targets';
 import { factForecastText, planForecastText, planLine, planNotes } from '../ui/targets';
 import { DatePicker } from '../ui/DatePicker';
 import { useAdvanced } from '../ui/mode';
-import { DisclosureTrigger, InfoDisclosure } from '../ui/DayDisclosure';
+import { DisclosureTrigger, InfoCard } from '../ui/DayDisclosure';
 
 export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODate) => void }) {
   const t = useTheme();
@@ -119,7 +119,8 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
   const pts = r?.series.filter((p) => p.E != null) || [];
 
   const historyChart = r && pts.length >= 7 ? (
-        <Card title={F.chartTitle(PARAMS.WIN)} accent={t.amber}>
+        <InfoCard title={F.chartTitle(PARAMS.WIN)} accent={t.amber} label={tx.charts.compact.scrubInfo} infoID="chartHelp"
+          help={<><T bold size={13}>{tx.charts.compact.interactive}</T><T muted size={13}>{tx.charts.compact.interactionTip}</T></>}>
           <Chart
             height={150}
             compact
@@ -137,7 +138,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
               marks: r.series.filter((p) => p.excl).map((p) => p.d),
             }}
           />
-        </Card>
+        </InfoCard>
   ) : null;
 
   const exclusions = r ? (
@@ -191,7 +192,9 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
       <Card
         title={pf ? tx.target.forecastTitle : F.goalTitle}
         accent={t.blue}
-        right={
+        titleAction={adv ? <DisclosureTrigger title="i" label={F.howTitle} info open={showExplanation}
+          onPress={() => setShowExplanation(v => !v)} testID="factForecastInfo" /> : undefined}
+        right={!adv ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={F.howTitle}
@@ -207,7 +210,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
           >
             <T bold size={14} color={t.blue}>i</T>
           </Pressable>
-        }
+        ) : undefined}
       >
         {pf ? <T size={14}>{planForecastText(L, pf)}</T> : null}
         <T size={14}>{pf ? factForecastText(L, goal) : goalText(L, goal)}</T>
@@ -217,6 +220,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
           <>
             <Divider />
             <T bold size={13}>{F.howTitle}</T>
+            {adv && pf ? <T muted size={13}>{A.forecastBasis}</T> : null}
             <T muted size={13} testID="factForecastExplanation">{adv ? F.how(profile.sex === 'female') : F.howBasic}</T>
           </>
         ) : null}
@@ -238,6 +242,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
   if (adv) return (
     <View testID="advancedExpenditure">
       {header}
+      <View testID="factForecastCard">{forecast}</View>
       <Card title={A.selectedDay} accent={t.amber}>
         <T bold size={14}>{f.dmy(sel)}</T>
         <Gap h={6} />
@@ -256,20 +261,18 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
           {line(A.balance, showBalance(week.total, week.intake))}
         </> : <T muted size={12}>{D.balance.weekEmpty}</T>}
       </Card>
-      <Card title={A.weightEstimate} accent={t.amber}>
+      <InfoCard title={A.weightEstimate} accent={t.amber} label={A.estimateInfo} infoID="factEstimateInfo" help={r && c ? <>
+        <T size={13}>{A.estimateMeaning}</T>
+        <T size={13}>{factLine(L, r)}</T>
+        <T muted size={12}>{reliabilityDetails(L, r)}</T>
+      </> : undefined}>
         {r && c ? <>
           <T bold mono size={25} color={t.amber}>{c.main}</T>
           <T muted size={13}>{c.sub}</T>
           <T size={13}>{F.reliability}<T bold color={relColor}>{tx.common.reliability[r.reliability]}</T></T>
-          <InfoDisclosure label={A.estimateInfo} testID="factEstimateInfo">
-            <T size={13}>{A.estimateMeaning}</T>
-            <T size={13}>{factLine(L, r)}</T>
-            <T muted size={12}>{reliabilityDetails(L, r)}</T>
-          </InfoDisclosure>
           {premiumLocked ? <T muted size={12}>{F.premium}</T> : null}
         </> : <T muted size={13}>{F.empty}</T>}
-      </Card>
-      <View testID="factForecastCard">{forecast}</View>
+      </InfoCard>
       <Card title={A.details} accent={t.blue}>
         <DisclosureTrigger title={A.breakdown} open={details === 'breakdown'} onPress={() => updateDetails('breakdown')} testID="factBreakdownToggle" />
         {details === 'breakdown' ? (

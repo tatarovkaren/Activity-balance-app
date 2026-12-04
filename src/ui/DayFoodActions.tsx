@@ -8,11 +8,12 @@ import { importSummaryText } from './format';
 import { Btn, Note, Row } from './kit';
 import { useTheme } from './theme';
 
-export function DayFoodActions({ date, setDate, openFood, openFatSecret }: {
+export function DayFoodActions({ date, setDate, openFood, openFatSecret, compact = false }: {
   date: ISODate;
   setDate: (date: ISODate) => void;
   openFood: () => void;
   openFatSecret?: () => void;
+  compact?: boolean;
 }) {
   const L = useI18n();
   const { tx } = L;
@@ -42,11 +43,11 @@ export function DayFoodActions({ date, setDate, openFood, openFatSecret }: {
     <>
       <Row gap={6}>
         <Btn small kind="solid" title={tx.day.food.ownTracker} onPress={openFood} testID="addFood" />
-        <Btn small title={tx.day.food.directFatSecret} onPress={openFatSecret ?? (() => {
+        <Btn small title={compact ? 'FS' : tx.day.food.directFatSecret} accessibilityLabel={tx.day.food.directFatSecret} onPress={openFatSecret ?? (() => {
           const text = session.mode === 'cloud' ? tx.fatsecretManual.unavailable : tx.fatsecretManual.errors.unauthorized;
           setMessage({ text, ok: false });
         })} testID="fatsecretToday" />
-        <Btn small title={tx.day.food.csvImport} onPress={importCsv} testID="importCsv" />
+        <Btn small title={compact ? 'FS CSV' : tx.day.food.csvImport} accessibilityLabel={tx.day.food.csvImport} onPress={importCsv} testID="importCsv" />
       </Row>
       {message ? <Note color={message.ok ? t.green : t.red}>{message.text}</Note> : null}
     </>

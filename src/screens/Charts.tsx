@@ -2,17 +2,17 @@ import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { dateRange, dayDiff, isISODate, shiftDate, type ISODate } from '../core/dates';
 import type { DayMap, KeepMap, Profile } from '../core/types';
-import { wls } from '../core/adaptive';
+import { goalForecast, wls } from '../core/adaptive';
 import { navyBodyFat } from '../core/body';
 import { normDate } from '../core/importers';
 import { useStore } from '../data/store';
 import { useDerived } from '../data/derived';
-import { Card, Gap, Seg, T, DateField, Fields, Btn, Row } from '../ui/kit';
+import { Gap, Seg, T, DateField, Fields, Btn, Row } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 import { Chart } from '../ui/Chart';
 import { useI18n } from '../i18n';
 import { useAdvanced } from '../ui/mode';
-import { DisclosureTrigger, InfoDisclosure } from '../ui/DayDisclosure';
+import { DisclosureTrigger, InfoCard } from '../ui/DayDisclosure';
 
 type Scale = 'week' | 'month' | '3m' | 'all' | 'custom';
 
@@ -45,7 +45,6 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   const [scale, setScale] = useState<Scale>('month');
   const [metric, setMetric] = useState<Metric>('weight');
   const [allCharts, setAllCharts] = useState(false);
-  const [metricMenu, setMetricMenu] = useState(false);
   const [periodMenu, setPeriodMenu] = useState(false);
   const [volume, setVolume] = useState<(typeof VOLUME_KEYS)[number] | 'all'>('all');
   const [volumeMenu, setVolumeMenu] = useState(false);
@@ -107,7 +106,12 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   const volumeSeries = compact && volume !== 'all' && series.volumes.some(v => v.k === volume)
     ? series.volumes.filter(v => v.k === volume) : series.volumes;
   const activeVolume = volumeSeries.length === 1 && volume !== 'all' ? volumeSeries[0].k : 'all';
-  const info = (label: string, body: string) => <InfoDisclosure label={label}><T muted size={13}>{body}</T></InfoDisclosure>;
+  const info = (hasData: boolean, body?: string) => compact && hasData ? <>
+    <T bold size={13}>{B.interactive}</T>
+    <T muted size={13}>{B.interactionTip}</T>
+    {body ? <T muted size={13}>{body}</T> : null}
+  </> : undefined;
+  const forecast = compact ? goalForecast(d.adaptive, sel, profile.goalWeightKg, days[sel]?.weight || d.weight) : null;
   return (
     <View testID={compact ? 'advancedCharts' : undefined}>
       <T size={22} bold>{C.title}</T>
@@ -115,27 +119,15 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       <Gap h={compact ? 4 : 10} />
       {compact ? (
         <>
-          <Row gap={4}>
-            <DisclosureTrigger title={B.period + ': ' + C.scale[scale]} open={periodMenu}
-              onPress={() => { setPeriodMenu(!periodMenu); setMetricMenu(false); }} testID="chartsPeriodToggle" />
-            <DisclosureTrigger title={B.metric + ': ' + (allCharts ? B.all : titleByMetric[metric])} open={metricMenu}
-              onPress={() => { setMetricMenu(!metricMenu); setPeriodMenu(false); }} testID="chartsMetricToggle" />
-          </Row>
-          {metricMenu ? (
-            <>
-              <Seg<Metric> value={allCharts ? undefined : metric} options={METRICS.map(v => ({ v, label: titleByMetric[v] }))}
-                onChange={value => { setMetric(value); setAllCharts(false); setMetricMenu(false); }} testID="chartsMetricSelect" />
-              <Btn small kind="link" title={allCharts ? B.single : B.showAll} onPress={() => { setAllCharts(!allCharts); setMetricMenu(false); }}
-                testID="chartsAllToggle" />
-            </>
-          ) : null}
+          <DisclosureTrigger title={B.period + ': ' + C.scale[scale]} open={periodMenu}
+            onPress={() => setPeriodMenu(!periodMenu)} testID="chartsPeriodToggle" />
         </>
       ) : null}
       {!compact || periodMenu ? <Seg<Scale>
         value={scale}
         onChange={value => { setScale(value); if (value !== 'custom') setPeriodMenu(false); }}
         options={(['week', 'month', '3m', 'all', 'custom'] as Scale[]).map((v) => ({ v, label: C.scale[v] }))}
-        testID="chartsPeriodSelect"
+        fit={compact} testID="chartsPeriodSelect"
       /> : null}
       {scale === 'custom' ? (
         <Fields>
@@ -143,15 +135,24 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
           <DateField value={cTo} onChange={setCTo} placeholder={C.to(f.dateInputPlaceholder)} />
         </Fields>
       ) : null}
-      {compact ? <T muted size={12} testID="chartsDateRange">{f.dmy(from)} · {f.dmy(to)}</T> : null}
+      {compact ? <>
+        <Seg<Metric> value={allCharts ? undefined : metric} options={METRICS.map(v => ({ v, label: titleByMetric[v] }))}
+          onChange={value => { setMetric(value); setAllCharts(false); }} fit testID="chartsMetricSelect" />
+        <Row gap={8} style={{ marginTop: 4 }}>
+          <Btn small kind="link" title={allCharts ? B.single : B.showAll} onPress={() => setAllCharts(!allCharts)} testID="chartsAllToggle" />
+          <T muted size={12} testID="chartsDateRange">{f.dmy(from)} · {f.dmy(to)}</T>
+        </Row>
+      </> : null}
       {freeCut ? <T muted size={12} style={{ marginTop: 6 }}>{C.freeCut}</T> : null}
       <Gap h={12} />
 
       {shown('weight') ? (
-      <Card title={C.weightTitle} accent={t.blue}>
+      <InfoCard title={C.weightTitle} accent={t.blue} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.weights.length, B.weightMethod)}>
         {series.weights.length ? (
           <>
             {compact && series.slope != null ? <T bold size={13}>{C.pace(f.signed(series.slope * 7, 2))}</T> : null}
+            {forecast?.kind === 'date' ? <T muted size={13} testID="chartGoalDate">{B.goalDate(f.num(forecast.goal, 1), f.dmy(forecast.date))}</T> : null}
+            {forecast?.kind === 'reached' ? <T muted size={13} testID="chartGoalDate">{B.goalReached(f.num(forecast.goal, 1))}</T> : null}
             <Chart
               compact={compact} unit={tx.common.kg}
               exportName={`${C.files.weight}-${from}-${to}`}
@@ -166,16 +167,16 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
                 marks: series.marks,
               }}
             />
-            {compact ? info(B.weightInfo, B.weightMethod) : series.slope != null ? <T muted size={12}>{C.pace(f.signed(series.slope * 7, 2))}</T> : null}
+            {!compact && series.slope != null ? <T muted size={12}>{C.pace(f.signed(series.slope * 7, 2))}</T> : null}
           </>
         ) : (
           <T muted>{C.noWeights}</T>
         )}
-      </Card>
+      </InfoCard>
       ) : null}
 
       {shown('energy') ? (
-      <Card title={C.kcalTitle} accent={t.amber}>
+      <InfoCard title={C.kcalTitle} accent={t.amber} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.intake.length)}>
         {series.intake.length ? (
           <Chart
             compact={compact} unit={tx.common.kcal}
@@ -195,11 +196,11 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
         ) : (
           <T muted>{C.noKcal}</T>
         )}
-      </Card>
+      </InfoCard>
       ) : null}
 
       {adv && shown('trajectory') ? (
-      <Card title={C.deficitTitle} accent={t.green}>
+      <InfoCard title={C.deficitTitle} accent={t.green} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.expected.length, C.deficitNote)}>
         {series.expected.length ? (
           <>
             <Chart
@@ -216,16 +217,16 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
                 ],
               }}
             />
-            {compact ? info(B.trajectoryInfo, C.deficitNote) : <T muted size={12}>{C.deficitNote}</T>}
+            {!compact ? <T muted size={12}>{C.deficitNote}</T> : null}
           </>
         ) : (
           <T muted>{C.deficitEmpty}</T>
         )}
-      </Card>
+      </InfoCard>
       ) : null}
 
       {shown('fat') ? (
-      <Card title={C.fatTitle} accent={t.teal}>
+      <InfoCard title={C.fatTitle} accent={t.teal} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.fat.length)}>
         {series.fat.length ? (
           <Chart
             height={140}
@@ -236,11 +237,11 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
         ) : (
           <T muted>{C.noFat}</T>
         )}
-      </Card>
+      </InfoCard>
       ) : null}
 
       {shown('volumes') ? (
-      <Card title={C.volumesTitle} accent={t.violet}>
+      <InfoCard title={C.volumesTitle} accent={t.violet} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.volumes.length, C.volumesNote)}>
         {series.volumes.length ? (
           <>
             {compact ? (
@@ -264,12 +265,12 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
                 series: volumeSeries.map((s) => ({ label: C.volume[s.k], color: volumeColor[s.k], dots: true, gapDays: 1e6, points: s.points })),
               }}
             />
-            {compact ? info(B.volumeInfo, C.volumesNote) : <T muted size={12}>{C.volumesNote}</T>}
+            {!compact ? <T muted size={12}>{C.volumesNote}</T> : null}
           </>
         ) : (
           <T muted>{C.noVolumes}</T>
         )}
-      </Card>
+      </InfoCard>
       ) : null}
     </View>
   );
