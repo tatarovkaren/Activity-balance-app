@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.56.9',
+    ru: ['На вкладке «День» вес и число шагов целиком помещаются в полях на узких экранах. Размер остального текста не меняется.'],
+    en: ['On Day, weight and step counts fit their fields on narrow screens without shrinking the surrounding text.'],
+  },
+  {
     v: '0.56.8',
     ru: ['На вкладке «День» в Продвинутом режиме названия белков, жиров и углеводов написаны полностью. Единицы измерения больше не повторяются у цифр, а на узком экране карточки идут по две в ряд.'],
     en: ['In Advanced mode, Day shows full macro labels, without repeating units next to the numbers. On narrow screens, nutrition cards are displayed two per row.'],

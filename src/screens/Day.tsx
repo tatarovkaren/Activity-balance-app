@@ -7,7 +7,7 @@ import { ANOMALY_REASONS, MEAL_SLOTS, type AnomalyReason } from '../core/types';
 import { useStore } from '../data/store';
 import { useDerived } from '../data/derived';
 import { Bar, Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, TextField, Fields } from '../ui/kit';
-import { useTheme } from '../ui/theme';
+import { useTextScale, useTheme } from '../ui/theme';
 import { foodName, useI18n } from '../i18n';
 import { FOOD_BY_ID } from '../core/photo/foods';
 import { CATALOG_PROVIDER } from '../core/photo/custom';
@@ -49,6 +49,7 @@ export function DayScreen({
   const { tx, f } = L;
   const D = tx.day;
   const { fontScale } = useWindowDimensions();
+  const textScale = useTextScale();
   const weekday = D.calendar.weekdaysShort[parseISO(sel).getDay()];
   const compactDate = L.lang === 'en';
   const dateLabel = compactDate ? f.dm(sel) : f.longDate(sel);
@@ -261,10 +262,10 @@ export function DayScreen({
       <ProposalCards />
       {!adv && sel === today ? <AdviceCard /> : null}
 
-      <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
+      <View testID="dayVitalCards" style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
         {/* Вес */}
-        <Card title={D.weight.title} accent={t.blue} style={{ flexGrow: 1, flexBasis: adv ? 109 : 160 }}>
-          <NumField big value={e.weight} onChange={(v) => set({ weight: v })} placeholder={D.weight.placeholder} digits={2} suffix={tx.common.kg} testID="weight" />
+        <Card title={D.weight.title} accent={t.blue} style={{ flexGrow: 1, flexBasis: Math.ceil((adv ? 118 : 160) * textScale * Math.max(1, fontScale)) }}>
+          <NumField big fitTextScale={Math.max(1, fontScale)} accessibilityLabel={D.weight.title} value={e.weight} onChange={(v) => set({ weight: v })} placeholder={D.weight.placeholder} digits={2} suffix={tx.common.kg} testID="weight" />
           <Gap h={6} />
           {dW != null ? (
             <T size={13} color={(mode === 'surplus' ? dW >= 0 : dW <= 0) ? t.green : t.red}>
@@ -276,8 +277,8 @@ export function DayScreen({
         </Card>
 
         {/* Шаги */}
-        <Card title={D.steps.title} accent={t.green} style={{ flexGrow: 1, flexBasis: adv ? 109 : 160 }}>
-          <NumField big value={e.steps} onChange={(v) => set({ steps: v == null ? undefined : Math.round(v) })} placeholder="0" testID="steps" />
+        <Card title={D.steps.title} accent={t.green} style={{ flexGrow: 1, flexBasis: Math.ceil((adv ? 118 : 160) * textScale * Math.max(1, fontScale)) }}>
+          <NumField big fitTextScale={Math.max(1, fontScale)} accessibilityLabel={D.steps.title} value={e.steps} onChange={(v) => set({ steps: v == null ? undefined : Math.round(v) })} placeholder="0" testID="steps" />
           <Gap h={8} />
           <Bar value={(e.steps || 0) / (profile.stepGoal || 10000)} color={e.steps ? scoreColor(t, stepsScore.tone) : t.green} />
           <Gap h={4} />

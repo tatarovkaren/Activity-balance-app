@@ -122,6 +122,8 @@ export function NumField({
   testID,
   suffix,
   autoFocus,
+  fitTextScale,
+  accessibilityLabel,
 }: {
   label?: string;
   value: number | undefined;
@@ -134,6 +136,8 @@ export function NumField({
   testID?: string;
   suffix?: string;
   autoFocus?: boolean;
+  fitTextScale?: number;
+  accessibilityLabel?: string;
 }) {
   const t = useTheme();
   const { f } = useI18n();
@@ -145,13 +149,20 @@ export function NumField({
     if (f !== previous.format || parseNum(text, f.decimal) !== value) setText(f.input(value));
   }
   const k = useFs();
-  const fs = k(big ? (text.length > 6 ? 22 : 27) : 16);
+  const preferredSize = k(big ? (text.length > 6 ? 22 : 27) : 16);
+  const [inputWidth, setInputWidth] = useState(0);
+  // The layout width excludes the sibling unit, but still includes the input padding.
+  const characters = Math.max(1, (text || placeholder || '').length);
+  const fitSize = inputWidth > 0 ? Math.floor((inputWidth - 16) / (0.65 * characters * (fitTextScale || 1))) : preferredSize;
+  const fs = fitTextScale ? Math.max(16, Math.min(preferredSize, fitSize)) : preferredSize;
   return (
     <View style={{ width: width as any, alignSelf: width ? undefined : 'stretch', opacity: disabled ? 0.4 : 1 }}>
       {label ? <Text style={[s.label, { color: t.muted, fontSize: k(12) }]}>{label}</Text> : null}
       <View style={[s.inputWrap, { backgroundColor: t.input, borderColor: t.line }]}>
         <TextInput
           testID={testID}
+          accessibilityLabel={accessibilityLabel}
+          onLayout={fitTextScale ? (event) => setInputWidth(event.nativeEvent.layout.width) : undefined}
           autoFocus={autoFocus}
           editable={!disabled}
           value={text}
@@ -168,6 +179,7 @@ export function NumField({
           style={[
             s.input,
             { color: t.text, fontSize: fs, fontFamily: MONO, fontWeight: big ? '700' : '500', height: k(big ? 46 : 38) },
+            fitTextScale ? { paddingHorizontal: 6 } : null,
           ]}
         />
         {suffix ? <Text style={{ color: t.muted, paddingRight: 8, fontSize: k(14) }}>{suffix}</Text> : null}
