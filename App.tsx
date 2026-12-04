@@ -62,7 +62,7 @@ function Shell() {
   // новый экран открывается сверху (иначе «Помощь» из профиля откроется посередине)
   useEffect(() => {
     scroll.current?.scrollTo({ y: 0, animated: false });
-  }, [tab, foodMeal]);
+  }, [tab, foodMeal, session.role]);
 
   // при первом открытии в новый день дата становится сегодняшней
   useEffect(() => {

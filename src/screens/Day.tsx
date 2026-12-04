@@ -1,3 +1,4 @@
+import { DayCuratorShortcut } from '../ui/DayCuratorShortcut';
 import React, { useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, View, useWindowDimensions } from 'react-native';
 import { dayDiff, parseISO, shiftDate, todayISO, ageAt, type ISODate } from '../core/dates';
@@ -252,6 +253,7 @@ export function DayScreen({
           </Pressable>
         </Row>
       </Row>
+      <DayCuratorShortcut />
       <DatePicker visible={calOpen} value={sel} max={today} marked={hasEntry} scores={{ profile, days, keep }} onPick={setSel} onClose={() => setCalOpen(false)} />
 
       {due ? (

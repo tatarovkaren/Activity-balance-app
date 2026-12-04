@@ -942,6 +942,7 @@ export const en: Dict = {
     notGiven: 'not given',
     disclaimer: 'Estimates from formulas and the weight trend are a guide, not medical advice.',
     toCurator: 'Open coach dashboard',
+    curatorShortcut: 'Coach dashboard',
     logout: 'Sign out',
     logoutDemo: 'Exit demo',
   },

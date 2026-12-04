@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.56.13',
+    ru: ['У кураторов с подключёнными клиентами на вкладке «День» появилась кнопка «Кабинет куратора».'],
+    en: ['Coaches with active clients can open their dashboard directly from Day.'],
+  },
+  {
     v: '0.56.12',
     ru: ['В «Профиле» вместо импорта FatSecret одна кнопка подключения. Загрузка питания и файлов доступна на вкладке «День».'],
     en: ['Profile now has one FatSecret connection button instead of a FatSecret import button. Nutrition and file imports remain available on Day.'],
