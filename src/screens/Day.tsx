@@ -48,7 +48,8 @@ export function DayScreen({
   const L = useI18n();
   const { tx, f } = L;
   const D = tx.day;
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, width: windowWidth } = useWindowDimensions();
+  const [vitalsWidth, setVitalsWidth] = useState(0);
   const textScale = useTextScale();
   const weekday = D.calendar.weekdaysShort[parseISO(sel).getDay()];
   const compactDate = L.lang === 'en';
@@ -76,6 +77,10 @@ export function DayScreen({
   // в облаке данные и так сохраняются на сервере — напоминание только без входа и в демо
   const due = session.mode === 'cloud' ? null : backupDue(data.lastBackupAt, Object.keys(days), profile.backupReminder);
   const adv = useAdvanced();
+  // Keep both Advanced cards in one row; the unit moves out of the input as space tightens.
+  const compactVitals = adv && (vitalsWidth || windowWidth - 32) < 336 * textScale * Math.max(1, fontScale);
+  const weightLabel = D.weight.title + ', ' + tx.common.kg;
+  const vitalCardStyle = adv ? { flex: 1, minWidth: 0 } : { flexGrow: 1, flexBasis: Math.ceil(160 * textScale * Math.max(1, fontScale)) };
   const today = todayISO();
   const compact = D.compact;
   const closeStatus = dayClosed(e, sel);
@@ -262,10 +267,11 @@ export function DayScreen({
       <ProposalCards />
       {!adv && sel === today ? <AdviceCard /> : null}
 
-      <View testID="dayVitalCards" style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
+      <View testID="dayVitalCards" onLayout={adv ? (e) => setVitalsWidth(e.nativeEvent.layout.width) : undefined}
+        style={{ flexDirection: 'row', gap: adv ? 8 : 12, flexWrap: adv ? 'nowrap' : 'wrap' }}>
         {/* Вес */}
-        <Card title={D.weight.title} accent={t.blue} style={{ flexGrow: 1, flexBasis: Math.ceil((adv ? 118 : 160) * textScale * Math.max(1, fontScale)) }}>
-          <NumField big fitTextScale={Math.max(1, fontScale)} accessibilityLabel={D.weight.title} value={e.weight} onChange={(v) => set({ weight: v })} placeholder={D.weight.placeholder} digits={2} suffix={tx.common.kg} testID="weight" />
+        <Card title={compactVitals ? weightLabel : D.weight.title} accent={t.blue} style={vitalCardStyle}>
+          <NumField big compactValue={adv} fitTextScale={Math.max(1, fontScale)} accessibilityLabel={weightLabel} value={e.weight} onChange={(v) => set({ weight: v })} placeholder={D.weight.placeholder} digits={2} suffix={compactVitals ? undefined : tx.common.kg} testID="weight" />
           <Gap h={6} />
           {dW != null ? (
             <T size={13} color={(mode === 'surplus' ? dW >= 0 : dW <= 0) ? t.green : t.red}>
@@ -277,8 +283,8 @@ export function DayScreen({
         </Card>
 
         {/* Шаги */}
-        <Card title={D.steps.title} accent={t.green} style={{ flexGrow: 1, flexBasis: Math.ceil((adv ? 118 : 160) * textScale * Math.max(1, fontScale)) }}>
-          <NumField big fitTextScale={Math.max(1, fontScale)} accessibilityLabel={D.steps.title} value={e.steps} onChange={(v) => set({ steps: v == null ? undefined : Math.round(v) })} placeholder="0" testID="steps" />
+        <Card title={D.steps.title} accent={t.green} style={vitalCardStyle}>
+          <NumField big compactValue={adv} fitTextScale={Math.max(1, fontScale)} accessibilityLabel={D.steps.title} value={e.steps} onChange={(v) => set({ steps: v == null ? undefined : Math.round(v) })} placeholder="0" testID="steps" />
           <Gap h={8} />
           <Bar value={(e.steps || 0) / (profile.stepGoal || 10000)} color={e.steps ? scoreColor(t, stepsScore.tone) : t.green} />
           <Gap h={4} />

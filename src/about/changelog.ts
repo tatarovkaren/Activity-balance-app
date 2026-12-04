@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.56.10',
+    ru: ['В Продвинутом режиме «Утренний вес» и «Шаги» снова рядом даже на узком экране. Цифры стали чуть меньше, остальной текст не изменился.'],
+    en: ['In Advanced mode, weight and steps sit side by side even on narrow screens. Only the numbers are slightly smaller.'],
+  },
+  {
     v: '0.56.9',
     ru: ['На вкладке «День» вес и число шагов целиком помещаются в полях на узких экранах. Размер остального текста не меняется.'],
     en: ['On Day, weight and step counts fit their fields on narrow screens without shrinking the surrounding text.'],
