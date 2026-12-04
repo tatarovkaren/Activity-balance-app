@@ -290,6 +290,7 @@ export function Btn({
   small,
   testID,
   accessibilityLabel,
+  expanded,
   style,
 }: {
   title: string;
@@ -300,6 +301,7 @@ export function Btn({
   small?: boolean;
   testID?: string;
   accessibilityLabel?: string;
+  expanded?: boolean;
   style?: ViewStyle;
 }) {
   const t = useTheme();
@@ -315,6 +317,9 @@ export function Btn({
     <Pressable
       testID={testID}
       accessibilityLabel={accessibilityLabel}
+      accessibilityRole={expanded == null ? undefined : "button"}
+      accessibilityState={expanded == null ? undefined : { expanded }}
+      aria-expanded={expanded}
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => [

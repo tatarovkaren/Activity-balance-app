@@ -11,9 +11,9 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     v: '0.56.13',
     ru: ['У кураторов с активными клиентами на «Дне» появилась кнопка «Кабинет куратора». Кнопка «Мой дневник» возвращает обратно.',
-      'Приглашение клиента теперь в «Действиях кабинета».'],
+      '«Пригласить клиента» рядом с «Мой дневник». Выход из аккаунта остаётся в настройках профиля.'],
     en: ['Coaches with active clients can open the dashboard from Day and return with My log.',
-      'Inviting a client is now under Dashboard actions.'],
+      'Invite a client is next to My log. Sign out remains in Profile settings.'],
   },
   {
     v: '0.56.12',
