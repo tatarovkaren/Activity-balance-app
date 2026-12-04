@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Platform, Pressable, View, useWindowDimensions } from 'react-native';
 import { dayDiff, parseISO, shiftDate, todayISO, ageAt, type ISODate } from '../core/dates';
 import { bodyFatNorm, carriedMeasure, extraMeasureKeys, measureHint, missingFatFields, navyBodyFat } from '../core/body';
 import { kcalMismatch, macroKcal } from '../core/energy';
@@ -48,6 +48,7 @@ export function DayScreen({
   const L = useI18n();
   const { tx, f } = L;
   const D = tx.day;
+  const { fontScale } = useWindowDimensions();
   const weekday = D.calendar.weekdaysShort[parseISO(sel).getDay()];
   const compactDate = L.lang === 'en';
   const dateLabel = compactDate ? f.dm(sel) : f.longDate(sel);
@@ -189,10 +190,14 @@ export function DayScreen({
     </>
   );
   const compactNutrition = [
-    { label: D.food.kcal, value: kcalShown, target: tg?.kcal, unit: tx.common.kcal, tone: score?.kcal.tone },
-    { label: D.food.p, value: e.protein, target: tg?.protein, unit: tx.common.g, tone: score?.protein.tone },
-    { label: D.food.f, value: e.fat, target: tg?.fat, unit: tx.common.g, tone: undefined },
-    { label: D.food.c, value: e.carbs, target: tg?.carbs, unit: tx.common.g, tone: undefined },
+    [
+      { key: 'kcal', label: D.food.kcal, value: kcalShown, target: tg?.kcal, tone: score?.kcal.tone },
+      { key: 'protein', label: compact.protein, value: e.protein, target: tg?.protein, tone: score?.protein.tone },
+    ],
+    [
+      { key: 'fat', label: compact.fat, value: e.fat, target: tg?.fat, tone: undefined },
+      { key: 'carbs', label: compact.carbs, value: e.carbs, target: tg?.carbs, tone: undefined },
+    ],
   ];
   const openFoodEdit = () => setFoodEdit(sel);
 
@@ -289,18 +294,24 @@ export function DayScreen({
         <Gap h={10} />
         {adv ? (
           <>
-            <Row gap={6}>
-              {compactNutrition.map(({ label, value, target, unit, tone }) => (
-                <Pressable key={label} accessibilityRole="button"
-                  accessibilityLabel={label + ': ' + (value == null ? '—' : f.num(value, 1)) + ' ' + unit}
-                  onPress={openFoodEdit} style={{ flexBasis: 86, flexGrow: 1, padding: 6, borderRadius: 8, backgroundColor: t.input }}>
-                  <T muted size={12}>{label}</T>
-                  <T bold size={13} color={tone ? scoreColor(t, tone) : t.text}>
-                    {value == null ? '—' : f.num(value, 1)}{target == null ? '' : ' / ' + int(target)} {unit}
-                  </T>
-                </Pressable>
+            <View testID="dayNutritionSummary" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: 6 }}>
+              {compactNutrition.map((pair) => (
+                <View key={pair[0].key}
+                  style={{ flexDirection: 'row', alignItems: 'stretch', flexBasis: 212 * Math.max(1, fontScale), flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 6 }}>
+                  {pair.map(({ key, label, value, target, tone }) => {
+                    const numbers = (value == null ? '—' : f.num(value, 1)) + (target == null ? '' : ' / ' + int(target));
+                    return (
+                      <Pressable key={key} testID={'dayNutrition-' + key} accessibilityRole="button"
+                        accessibilityLabel={label + ': ' + numbers}
+                        onPress={openFoodEdit} style={{ flex: 1, minWidth: 0, padding: 6, borderRadius: 8, backgroundColor: t.input }}>
+                        <T muted size={12}>{label}</T>
+                        <T bold size={13} color={tone ? scoreColor(t, tone) : t.text}>{numbers}</T>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               ))}
-            </Row>
+            </View>
             <Row>
               <DisclosureTrigger title={compact.manual} open={foodEdit === sel}
                 onPress={() => setFoodEdit(foodEdit === sel ? undefined : sel)} testID="dayManualEntry" />

@@ -201,6 +201,7 @@ export const en: Dict = {
 
   day: {
     compact: {
+      protein: 'Protein, g', fat: 'Fat, g', carbs: 'Carbs, g',
       report: 'Daily report', sent: 'Report sent', notSent: 'Report not sent yet',
       closed: 'Day closed', noFood: 'No nutrition logged',
       manual: 'Enter nutrition manually', foodInfo: 'How calories and protein are scored',
