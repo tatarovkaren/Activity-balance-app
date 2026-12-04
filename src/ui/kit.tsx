@@ -155,7 +155,7 @@ export function NumField({
   const [inputWidth, setInputWidth] = useState(0);
   // The layout width excludes the sibling unit, but still includes the input padding.
   const characters = Math.max(1, (text || placeholder || '').length);
-  const fitSize = inputWidth > 0 ? Math.floor((inputWidth - 16) / (0.65 * characters * (fitTextScale || 1))) : preferredSize;
+  const fitSize = inputWidth > 0 ? Math.floor((inputWidth - (compactValue ? 23 : 16)) / (0.65 * characters * (fitTextScale || 1))) : preferredSize;
   const fs = fitTextScale ? Math.max(compactValue ? 13 : 16, Math.min(preferredSize, fitSize)) : preferredSize;
   return (
     <View style={{ width: width as any, alignSelf: width ? undefined : 'stretch', opacity: disabled ? 0.4 : 1 }}>
