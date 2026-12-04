@@ -9,6 +9,15 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.56.11',
+    ru: ['На «Дне» тренировка теперь перед отчётом, а подсказка о питании рядом с заголовком. Импорт: FS и FS CSV.',
+      'На вкладке «Расход» прогноз цели поднят наверх. Подсказки рядом с заголовками объясняют расчёты.',
+      'В «Графиках» список всегда виден, подсказки объединены, PDF и PNG доступны сразу, а на графике веса показана ориентировочная дата цели.'],
+    en: ['On Day, workouts now precede the report, nutrition help is by the heading, and the import buttons read FS and FS CSV.',
+      'On Expenditure, the goal forecast is first, and help sits next to the corresponding headings.',
+      'On Charts, the metric picker is always visible, help is combined, PDF and PNG are immediately available, and the weight chart shows an estimated goal date.'],
+  },
+  {
     v: '0.56.10',
     ru: ['В Продвинутом режиме «Утренний вес» и «Шаги» снова рядом даже на узком экране. Цифры стали чуть меньше, остальной текст не изменился.'],
     en: ['In Advanced mode, weight and steps sit side by side even on narrow screens. Only the numbers are slightly smaller.'],

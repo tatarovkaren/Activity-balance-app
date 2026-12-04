@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, View, useWindowDimensions } from 'react-native';
 import { dayDiff, parseISO, shiftDate, todayISO, ageAt, type ISODate } from '../core/dates';
-import { bodyFatNorm, carriedMeasure, extraMeasureKeys, measureHint, missingFatFields, navyBodyFat } from '../core/body';
+import { bodyFatNorm, carriedMeasure, extraMeasureKeys, measureHint, missingFatFields, navyBodyFat, nextMeasureDate } from '../core/body';
 import { kcalMismatch, macroKcal } from '../core/energy';
 import { ANOMALY_REASONS, MEAL_SLOTS, type AnomalyReason } from '../core/types';
 import { useStore } from '../data/store';
@@ -29,7 +29,7 @@ import { weekWorkouts } from '../core/workouts';
 import { completedWorkouts, workoutSessionPatch, workoutSessions } from '../core/workout-sessions';
 import { DayFoodActions } from '../ui/DayFoodActions';
 import { WorkoutFields } from '../ui/WorkoutFields';
-import { DisclosureTrigger, InfoDisclosure } from '../ui/DayDisclosure';
+import { DisclosureTrigger, InfoCard, InfoDisclosure } from '../ui/DayDisclosure';
 
 const reportTimestamp = () => Date.now();
 
@@ -38,11 +38,13 @@ export function DayScreen({
   setSel,
   openFood,
   openFatSecret,
+  scrollToNutrition,
 }: {
   sel: ISODate;
   setSel: (d: ISODate) => void;
   openFood: () => void;
   openFatSecret?: () => void;
+  scrollToNutrition?: (y: number) => void;
 }) {
   const t = useTheme();
   const L = useI18n();
@@ -68,6 +70,7 @@ export function DayScreen({
   const mode = plan.kind === 'none' ? undefined : plan.setting.mode;
   const [confirmClear, setConfirmClear] = useState(false);
   const [reportMsg, setReportMsg] = useState<{ date: ISODate; text: string; ok: boolean }>();
+  const nutritionTop = useRef(0);
   const [foodEdit, setFoodEdit] = useState<ISODate>();
   const [measureEdit, setMeasureEdit] = useState<ISODate>();
   const [commentEdit, setCommentEdit] = useState<ISODate>();
@@ -296,8 +299,13 @@ export function DayScreen({
       </View>
 
       {/* КБЖУ */}
-      <Card title={D.food.title} accent={t.amber} right={score ? <DayLabel s={score} testID="dayLabel" /> : null}>
-        <DayFoodActions date={sel} setDate={setSel} openFood={openFood} openFatSecret={openFatSecret} />
+      <View onLayout={evt => { nutritionTop.current = evt.nativeEvent.layout.y; }}>
+      <InfoCard key={sel} title={D.food.title} accent={t.amber} right={score ? <DayLabel s={score} testID="dayLabel" /> : null}
+        label={compact.foodInfo} infoID="dayNutritionInfo" help={adv ? <>
+          <T size={13}>{compact.rules}</T>
+          {e.kcalManual || autoKcal != null ? <T muted size={12}>{e.kcalManual ? D.food.manual : D.food.auto}</T> : null}
+        </> : undefined}>
+        <DayFoodActions date={sel} setDate={setSel} openFood={openFood} openFatSecret={openFatSecret} compact={adv} />
         <Gap h={10} />
         {adv ? (
           <>
@@ -330,10 +338,6 @@ export function DayScreen({
               </T>
             ) : null}
             {tg && fatTone(e.fat, tg.weight) === 'bad' ? <Note>{tx.target.fatLow}</Note> : null}
-            <InfoDisclosure label={compact.foodInfo} testID="dayNutritionInfo" key={sel}>
-              <T size={13}>{compact.rules}</T>
-              {e.kcalManual || autoKcal != null ? <T muted size={12}>{e.kcalManual ? D.food.manual : D.food.auto}</T> : null}
-            </InfoDisclosure>
           </>
         ) : foodFields}
         {mismatch ? (
@@ -381,6 +385,14 @@ export function DayScreen({
             <T muted size={11}>{D.food.photoNote}</T>
           </>
         ) : null}
+      </InfoCard>
+      </View>
+
+      {/* Тренировка */}
+      <Card title={D.workout.title} accent={t.red} right={<WeekCount w={week} />}>
+        <WeekStrip w={week} sel={sel} curator={!!data.curator} onPick={setSel} />
+        <Gap h={10} />
+        <WorkoutFields key={adv ? sel : undefined} compact={adv} entry={e} onChange={(update) => setDay(sel, (day) => workoutSessionPatch(update(workoutSessions(day)), day))} advanced={adv} pace={d.pace} />
       </Card>
 
       {adv ? (
@@ -391,7 +403,10 @@ export function DayScreen({
               {e.reportSentAt ? compact.sent : compact.notSent}{closeStatus ? ' · ' + compact.closed : ''}
             </T>
             {kcalShown == null ? <DisclosureTrigger title={compact.noFood + ': ' + compact.manual}
-              open={foodEdit === sel} onPress={() => setFoodEdit(foodEdit === sel ? undefined : sel)} testID="reportMissingNutrition" /> : null}
+              open={foodEdit === sel} onPress={() => {
+                setFoodEdit(foodEdit === sel ? undefined : sel);
+                if (foodEdit !== sel) scrollToNutrition?.(nutritionTop.current);
+              }} testID="reportMissingNutrition" /> : null}
             {reportButtons}
             {reportNotice}
             {closeStatus == null ? <Btn small title={D.score.close} onPress={closeDay} testID="closeDay" /> : null}
@@ -402,17 +417,11 @@ export function DayScreen({
       ) : null}
       {adv && sel === today ? <AdviceCard /> : null}
 
-      {/* Тренировка */}
-      <Card title={D.workout.title} accent={t.red} right={<WeekCount w={week} />}>
-        <WeekStrip w={week} sel={sel} curator={!!data.curator} onPick={setSel} />
-        <Gap h={10} />
-        <WorkoutFields key={adv ? sel : undefined} compact={adv} entry={e} onChange={(update) => setDay(sel, (day) => workoutSessionPatch(update(workoutSessions(day)), day))} advanced={adv} pace={d.pace} />
-      </Card>
-
       {/* Замеры */}
       <Card title={D.body.title(tx.common.freq[profile.measureFreq])} accent={t.teal}>
         {mh.kind === 'next' ? <T muted size={13}>{D.body.next(f.dmy(mh.date), mh.inDays)}</T> : null}
-        {mh.kind === 'due' ? <Note>{D.body.due(f.dmy(mh.last), mh.agoDays)}</Note> : null}
+        {mh.kind === 'due' ? <Note>{adv && sel === nextMeasureDate(mh.last, profile.measureFreq)
+          ? compact.measureDueToday : D.body.due(f.dmy(mh.last), mh.agoDays)}</Note> : null}
         {mh.kind === 'first' ? <Note>{D.body.first(profile.sex === 'female')}</Note> : null}
         {adv ? <DisclosureTrigger title={mh.kind === 'none' ? compact.measureEdit : compact.measures}
           open={measureEdit === sel} onPress={() => setMeasureEdit(measureEdit === sel ? undefined : sel)}

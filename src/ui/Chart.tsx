@@ -7,7 +7,6 @@ import { downloadBlob, printSvg, svgToPng } from './files';
 import { LIGHT, useTextScale, useTheme } from './theme';
 import { useI18n } from '../i18n';
 import type { ISODate } from '../core/dates';
-import { DisclosureTrigger, InfoDisclosure } from './DayDisclosure';
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -28,7 +27,6 @@ export function Chart({
   const t = useTheme();
   const k = useTextScale();
   const { tx, f } = useI18n();
-  const [formats, setFormats] = useState(false);
   const [exportFailed, setExportFailed] = useState(false);
   const [w, setW] = useState(0);
   const [cursor, setCursor] = useState<ISODate | null>(null);
@@ -127,18 +125,12 @@ export function Chart({
         ) : null}
       </View>
       {compact && cur ? caption : null}
-      {compact ? (
-        <Row gap={4}>
-          <InfoDisclosure label={tx.charts.compact.scrubInfo} testID="chartHelp"><T muted size={13}>{tx.charts.scrubHint}</T></InfoDisclosure>
-          {exportName && Platform.OS === 'web' ? <DisclosureTrigger title={tx.charts.compact.download} open={formats}
-            onPress={() => setFormats(!formats)} testID="chartExportToggle" /> : null}
-        </Row>
-      ) : null}
-      {exportName && Platform.OS === 'web' && (!compact || formats) ? (
-        <Row style={{ marginTop: 6 }}>
+      {exportName && Platform.OS === 'web' ? (
+        <Row style={{ marginTop: 6, flexWrap: 'nowrap' }}>
+          {compact ? <Btn small title="PDF" onPress={() => printSvg(spec.title || exportName, exportSpec())}
+            testID="chartExportPdf" /> : null}
           <Btn small title="PNG" onPress={toPng} testID={compact ? 'chartExportPng' : undefined} />
-          <Btn small title="PDF" onPress={() => printSvg(spec.title || exportName, exportSpec())}
-            testID={compact ? 'chartExportPdf' : undefined} />
+          {!compact ? <Btn small title="PDF" onPress={() => printSvg(spec.title || exportName, exportSpec())} /> : null}
         </Row>
       ) : null}
       {exportFailed ? <T color={t.red}>{tx.charts.compact.exportFailed}</T> : null}

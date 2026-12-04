@@ -8,12 +8,14 @@ export function Card({
   title,
   accent,
   right,
+  titleAction,
   children,
   style,
 }: {
   title?: string;
   accent?: string;
   right?: React.ReactNode;
+  titleAction?: React.ReactNode;
   children: React.ReactNode;
   style?: ViewStyle;
 }) {
@@ -29,9 +31,17 @@ export function Card({
     >
       {title ? (
         <View style={s.cardHead}>
-          {accent ? <View style={[s.dot, { backgroundColor: accent }]} /> : null}
-          <Text style={[s.cardTitle, { color: accent || t.muted, fontSize: fs(12) }]}>{title.toUpperCase()}</Text>
-          <View style={{ flex: 1 }} />
+          {titleAction ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', maxWidth: '100%', gap: 6, flexShrink: 1 }}>
+              {accent ? <View style={[s.dot, { backgroundColor: accent }]} /> : null}
+              <Text style={[s.cardTitle, { flexShrink: 1, minWidth: 0, color: accent || t.muted, fontSize: fs(12) }]}>{title.toUpperCase()}</Text>
+              {titleAction}
+            </View>
+          ) : <>
+            {accent ? <View style={[s.dot, { backgroundColor: accent }]} /> : null}
+            <Text style={[s.cardTitle, { color: accent || t.muted, fontSize: fs(12) }]}>{title.toUpperCase()}</Text>
+          </>}
+          {!titleAction || right ? <View style={{ flex: 1 }} /> : null}
           {right}
         </View>
       ) : null}
@@ -279,6 +289,7 @@ export function Btn({
   disabled,
   small,
   testID,
+  accessibilityLabel,
   style,
 }: {
   title: string;
@@ -288,6 +299,7 @@ export function Btn({
   disabled?: boolean;
   small?: boolean;
   testID?: string;
+  accessibilityLabel?: string;
   style?: ViewStyle;
 }) {
   const t = useTheme();
@@ -302,6 +314,7 @@ export function Btn({
   return (
     <Pressable
       testID={testID}
+      accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => [

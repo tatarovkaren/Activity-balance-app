@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { T } from './kit';
+import { Card, T } from './kit';
 import { useTheme } from './theme';
 
 /** Accessible row toggle: its content stays adjacent instead of moving focus to a modal. */
@@ -41,4 +41,24 @@ export function InfoDisclosure({ label, children, testID }: {
       </View> : null}
     </View>
   );
+}
+
+/** Places a single accessible help button beside the heading, with wrapped help inside the card. */
+export function InfoCard({ help, label, infoID, children, ...props }: React.ComponentProps<typeof Card> & {
+  help?: React.ReactNode;
+  label: string;
+  infoID?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const t = useTheme();
+  return <Card {...props} titleAction={help == null ? undefined : (
+    <DisclosureTrigger title="i" label={label} open={open} onPress={() => setOpen(v => !v)} testID={infoID} info />
+  )}>
+    {open && help != null ? (
+      <View style={{ borderLeftWidth: 2, borderColor: t.line, paddingLeft: 10, marginBottom: 8, minWidth: 0 }}>
+        {help}
+      </View>
+    ) : null}
+    {children}
+  </Card>;
 }

@@ -98,6 +98,8 @@ function Shell() {
   const maxW = curator ? 1200 : 640;
   // первый шаг клиента — анкета: возраст, рост, вес
   const onboarding = session.mode !== 'none' && !curator && !data.profile.onboarded;
+  const compactTabNav = !legal && !curator && !onboarding && session.mode !== 'none' &&
+    data.profile.uiMode === 'advanced' && (tab === 'day' || tab === 'fact' || tab === 'charts');
   const hasFatSecret = session.mode === 'cloud' && fatSecretAvailable();
   const openFatSecret = (date?: ISODate, from: 'day' | 'food' | 'profile' = date ? 'day' : 'food') => {
     setFatSecretDate(date);
@@ -125,7 +127,7 @@ function Shell() {
           </View>
         </Pressable>
       ) : null}
-      <ScrollView ref={scroll} onScroll={e => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={16} contentContainerStyle={{ padding: 16, paddingBottom: 112, width: '100%', maxWidth: maxW, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scroll} onScroll={e => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={16} contentContainerStyle={{ padding: 16, paddingBottom: compactTabNav ? 16 : 112, width: '100%', maxWidth: maxW, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
         {legal ? (
           <LegalView doc={legal} onClose={closeLegal} />
         ) : session.mode === 'none' ? (
@@ -136,7 +138,7 @@ function Shell() {
           <OnboardingScreen />
         ) : (
           <>
-            {tab === 'day' ? data.profile.uiMode === 'chill' ? <ChillDay sel={sel} setSel={setSel} openCharts={() => setTab('charts')} openFood={openFood} openFatSecret={openFatSecretDay} /> : <DayScreen sel={sel} setSel={setSel} openFood={openFood} openFatSecret={openFatSecretDay} /> : null}
+            {tab === 'day' ? data.profile.uiMode === 'chill' ? <ChillDay sel={sel} setSel={setSel} openCharts={() => setTab('charts')} openFood={openFood} openFatSecret={openFatSecretDay} /> : <DayScreen sel={sel} setSel={setSel} openFood={openFood} openFatSecret={openFatSecretDay} scrollToNutrition={y => scroll.current?.scrollTo({ y: y + 16, animated: true })} /> : null}
             {(tab === 'food' || tab === 'foodPhoto') && foodMeal ? (
               <View style={tab === 'foodPhoto' ? { display: 'none' } : undefined}>
                 <FoodScreen
@@ -172,7 +174,8 @@ function Shell() {
         )}
       </ScrollView>
       {session.mode !== 'none' && !curator && !onboarding ? (
-        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: t.card, borderTopWidth: 1, borderColor: t.line }}>
+        <View style={[compactTabNav ? { flexShrink: 0 } : { position: 'absolute', left: 0, right: 0, bottom: 0 },
+          { backgroundColor: t.card, borderTopWidth: 1, borderColor: t.line }]}>
           <View style={{ flexDirection: 'row', maxWidth: maxW, width: '100%', alignSelf: 'center' }}>
             {TABS.map((x) => {
               const on = tab === x.id || (x.id === 'day' && (tab === 'food' || tab === 'foodPhoto' || tab === 'fatsecret')) || (x.id === 'profile' && (tab === 'hand' || tab === 'help' || tab === 'wiki'));
