@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.56.8',
+    ru: ['На вкладке «День» в Продвинутом режиме названия белков, жиров и углеводов написаны полностью. Единицы измерения больше не повторяются у цифр, а на узком экране карточки идут по две в ряд.'],
+    en: ['In Advanced mode, Day shows full macro labels, without repeating units next to the numbers. On narrow screens, nutrition cards are displayed two per row.'],
+  },
+  {
     v: '0.56.7',
     ru: ['В кабинете куратора пришедшие отчёты и клиенты, которым нужно внимание, видны в начале списка. Отчёт открывается сразу за выбранную дату.', 'Динамика клиента, комментарии и управление ведением доступны из его карточки. Баланс и отклонение от плана показаны отдельно.'],
     en: ['Incoming reports and clients needing attention appear first in the coach dashboard. Reports open directly on the selected date.', 'Open a client to see progress, comments and coaching controls. Energy balance and the difference from target are shown separately.'],
