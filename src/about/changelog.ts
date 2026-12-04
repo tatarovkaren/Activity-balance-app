@@ -9,6 +9,13 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.56.14',
+    ru: ['В кабинете куратора на широком экране отчёт клиента и график теперь рядом.',
+      'На вертикальном планшете вес, баланс и отклонение от цели собраны сверху. На телефоне раскладка прежняя.'],
+    en: ['On wide screens, the coach dashboard shows the client report and chart side by side.',
+      'On portrait tablets, weight, energy balance and the difference from the calorie target are grouped at the top. The phone layout is unchanged.'],
+  },
+  {
     v: '0.56.13',
     ru: ['У кураторов с активными клиентами на «Дне» появилась кнопка «Кабинет куратора». Кнопка «Мой дневник» возвращает обратно.',
       '«Пригласить клиента» рядом с «Мой дневник». Выход из аккаунта остаётся в настройках профиля.'],
