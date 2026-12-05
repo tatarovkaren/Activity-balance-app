@@ -14,7 +14,7 @@ export function DayCuratorShortcut() {
   const { tx } = useI18n();
   const t = useTheme();
   const owner = session.mode === 'cloud' && session.role === 'client' ? session.userId : undefined;
-  const [result, setResult] = useState<{ owner: string; hasClients: boolean; unread?: number }>();
+  const [result, setResult] = useState<{ owner: string; hasClients: boolean; unread?: number | 'unavailable' }>();
 
   useEffect(() => {
     if (!owner) return;
@@ -37,10 +37,12 @@ export function DayCuratorShortcut() {
           const unread = await countUnreadCuratorReports(owner, clients);
           if (!controller.signal.aborted) setResult({ owner, hasClients: true, unread });
         } catch {
-          // Keep the shortcut available if the report count could not be refreshed.
+          if (!controller.signal.aborted) setResult({ owner, hasClients: true, unread: 'unavailable' });
         }
       } catch {
-        if (!controller.signal.aborted) setResult({ owner, hasClients: false });
+        if (!controller.signal.aborted) setResult(current => current?.owner === owner && current.hasClients
+          ? { owner, hasClients: true, unread: 'unavailable' }
+          : { owner, hasClients: false });
       } finally {
         pending = false;
       }
@@ -59,11 +61,12 @@ export function DayCuratorShortcut() {
         account.referrals.some(r => r.id === SELF_ID && r.status === 'active');
   if (!hasClients || session.role !== 'client') return null;
 
-  const unread = owner && result?.owner === owner ? result.unread ?? 0 : 0;
+  const unread = owner ? result?.unread : 0;
+  const badge = unread === 'unavailable' ? '—' : unread ?? '…';
   const title = tx.profile.curatorShortcut;
   return (
     <Row style={{ marginBottom: 12 }}>
-      <Btn small title={unread > 0 ? `${title} (${unread})` : title} onPress={() => setRole('curator')} testID="dayCuratorShortcut"
+      <Btn small title={`${title} (${badge})`} onPress={() => setRole('curator')} testID="dayCuratorShortcut"
         style={{ minHeight: 44, flexShrink: 1, maxWidth: '100%', ...coachSwitchColors(t.dark) }} />
     </Row>
   );
