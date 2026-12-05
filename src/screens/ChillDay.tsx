@@ -7,8 +7,9 @@ import { shiftDate, todayISO, type ISODate } from '../core/dates';
 import type { DayEntry } from '../core/types';
 import { kcalMismatch, macroKcal } from '../core/energy';
 import { chillProgress } from '../core/chill-progress';
-import { ChillWeightChart } from '../ui/ChillWeightChart';
-import { navyBodyFat } from '../core/body';
+import { DiaryCharts } from './Charts';
+import { DiaryModeHeading } from '../ui/DiaryModeHeading';
+import { DisclosureTrigger } from '../ui/DayDisclosure';
 import { goalForecast } from '../core/adaptive';
 import { dayPlan } from '../core/targets';
 import { scoreDay } from '../core/dayscore';
@@ -24,8 +25,8 @@ import { DayFoodActions } from '../ui/DayFoodActions';
 import { WorkoutFields } from '../ui/WorkoutFields';
 import { useTheme } from '../ui/theme';
 
-type Section = 'food' | 'activity' | 'feeling' | 'measure';
-type Draft = Pick<DayEntry, 'wellbeing' | 'comment' | 'neck' | 'waist' | 'hips' | 'chest' | 'biceps'>;
+type Section = 'food' | 'activity' | 'feeling';
+type Draft = Pick<DayEntry, 'kcal' | 'protein' | 'fat' | 'carbs' | 'wellbeing' | 'comment' | 'neck' | 'waist' | 'hips' | 'chest' | 'biceps'>;
 
 export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts }: {
   sel: ISODate;
@@ -38,22 +39,18 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts }: {
   const L = useI18n();
   const { tx, f } = L;
   const C = tx.chill;
-  const { data, setDay } = useStore();
+  const { data, setDay, plan: storePlan } = useStore();
   const e = data.days[sel] || {};
   const savedMismatch = kcalMismatch(e);
-  const { from, weightPoints, weightChange } = chillProgress(data.days, sel);
+  const { weightPoints } = chillProgress(data.days, sel);
   const { profile, days, keep } = data;
   const derived = useDerived(profile, days, keep, sel);
   const plan = useMemo(() => dayPlan(profile, days, keep, sel), [profile, days, keep, sel]);
   const latestWeight = weightPoints.at(-1)?.v ?? derived.weight;
-  const fatPoints = Object.keys(days).filter(d => d >= from && d <= sel).sort().flatMap(d => {
-    const v = navyBodyFat(profile.sex, days[d], profile.heightCm);
-    return v == null ? [] : [{ d, v }];
-  });
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [showMeasures, setShowMeasures] = useState(false);
   const [confirmReportDay, setConfirmReportDay] = useState<ISODate | null>(null);
   const [reportMsg, setReportMsg] = useState({ day: '', text: '' });
-  const [active, setActive] = useState<Exclude<Section, 'food'> | null>(null);
+  const [active, setActive] = useState<Section | null>(null);
   const [draft, setDraft] = useState<Draft>({});
   const [error, setError] = useState('');
   const [invalidVitals, setInvalidVitals] = useState<Partial<Record<'weight' | 'steps', string>>>({});
@@ -97,12 +94,9 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts }: {
   };
 
   const open = (section: Section) => {
-    setMenuOpen(false);
-    if (section === 'food') {
-      openFood();
-      return;
-    }
+    setShowMeasures(false);
     setDraft({
+      kcal: e.kcal, protein: e.protein, fat: e.fat, carbs: e.carbs,
       wellbeing: e.wellbeing, comment: e.comment,
       neck: e.neck, waist: e.waist, hips: e.hips, chest: e.chest, biceps: e.biceps,
     });
@@ -118,12 +112,15 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts }: {
       if (workoutSessions({ ...e, ...workoutDraft }).some(({ workoutMin }) =>
         workoutMin != null && (workoutMin < 0 || workoutMin > 1440))) return setError(C.invalidValue);
       patch = workoutDraft;
-    } else if (active === 'measure') {
-      if ([draft.neck, draft.waist, draft.hips, draft.chest, draft.biceps].some((v) => v != null && (!Number.isFinite(v) || v <= 0 || v > 300))) return setError(C.invalidMeasure);
-      patch = { neck: draft.neck, waist: draft.waist, hips: draft.hips, chest: draft.chest, biceps: draft.biceps };
+    } else if (active === 'food') {
+      const { kcal, protein, fat, carbs } = draft;
+      if ([kcal, protein, fat, carbs].some(v => v != null && (!Number.isFinite(v) || v < 0 || v > 12000))) return setError(C.invalidValue);
+      patch = { kcal, protein, fat, carbs, kcalManual: kcal === e.kcal ? e.kcalManual : kcal != null };
     } else {
+      if ([draft.neck, draft.waist, draft.hips, draft.chest, draft.biceps].some((v) => v != null && (!Number.isFinite(v) || v <= 0 || v > 300))) return setError(C.invalidMeasure);
       if (draft.wellbeing != null && (!Number.isInteger(draft.wellbeing) || draft.wellbeing < 1 || draft.wellbeing > 10)) return setError(C.invalidFeeling);
-      patch = { wellbeing: draft.wellbeing, comment: draft.comment };
+      const { wellbeing, comment, neck, waist, hips, chest, biceps } = draft;
+      patch = { wellbeing, comment, neck, waist, hips, chest, biceps };
     }
     setDay(sel, patch);
     setActive(null);
@@ -133,16 +130,10 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts }: {
     { id: 'food', title: C.food, value: e.kcal == null && macroKcal(e.protein, e.fat, e.carbs) == null ? C.add : f.int(e.kcal ?? Math.round(macroKcal(e.protein, e.fat, e.carbs)!)) + ' ' + tx.common.kcal },
     { id: 'activity', title: tx.day.workout.title, value: workoutCount ? tx.day.workout.sessionCount(workoutCount) : C.add },
     { id: 'feeling', title: C.feeling, value: e.wellbeing == null ? C.add : e.wellbeing + '/10' },
-    { id: 'measure', title: C.measure },
   ];
   return (
     <View testID="chillDay">
-      <Row gap={8} style={{ marginBottom: 6 }}>
-        <T bold size={16}>Activity Balance</T>
-        <View style={{ backgroundColor: '#6252D1', borderRadius: 4, paddingHorizontal: 13, paddingVertical: 3 }}>
-          <T size={12} color="#FFFFFF" style={{ fontWeight: '800', transform: [{ scaleX: 1.16 }] }}>Chill mode</T>
-        </View>
-      </Row>
+      <DiaryModeHeading mode="chill" />
       <Row style={{ justifyContent: 'space-between', marginBottom: 12 }}>
         <T muted size={12} style={{ flexShrink: 1 }}>{f.longDate(sel)}</T>
         <Row gap={5}>
@@ -154,10 +145,9 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts }: {
       <DayCuratorShortcut />
       <Card title={C.trendsTitle} accent={t.teal}>
         <T bold size={24} testID="chillCurrentWeight">{latestWeight == null ? '—' : f.num(latestWeight, 2) + ' ' + tx.common.kg}</T>
-        {weightChange != null ? <T muted>{f.signed(weightChange, 2) + ' ' + tx.common.kg}</T> : <T muted>{C.needTwoWeights}</T>}
-        {weightPoints.length >= 2 || fatPoints.length ? <ChillWeightChart from={from} to={sel} weights={weightPoints} fat={fatPoints} /> : null}
         <T size={13}>{goalText(L, goalForecast(derived.adaptive, sel, profile.goalWeightKg, latestWeight))}</T>
       </Card>
+      <DiaryCharts sel={sel} profile={profile} days={days} keep={keep} advanced compact bodyTrend free={storePlan === 'free'} />
       <Gap h={10} />
       <Card title={C.todaySummary}>
         <Row key={sel} gap={8} style={{ marginBottom: 8 }}>
@@ -170,19 +160,13 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts }: {
             {invalidVitals.steps === sel ? <T color={t.red} size={12}>{C.invalidValue}</T> : null}
           </View>
         </Row>
-        {sections.filter(section => section.id !== 'measure').map(section => (
+        {sections.map(section => (
           <Row key={section.id} style={{ justifyContent: 'space-between', paddingVertical: 4 }}>
-            <T>{section.title}</T>
+            <Btn small title={section.title} onPress={() => open(section.id)} testID={'chill-' + section.id} />
             <T bold style={{ flexShrink: 1, textAlign: 'right', marginLeft: 5 }}>{section.value === C.add ? '—' : section.value}</T>
           </Row>
         ))}
       </Card>
-      <Gap h={8} />
-      <Card title={tx.day.food.title}>
-        <DayFoodActions date={sel} setDate={setSel} openFood={openFood} openFatSecret={openFatSecret} />
-      </Card>
-      <Gap h={8} />
-      <Btn kind="solid" title={'+ ' + C.add} onPress={() => setMenuOpen(true)} testID="chillAdd" />
       <Row gap={8} style={{ marginTop: 8 }}>
         <Btn title={C.curatorReport} onPress={sendReport} style={{ flex: 1, minWidth: 0 }} testID="chillSendReport" />
         {Platform.OS === 'web' ? <Btn title={C.downloadReport} onPress={downloadReport} style={{ flex: 1, minWidth: 0 }} testID="chillDownloadReport" /> : null}
@@ -206,24 +190,27 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts }: {
           </Card>
         </View>
       </Modal>
-      <Modal visible={menuOpen} transparent animationType="fade" onRequestClose={() => setMenuOpen(false)}>
-        <ScrollView style={{ flex: 1, backgroundColor: '#000000AA' }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 16 }}>
-          <Card title={C.add}>
-            {sections.map(section => (
-              <View key={section.id} style={{ marginBottom: 8 }}>
-                <Btn title={section.title} onPress={() => open(section.id)} testID={'chill-' + section.id} />
-              </View>
-            ))}
-            <Btn title={C.cancel} onPress={() => setMenuOpen(false)} />
-          </Card>
-        </ScrollView>
-      </Modal>
       <Modal visible={active !== null} transparent animationType="fade" onRequestClose={() => setActive(null)}>
         <View style={{ flex: 1, justifyContent: 'center', backgroundColor: '#000000AA', paddingHorizontal: 16 }}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingVertical: 30 }}>
             <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center', padding: 18, borderRadius: 20, backgroundColor: t.card, borderWidth: 1, borderColor: t.line }}>
               <T size={21} bold>{active ? sections.find((s) => s.id === active)?.title : ''}</T>
               <Gap h={12} />
+              {active === 'food' ? (
+                <>
+                  <DayFoodActions date={sel} setDate={setSel} compact
+                    openFood={() => { setActive(null); openFood(); }}
+                    openFatSecret={openFatSecret && (() => { setActive(null); openFatSecret(); })}
+                    onImported={() => setActive(null)} />
+                  <Gap h={10} />
+                  <NumField label={tx.day.food.kcal} value={draft.kcal} digits={0} onChange={kcal => set({ kcal })} />
+                  <Row gap={6} style={{ marginTop: 8 }}>
+                    <View style={{ flex: 1, minWidth: 0 }}><NumField label={tx.day.food.p} value={draft.protein} digits={1} onChange={protein => set({ protein })} /></View>
+                    <View style={{ flex: 1, minWidth: 0 }}><NumField label={tx.day.food.f} value={draft.fat} digits={1} onChange={fat => set({ fat })} /></View>
+                    <View style={{ flex: 1, minWidth: 0 }}><NumField label={tx.day.food.c} value={draft.carbs} digits={1} onChange={carbs => set({ carbs })} /></View>
+                  </Row>
+                </>
+              ) : null}
               {active === 'activity' ? (
                 <>
                   <WorkoutFields entry={{ ...e, ...workoutDraft }} pace={derived.pace}
@@ -233,7 +220,9 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts }: {
                     })} />
                 </>
               ) : null}
-              {active === 'measure' ? (
+              {active === 'feeling' ? <DisclosureTrigger title={C.measure} open={showMeasures}
+                onPress={() => setShowMeasures(value => !value)} /> : null}
+              {active === 'feeling' && showMeasures ? (
                 <>
                   <T muted size={12}>{C.measureHelp}</T>
                   <Gap h={10} />

@@ -99,7 +99,8 @@ function Shell() {
   // первый шаг клиента — анкета: возраст, рост, вес
   const onboarding = session.mode !== 'none' && !curator && !data.profile.onboarded;
   const compactTabNav = !legal && !curator && !onboarding && session.mode !== 'none' &&
-    data.profile.uiMode === 'advanced' && (tab === 'day' || tab === 'fact' || tab === 'charts');
+    ((data.profile.uiMode === 'advanced' && tab === 'day') ||
+      data.profile.uiMode !== 'basic' && (tab === 'fact' || tab === 'charts'));
   const hasFatSecret = session.mode === 'cloud' && fatSecretAvailable();
   const openFatSecret = (date?: ISODate, from: 'day' | 'food' | 'profile' = date ? 'day' : 'food') => {
     setFatSecretDate(date);

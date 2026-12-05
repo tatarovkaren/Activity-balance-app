@@ -23,7 +23,7 @@ const VOLUME_KEYS = ['chest', 'waist', 'hips', 'biceps', 'neck'] as const;
 
 export function ChartsScreen({ sel }: { sel: ISODate }) {
   const { data, plan } = useStore();
-  const adv = useAdvanced();
+  const adv = useAdvanced(true);
   return <DiaryCharts sel={sel} profile={data.profile} days={data.days} keep={data.keep}
     advanced={adv} compact={adv} free={plan === 'free'} />;
 }

@@ -129,7 +129,7 @@ export function ProfileScreen({ openHand, openHelp, openWiki, openFatSecret }: {
     }
   };
   const p = data.profile;
-  const advanced = p.uiMode === 'advanced';
+  const advanced = p.uiMode === 'advanced' || p.uiMode === 'chill';
   const A = P.compact;
   const [section, setSection] = useState<Section>();
   const today = todayISO();

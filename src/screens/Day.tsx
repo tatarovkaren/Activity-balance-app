@@ -1,3 +1,4 @@
+import { DiaryModeHeading } from '../ui/DiaryModeHeading';
 import { DayCuratorShortcut } from '../ui/DayCuratorShortcut';
 import React, { useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, View, useWindowDimensions } from 'react-native';
@@ -224,6 +225,7 @@ export function DayScreen({
 
   return (
     <View>
+      {adv ? <DiaryModeHeading mode="advanced" /> : null}
       {/* шапка с датой */}
       <Row style={adv ? { alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 12 } : compactDate ? { alignItems: 'flex-start', flexWrap: 'nowrap', marginBottom: 12 } : { justifyContent: 'space-between', marginBottom: 12 }}>
         <View style={adv ? { flexGrow: 1, flexBasis: 124, minWidth: 0 } : compactDate ? { flex: 1, minWidth: 0 } : { flexShrink: 1 }}>

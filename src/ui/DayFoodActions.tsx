@@ -8,12 +8,13 @@ import { importSummaryText } from './format';
 import { Btn, Note, Row } from './kit';
 import { useTheme } from './theme';
 
-export function DayFoodActions({ date, setDate, openFood, openFatSecret, compact = false }: {
+export function DayFoodActions({ date, setDate, openFood, openFatSecret, compact = false, onImported }: {
   date: ISODate;
   setDate: (date: ISODate) => void;
   openFood: () => void;
   openFatSecret?: () => void;
   compact?: boolean;
+  onImported?: () => void;
 }) {
   const L = useI18n();
   const { tx } = L;
@@ -34,6 +35,7 @@ export function DayFoodActions({ date, setDate, openFood, openFatSecret, compact
       replaceDays(result.days);
       setMessage({ text: importSummaryText(L, result), ok: true });
       if (parsed.days.length === 1 && parsed.days[0].date !== date) setDate(parsed.days[0].date);
+      onImported?.();
     } catch (error) {
       setMessage({ text: errorText(L, error), ok: false });
     }
