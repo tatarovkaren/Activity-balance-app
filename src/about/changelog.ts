@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.58.1',
+    ru: ['На вкладке «День» в Лайте появилась иконка календаря рядом со стрелками. Можно сразу открыть нужную дату, как в Продвинутом.'],
+    en: ['Day in Light mode now has a calendar icon next to the arrows. Open any diary date directly, just as in Advanced.'],
+  },
+  {
     v: '0.58.0',
     ru: ['В Лайте и Продвинутом на вкладке «День» видны новые ответы куратора, даже к отчётам за прошлые даты.',
       'Нажмите уведомление, чтобы прочитать ответ под отчётом за нужный день.'],
