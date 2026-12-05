@@ -160,7 +160,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
             {B.needWeightTrend}{weightEmptyHint ? ' ' + weightEmptyHint : ''}
           </T> : null}
           {enoughWeight || enoughFat ? <Chart
-            compact height={bothBodySeries ? 212 : 150}
+            compact height={bothBodySeries ? 156 : 150}
             spec={{
               title: C.bodyTrendTitle,
               from, to,
