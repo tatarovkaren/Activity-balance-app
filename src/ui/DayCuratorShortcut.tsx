@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { activeCount } from '../core/promo';
-import { hasActiveCuratorClients } from '../data/cloud';
+import { countUnreadCuratorReports } from '../data/curatorReportViews';
+import { curatorClients, hasActiveCuratorClients } from '../data/cloud';
 import { SELF_ID, useStore } from '../data/store';
 import { useI18n } from '../i18n';
 import { Btn, Row } from './kit';
@@ -13,7 +14,7 @@ export function DayCuratorShortcut() {
   const { tx } = useI18n();
   const t = useTheme();
   const owner = session.mode === 'cloud' && session.role === 'client' ? session.userId : undefined;
-  const [result, setResult] = useState<{ owner: string; hasClients: boolean }>();
+  const [result, setResult] = useState<{ owner: string; hasClients: boolean; unread?: number | 'unavailable' }>();
 
   useEffect(() => {
     if (!owner) return;
@@ -24,9 +25,24 @@ export function DayCuratorShortcut() {
       pending = true;
       try {
         const hasClients = await hasActiveCuratorClients(owner, controller.signal);
-        if (!controller.signal.aborted) setResult({ owner, hasClients });
+        if (controller.signal.aborted) return;
+        if (!hasClients) {
+          setResult({ owner, hasClients: false });
+          return;
+        }
+        setResult(current => current?.owner === owner && current.hasClients ? current : { owner, hasClients: true });
+        try {
+          const clients = await curatorClients(null);
+          if (controller.signal.aborted) return;
+          const unread = await countUnreadCuratorReports(owner, clients);
+          if (!controller.signal.aborted) setResult({ owner, hasClients: true, unread });
+        } catch {
+          if (!controller.signal.aborted) setResult({ owner, hasClients: true, unread: 'unavailable' });
+        }
       } catch {
-        if (!controller.signal.aborted) setResult({ owner, hasClients: false });
+        if (!controller.signal.aborted) setResult(current => current?.owner === owner && current.hasClients
+          ? { owner, hasClients: true, unread: 'unavailable' }
+          : { owner, hasClients: false });
       } finally {
         pending = false;
       }
@@ -45,9 +61,12 @@ export function DayCuratorShortcut() {
         account.referrals.some(r => r.id === SELF_ID && r.status === 'active');
   if (!hasClients || session.role !== 'client') return null;
 
+  const unread = owner ? result?.unread : 0;
+  const badge = unread === 'unavailable' ? '—' : unread ?? '…';
+  const title = tx.profile.curatorShortcut;
   return (
     <Row style={{ marginBottom: 12 }}>
-      <Btn small title={tx.profile.curatorShortcut} onPress={() => setRole('curator')} testID="dayCuratorShortcut"
+      <Btn small title={`${title} (${badge})`} onPress={() => setRole('curator')} testID="dayCuratorShortcut"
         style={{ minHeight: 44, flexShrink: 1, maxWidth: '100%', ...coachSwitchColors(t.dark) }} />
     </Row>
   );
