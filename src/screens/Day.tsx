@@ -17,6 +17,7 @@ import { reportSvg } from '../ui/reportsvg';
 import { dayPlan, fatTone, type Tone } from '../core/targets';
 import { toneColor } from '../ui/targets';
 import { ProposalCards } from './Goal';
+import { DiaryCharts } from './Charts';
 import { useAdvanced } from '../ui/mode';
 import { CalendarIcon, DatePicker } from '../ui/DatePicker';
 import { backupDue } from '../core/backup';
@@ -59,7 +60,7 @@ export function DayScreen({
   const dateLabel = compactDate ? f.dm(sel) : f.longDate(sel);
   const { dm, int } = f;
   const kg = f.num;
-  const { data, session, setDay, clearDay, removeMeal } = useStore();
+  const { data, plan: storePlan, session, setDay, clearDay, removeMeal } = useStore();
   const { profile, days, keep } = data;
   const e = days[sel] || {};
   const d = useDerived(profile, days, keep, sel);
@@ -77,6 +78,7 @@ export function DayScreen({
   const [commentEdit, setCommentEdit] = useState<ISODate>();
   const [photoDetails, setPhotoDetails] = useState<ISODate>();
   const [calOpen, setCalOpen] = useState(false);
+  const [trendOpen, setTrendOpen] = useState(false);
   const saveBackup = useBackupExport();
   // в облаке данные и так сохраняются на сервере — напоминание только без входа и в демо
   const due = session.mode === 'cloud' ? null : backupDue(data.lastBackupAt, Object.keys(days), profile.backupReminder);
@@ -99,6 +101,12 @@ export function DayScreen({
   const prevW = days[shiftDate(sel, -1)]?.weight;
   const dW = e.weight && prevW ? e.weight - prevW : null;
   const w7 = [...Array(7)].map((_, i) => days[shiftDate(sel, -i)]?.weight).filter((x): x is number => !!x);
+  const averageValue = w7.length ? kg(w7.reduce((a, b) => a + b, 0) / w7.length, 2) : null;
+  const averageLabel = averageValue == null ? null : D.weight.weekAvg(averageValue);
+  // Card has 14 px padding + 1 px border per side. Borrow part of the padding on narrow screens.
+  const averageWidth = ((vitalsWidth || windowWidth - 32) - 8) / 2 - 14;
+  const averageSize = Math.min(12, Math.max(7, Math.floor(averageWidth
+    / ((averageLabel?.length || 1) * 0.54 * textScale * Math.max(1, fontScale)))));
   let weighHint = '';
   if (!e.weight) {
     let last: ISODate | null = null;
@@ -283,7 +291,10 @@ export function DayScreen({
               {D.weight.delta(dW <= 0 ? '▼' : '▲', kg(Math.abs(dW), 2))}
             </T>
           ) : null}
-          {w7.length ? <T muted size={12}>{D.weight.weekAvg(kg(w7.reduce((a, b) => a + b, 0) / w7.length, 2), w7.length)}</T> : null}
+          {averageLabel ? <T muted size={adv ? averageSize : 12} testID="dayWeightAverage"
+            numberOfLines={adv ? 1 : undefined} style={adv && averageSize < 12 ? { marginHorizontal: -8 } : undefined}>{averageLabel}</T> : null}
+          {adv ? <DisclosureTrigger title={D.weight.trend} open={trendOpen}
+            onPress={() => setTrendOpen(open => !open)} testID="dayWeightTrendToggle" /> : null}
           {weighHint ? <Note>{weighHint}</Note> : null}
         </Card>
 
@@ -299,6 +310,9 @@ export function DayScreen({
           ) : null}
         </Card>
       </View>
+
+      {adv && trendOpen ? <DiaryCharts sel={sel} profile={profile} days={days} keep={keep}
+        advanced compact bodyTrend free={storePlan === 'free'} /> : null}
 
       {/* КБЖУ */}
       <View onLayout={evt => { nutritionTop.current = evt.nativeEvent.layout.y; }}>

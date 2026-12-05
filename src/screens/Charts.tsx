@@ -28,7 +28,7 @@ export function ChartsScreen({ sel }: { sel: ISODate }) {
     advanced={adv} compact={adv} free={plan === 'free'} />;
 }
 
-export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact = false, free = false }: {
+export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact = false, bodyTrend = false, free = false }: {
   sel: ISODate;
   profile: Profile;
   days: DayMap;
@@ -36,6 +36,8 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   advanced: boolean;
   /** Applies only to the client Advanced tab; curator retains the existing dashboard. */
   compact?: boolean;
+  /** Weight and body-fat charts embedded on the Advanced Day screen. */
+  bodyTrend?: boolean;
   free?: boolean;
 }) {
   const t = useTheme();
@@ -76,11 +78,13 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
     const fat = range
       .map((x) => ({ d: x, v: navyBodyFat(profile.sex, days[x] || {}, profile.heightCm) }))
       .filter((p): p is { d: ISODate; v: number } => p.v != null);
+    // The Day disclosure uses the same body series without deriving the unrelated charts.
+    const body = { weights, trend, fat, slope: fit?.slope, marks: range.filter(manualOrAuto) };
     const intake: { d: ISODate; v: number }[] = [];
     const total: { d: ISODate; v: number }[] = [];
     let cum = 0;
     const expected: { d: ISODate; v: number }[] = [];
-    for (const x of range) {
+    for (const x of bodyTrend ? [] : range) {
       const m = days[x] ? d.model(days[x], x) : null;
       if (m && m.intake) {
         intake.push({ d: x, v: m.intake });
@@ -91,18 +95,18 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
     }
     const w0 = fit ? fit.at(0) : weights[0]?.v;
     const actual = w0 != null ? weights.filter((p) => !manualOrAuto(p.d)).map((p) => ({ d: p.d, v: p.v - w0 })) : [];
-    const factE = (d.adaptive?.series || []).filter((p) => p.E != null && p.d >= from && p.d <= to).map((p) => ({ d: p.d, v: p.E! }));
+    const factE = (bodyTrend ? [] : d.adaptive?.series || []).filter((p) => p.E != null && p.d >= from && p.d <= to).map((p) => ({ d: p.d, v: p.E! }));
     // объёмы: изменение от первого замера за период, у каждого замера своя линия
-    const volumes = VOLUME_KEYS.map((k) => {
+    const volumes = (bodyTrend ? [] : VOLUME_KEYS).map((k) => {
       const pts = range.filter((x) => days[x]?.[k]).map((x) => ({ d: x, v: days[x][k]! }));
       const v0 = pts[0]?.v;
       return { k, points: pts.length >= 2 ? pts.map((p) => ({ d: p.d, v: p.v - v0 })) : [] };
     }).filter((s) => s.points.length);
-    return { weights, trend, fat, volumes, intake, total, expected, actual, factE, slope: fit?.slope, marks: range.filter(manualOrAuto) };
-  }, [from, to, days, profile, d]);
+    return { ...body, volumes, intake, total, expected, actual, factE };
+  }, [from, to, days, profile, d, bodyTrend]);
 
   const titleByMetric = { weight: C.weightTitle, energy: C.kcalTitle, trajectory: C.deficitTitle, fat: C.fatTitle, volumes: C.volumesTitle };
-  const shown = (m: Metric) => !compact || allCharts || metric === m;
+  const shown = (m: Metric) => bodyTrend ? m === 'weight' || m === 'fat' : !compact || allCharts || metric === m;
   const volumeSeries = compact && volume !== 'all' && series.volumes.some(v => v.k === volume)
     ? series.volumes.filter(v => v.k === volume) : series.volumes;
   const activeVolume = volumeSeries.length === 1 && volume !== 'all' ? volumeSeries[0].k : 'all';
@@ -113,8 +117,8 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   </> : undefined;
   const forecast = compact ? goalForecast(d.adaptive, sel, profile.goalWeightKg, days[sel]?.weight || d.weight) : null;
   return (
-    <View testID={compact ? 'advancedCharts' : undefined}>
-      <T size={22} bold>{C.title}</T>
+    <View testID={bodyTrend ? 'dayWeightTrendCharts' : compact ? 'advancedCharts' : undefined}>
+      {!bodyTrend ? <T size={22} bold>{C.title}</T> : null}
       {!compact ? <T muted size={13}>{C.subtitle}</T> : null}
       <Gap h={compact ? 4 : 10} />
       {compact ? (
@@ -135,7 +139,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
           <DateField value={cTo} onChange={setCTo} placeholder={C.to(f.dateInputPlaceholder)} />
         </Fields>
       ) : null}
-      {compact ? <>
+      {compact && !bodyTrend ? <>
         <Seg<Metric> value={allCharts ? undefined : metric} options={METRICS.map(v => ({ v, label: titleByMetric[v] }))}
           onChange={value => { setMetric(value); setAllCharts(false); }} fit testID="chartsMetricSelect" />
         <Row gap={8} style={{ marginTop: 4 }}>
