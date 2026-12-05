@@ -9,6 +9,19 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.57.0',
+    ru: [
+      'В Лайте вес и шаги вводятся прямо на вкладке «День», а питание, тренировка и самочувствие открываются отдельными кнопками.',
+      'В Лайте график веса и процента жира, профиль, расход и графики оформлены как в Продвинутом режиме.',
+      'Куратор может ответить клиенту сразу под открытым отчётом.',
+    ],
+    en: [
+      'In Light mode, enter weight and steps directly on Day and use separate buttons for nutrition, workouts, and wellbeing.',
+      'Light mode uses the same body trend chart, Profile, Expenditure, and Charts layouts as Advanced mode.',
+      'Coaches can reply directly below the open client report.',
+    ],
+  },
+  {
     v: '0.56.16',
     ru: ['На вкладке «День» кнопка «Кабинет куратора» показывает число непросмотренных отчётов. Откройте отчёт, чтобы отметить его просмотренным.'],
     en: ['On Day, the Coach dashboard button shows how many reports are unread. Open a report to mark it as read.'],
