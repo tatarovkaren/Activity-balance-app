@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { shiftDate, todayISO, type ISODate } from '../core/dates';
 import { load, save } from '../data/storage';
 import { useStore } from '../data/store';
@@ -114,6 +114,8 @@ export function CoachReplyPanel({ date, onScroll }: { date: ISODate; onScroll?: 
   const replies = useMemo(() => all?.filter(x => x.date === date) ?? [], [all, date]);
   const [shownDate, show] = useState<ISODate>();
   const y = useRef<number | null>(null);
+  const panel = useRef<React.ElementRef<typeof View>>(null);
+  const pendingScroll = useRef(false);
   const target = ctx?.target === date;
   const shown = shownDate === date || target;
   useEffect(() => {
@@ -121,13 +123,23 @@ export function CoachReplyPanel({ date, onScroll }: { date: ISODate; onScroll?: 
     const frame = requestAnimationFrame(() => {
       show(date);
       if (!ctx.markRead(replies.map(r => r.id))) return;
-      if (y.current != null) onScroll?.(y.current);
+      if (Platform.OS === 'web') {
+        const node = panel.current as unknown as HTMLElement | null;
+        node?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+      } else if (y.current != null) onScroll?.(y.current);
+      else pendingScroll.current = true;
       ctx.clearTarget();
     });
     return () => cancelAnimationFrame(frame);
   }, [target, ctx, replies, date, onScroll]);
   if (!replies.length) return null;
-  return <View onLayout={e => { y.current = e.nativeEvent.layout.y; }}
+  return <View ref={panel} onLayout={e => {
+    y.current = e.nativeEvent.layout.y;
+    if (pendingScroll.current) {
+      pendingScroll.current = false;
+      onScroll?.(y.current);
+    }
+  }}
     testID="coachReplyPanel">
     <Card title={shown ? copy.title : undefined} accent={t.violet}>
       {shown ? <>
