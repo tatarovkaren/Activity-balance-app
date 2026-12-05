@@ -295,7 +295,7 @@ export function DayScreen({
             </T>
           ) : null}
           {averageLabel ? <T muted size={12} testID="dayWeightAverage"
-            numberOfLines={adv ? 1 : undefined} style={adv && averageTight ? { width: averageWidth, marginLeft: -8,
+            numberOfLines={adv ? 1 : undefined} style={adv && averageTight ? { width: averageWidth, maxWidth: averageWidth, marginLeft: -8,
               fontSize: averageSize, lineHeight: Math.round(averageSize * 1.4) } : undefined}>{averageLabel}</T> : null}
           {adv ? <DisclosureTrigger title={D.weight.trend} open={trendOpen}
             onPress={() => setTrendOpen(open => !open)} testID="dayWeightTrendToggle" /> : null}
