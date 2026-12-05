@@ -498,6 +498,8 @@ export const en: Dict = {
       interactive: 'Interactive chart', interactionTip: 'Tap the chart for daily values. You can also drag across it.',
       goalDate: (goal: string, date: string) => `Goal: ${goal} kg around ${date} at the current trend`,
       goalReached: (goal: string) => `Weight trend has reached the ${goal} kg goal`,
+      needWeightTrend: 'At least two weigh-ins in this period are needed for a weight trend.',
+      needFatTrend: 'At least two measurements in this period are needed for a body fat trend.',
       weightMethod: 'Dots are weigh-ins. The trend estimates the overall pace and excludes days marked unusual.',
       trajectoryInfo: 'How expected and actual trends are compared', volumeInfo: 'How to read measurements',
     },

@@ -299,7 +299,7 @@ export function DayScreen({
               fontSize: averageSize, lineHeight: Math.round(averageSize * 1.4) } : undefined}>{averageLabel}</T> : null}
           {adv ? <DisclosureTrigger title={D.weight.trend} open={trendOpen}
             onPress={() => setTrendOpen(open => !open)} testID="dayWeightTrendToggle" /> : null}
-          {weighHint ? <Note>{weighHint}</Note> : null}
+          {!adv && weighHint ? <Note>{weighHint}</Note> : null}
         </Card>
 
         {/* Шаги */}
@@ -316,7 +316,7 @@ export function DayScreen({
       </View>
 
       {adv && trendOpen ? <DiaryCharts sel={sel} profile={profile} days={days} keep={keep}
-        advanced compact bodyTrend free={storePlan === 'free'} /> : null}
+        advanced compact bodyTrend weightEmptyHint={weighHint} free={storePlan === 'free'} /> : null}
 
       {/* КБЖУ */}
       <View onLayout={evt => { nutritionTop.current = evt.nativeEvent.layout.y; }}>

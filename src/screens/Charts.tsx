@@ -28,7 +28,7 @@ export function ChartsScreen({ sel }: { sel: ISODate }) {
     advanced={adv} compact={adv} free={plan === 'free'} />;
 }
 
-export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact = false, bodyTrend = false, free = false }: {
+export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact = false, bodyTrend = false, weightEmptyHint, free = false }: {
   sel: ISODate;
   profile: Profile;
   days: DayMap;
@@ -38,6 +38,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   compact?: boolean;
   /** Weight and body-fat charts embedded on the Advanced Day screen. */
   bodyTrend?: boolean;
+  weightEmptyHint?: string;
   free?: boolean;
 }) {
   const t = useTheme();
@@ -106,6 +107,9 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   }, [from, to, days, profile, d, bodyTrend]);
 
   const titleByMetric = { weight: C.weightTitle, energy: C.kcalTitle, trajectory: C.deficitTitle, fat: C.fatTitle, volumes: C.volumesTitle };
+  const enoughWeight = series.weights.length >= 2;
+  const enoughFat = series.fat.length >= 2;
+  const bothBodySeries = enoughWeight && enoughFat;
   const shown = (m: Metric) => !bodyTrend && (!compact || allCharts || metric === m);
   const volumeSeries = compact && volume !== 'all' && series.volumes.some(v => v.k === volume)
     ? series.volumes.filter(v => v.k === volume) : series.volumes;
@@ -147,27 +151,30 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
           <T muted size={12} testID="chartsDateRange">{f.dmy(from)} · {f.dmy(to)}</T>
         </Row>
       </> : null}
-      {freeCut ? <T muted size={12} style={{ marginTop: 6 }}>{C.freeCut}</T> : null}
+      {freeCut && !bodyTrend ? <T muted size={12} style={{ marginTop: 6 }}>{C.freeCut}</T> : null}
       <Gap h={12} />
 
       {bodyTrend ? (
         <Card>
-          {series.weights.length || series.fat.length ? <Chart
-            compact height={170}
+          {!enoughWeight ? <T muted size={12} testID="dayTrendWeightEmpty">
+            {B.needWeightTrend}{weightEmptyHint ? ' ' + weightEmptyHint : ''}
+          </T> : null}
+          {enoughWeight || enoughFat ? <Chart
+            compact height={bothBodySeries ? 212 : 150}
             spec={{
               title: C.bodyTrendTitle,
               from, to,
-              yUnit: series.weights.length ? tx.common.kg : '%',
-              yRightUnit: series.weights.length && series.fat.length ? '%' : undefined,
+              separateAxes: bothBodySeries,
+              yUnit: enoughWeight ? tx.common.kg : '%',
+              yRightUnit: bothBodySeries ? '%' : undefined,
               series: [
-                { label: C.weight + ', ' + tx.common.kg, color: t.blue, dots: true, points: series.weights },
-                { label: C.fat, color: t.teal, axis: series.weights.length ? 'right' : 'left',
-                  dash: true, dots: true, gapDays: 31, points: series.fat },
+                { label: C.weight + ', ' + tx.common.kg, color: t.blue, dots: true, points: enoughWeight ? series.weights : [] },
+                { label: C.fat, color: t.teal, axis: bothBodySeries ? 'right' : 'left',
+                  dash: true, dots: true, gapDays: 31, points: enoughFat ? series.fat : [] },
               ],
             }}
           /> : null}
-          {!series.weights.length ? <T muted size={12}>{C.noWeights}</T> : null}
-          {!series.fat.length ? <T muted size={12}>{C.noFat}</T> : null}
+          {!enoughFat ? <T muted size={12} testID="dayTrendFatEmpty">{B.needFatTrend}</T> : null}
         </Card>
       ) : null}
 

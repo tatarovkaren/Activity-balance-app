@@ -42,6 +42,17 @@ describe('динамика веса и жира', () => {
     expect(paths[0][1]).toBe(paths[1][1]); // equal change in separate scales, not a shared y axis
   });
 
+  it('разносит серии по высоте, не сдвигая даты', () => {
+    const svg = chartSvg({ ...chart, height: 212, separateAxes: true, cursor: '2026-11-05' }, LIGHT);
+    const coords = [...svg.matchAll(/<path d="([^"]+)" fill="none" stroke="(?:#00f|#087)"/g)]
+      .map(([, d]) => [...d.matchAll(/[ML]([\d.]+),([\d.]+)/g)].map(([, x, y]) => [Number(x), Number(y)]));
+    expect(coords).toHaveLength(2);
+    expect(coords[0].map(([x]) => x)).toEqual(coords[1].map(([x]) => x));
+    expect(Math.max(...coords[0].map(([, y]) => y))).toBeLessThan(Math.min(...coords[1].map(([, y]) => y)));
+    expect(svg.match(/r="4.5"/g)).toHaveLength(2);
+    expect(nearestDate(chart, coords[0][1][0])).toBe('2026-11-05');
+  });
+
   it('сохраняет исходные значения и не подставляет замеры', () => {
     expect(valuesAt(chart, '2026-11-05').map(v => v.v)).toEqual([71.6, 18.6]);
     expect(valuesAt(chart, '2026-11-03')).toEqual([]);
