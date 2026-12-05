@@ -31,6 +31,8 @@ export interface ChartSpec {
   markLabel?: string;
   yUnit?: string;
   yRightUnit?: string;
+  /** Offset the left and right y scales vertically on a common time axis. */
+  separateAxes?: boolean;
   yStep?: number;
   zeroLine?: boolean;
   legend?: boolean;
@@ -61,7 +63,7 @@ function niceRange(vals: number[], step?: number): [number, number] {
 
 const fmtY = (v: number, f: ChartSpec['fmt']) => (Math.abs(v) >= 100 ? f.num(v, 0) : f.num(v, 1));
 
-type FrameSpec = Pick<ChartSpec, 'width' | 'height' | 'from' | 'to' | 'series' | 'legend' | 'marks' | 'markColor' | 'markLabel' | 'fontScale'>;
+type FrameSpec = Pick<ChartSpec, 'width' | 'height' | 'from' | 'to' | 'series' | 'legend' | 'marks' | 'markColor' | 'markLabel' | 'fontScale' | 'yUnit' | 'yRightUnit'>;
 
 /** Подписи легенды, разложенные по строкам: не влезает в ширину — переносится на следующую строку. */
 function legendRows(spec: FrameSpec, k: number, left: number, right: number) {
@@ -90,7 +92,7 @@ function frame(spec: FrameSpec) {
   const rows = spec.legend === false ? [] : legendRows(spec, k, pL, spec.width - pR);
   const rowH = Math.round(14 * k);
   const legendH = rows.length ? Math.round(18 * k) + (rows.length - 1) * rowH : 0;
-  const pT = 10;
+  const pT = spec.yUnit || (hasRight && spec.yRightUnit) ? Math.round(24 * k) : 10;
   const pB = Math.round(20 * k) + legendH;
   const span = Math.max(1, dayDiff(spec.from, spec.to));
   const x = (d: ISODate) => pL + (dayDiff(spec.from, d) / span) * (spec.width - pL - pR);
@@ -157,17 +159,33 @@ export function chartSvg(spec: ChartSpec, t: Palette): string {
   if (spec.zeroLine) leftVals.push(0);
   const [lo, hi] = leftVals.length ? niceRange(leftVals, spec.yStep) : [0, 1];
   const [rlo, rhi] = rightVals.length ? niceRange(rightVals) : [0, 1];
-  const yL = (v: number) => pT + (1 - (v - lo) / (hi - lo || 1)) * (H - pT - pB);
-  const yR = (v: number) => pT + (1 - (v - rlo) / (rhi - rlo || 1)) * (H - pT - pB);
+  const stacked = !!spec.separateAxes && hasRight && leftVals.length > 0;
+  const plotBottom = H - pB;
+  // Bring the bands closer without changing their data ranges or horizontal alignment.
+  const offset = stacked ? Math.round((plotBottom - pT) * 0.32) : 0;
+  const upperBottom = plotBottom - offset;
+  const lowerTop = pT + offset;
+  const yL = (v: number) => pT + (1 - (v - lo) / (hi - lo || 1)) * (upperBottom - pT);
+  const yR = (v: number) => lowerTop + (1 - (v - rlo) / (rhi - rlo || 1)) * (plotBottom - lowerTop);
   let g = '';
-  for (let k = 0; k <= 3; k++) {
-    const v = lo + (k * (hi - lo)) / 3;
+  const leftColor = spec.yUnit ? spec.series.find(s => s.axis !== 'right' && s.points.length)?.color || t.muted : t.muted;
+  const rightColor = spec.yRightUnit ? spec.series.find(s => s.axis === 'right' && s.points.length)?.color || t.muted : t.muted;
+  if (spec.yUnit)
+    g += `<text x="${pL - 5}" y="${fz(10)}" fill="${leftColor}" font-size="${fz(10)}" text-anchor="end" ${FONT}>${esc(spec.yUnit)}</text>`;
+  if (hasRight && spec.yRightUnit)
+    g += `<text x="${W - pR + 5}" y="${stacked ? lowerTop - fz(7) : fz(10)}" fill="${rightColor}" font-size="${fz(10)}" ${FONT}>${esc(spec.yRightUnit)}</text>`;
+  const gridLine = (y: string) => `<line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="${t.line}" stroke-width="1"/>`;
+  const ticks = stacked ? 2 : 3;
+  for (let i = 0; i <= ticks; i++) {
+    const v = lo + (i * (hi - lo)) / ticks;
     const gy = yL(v).toFixed(1);
-    g += `<line x1="${pL}" y1="${gy}" x2="${W - pR}" y2="${gy}" stroke="${t.line}" stroke-width="1"/>`;
-    g += `<text x="${pL - 5}" y="${+gy + fz(3)}" fill="${t.muted}" font-size="${fz(9)}" text-anchor="end" ${FONT}>${fmtY(v, spec.fmt)}</text>`;
+    g += gridLine(gy);
+    g += `<text x="${pL - 5}" y="${+gy + fz(3)}" fill="${leftColor}" font-size="${fz(9)}" text-anchor="end" ${FONT}>${fmtY(v, spec.fmt)}</text>`;
     if (hasRight) {
-      const rv = rlo + (k * (rhi - rlo)) / 3;
-      g += `<text x="${W - pR + 5}" y="${+gy + fz(3)}" fill="${t.muted}" font-size="${fz(9)}" ${FONT}>${fmtY(rv, spec.fmt)}</text>`;
+      const rv = rlo + (i * (rhi - rlo)) / ticks;
+      const ry = stacked ? yR(rv).toFixed(1) : gy;
+      if (stacked) g += `<line x1="${W - pR - 4}" y1="${ry}" x2="${W - pR}" y2="${ry}" stroke="${rightColor}" stroke-width="1"/>`;
+      g += `<text x="${W - pR + 5}" y="${+ry + fz(3)}" fill="${rightColor}" font-size="${fz(9)}" ${FONT}>${fmtY(rv, spec.fmt)}</text>`;
     }
   }
   if (spec.zeroLine && lo < 0 && hi > 0)

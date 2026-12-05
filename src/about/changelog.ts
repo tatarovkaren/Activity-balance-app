@@ -9,6 +9,13 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.56.15',
+    ru: ['В Продвинутом режиме средний вес за 7 дней помещается в одну строку.',
+      'Кнопка «Динамика веса» на вкладке «День» показывает вес и процент жира на одном графике.'],
+    en: ['In Advanced mode, the 7-day average weight fits on one line.',
+      'Weight trend on Day shows weight and body fat percentage on one chart.'],
+  },
+  {
     v: '0.56.14',
     ru: ['В кабинете куратора на широком экране отчёт клиента и график теперь рядом.',
       'На вертикальном планшете вес, баланс и отклонение от цели собраны сверху. На телефоне раскладка прежняя.'],

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { nearestDate, seriesAt, valuesAt } from './chartsvg';
+import { chartSvg, nearestDate, seriesAt, valuesAt } from './chartsvg';
+import { LIGHT } from './palette';
 
 const weights = { label: 'вес', color: '#00f', dots: true, points: [{ d: '2026-11-01', v: 72 }, { d: '2026-11-05', v: 71.6 }] };
 const trend = { label: 'тренд', color: '#fa0', dash: true, gapDays: 1e6, points: [{ d: '2026-11-01', v: 72 }, { d: '2026-11-11', v: 71 }] };
@@ -21,5 +22,41 @@ describe('ползунок графика', () => {
   it('не тянет линию через большой пропуск', () => {
     const s = { label: 'ф', color: '#000', points: [{ d: '2026-11-01', v: 1 }, { d: '2026-11-20', v: 2 }] };
     expect(seriesAt(s, '2026-11-10')).toBeNull();
+  });
+});
+
+describe('динамика веса и жира', () => {
+  const fat = { label: '% жира', color: '#087', axis: 'right' as const, dash: true, dots: true, gapDays: 31,
+    points: [{ d: '2026-11-01', v: 19 }, { d: '2026-11-05', v: 18.6 }] };
+  const chart = { ...spec, width: 215, fontScale: 1.2, series: [weights, fat], yUnit: 'кг', yRightUnit: '%',
+    fmt: { num: (v: number, n = 1) => v.toFixed(n), dm: (d: string) => d.slice(5) } };
+
+  it('показывает две шкалы и строит линии независимо', () => {
+    const svg = chartSvg(chart, LIGHT);
+    expect(svg).toContain('>кг</text>');
+    expect(svg).toContain('>%</text>');
+    expect(svg).toContain('>72.0</text>');
+    expect(svg).toContain('>19.0</text>');
+    const paths = [...svg.matchAll(/<path d="([^"]+)" fill="none" stroke="(?:#00f|#087)"/g)];
+    expect(paths).toHaveLength(2);
+    expect(paths[0][1]).toBe(paths[1][1]); // equal change in separate scales, not a shared y axis
+  });
+
+  it.each([[1, 30], [1.2, 26]])('держит компактный сдвиг кривых при масштабе %s', (fontScale, expectedGap) => {
+    const svg = chartSvg({ ...chart, height: 156, fontScale, separateAxes: true, cursor: '2026-11-05' }, LIGHT);
+    const coords = [...svg.matchAll(/<path d="([^"]+)" fill="none" stroke="(?:#00f|#087)"/g)]
+      .map(([, d]) => [...d.matchAll(/[ML]([\d.]+),([\d.]+)/g)].map(([, x, y]) => [Number(x), Number(y)]));
+    expect(coords).toHaveLength(2);
+    expect(coords[0].map(([x]) => x)).toEqual(coords[1].map(([x]) => x));
+    for (let i = 0; i < coords[0].length; i++) expect(coords[1][i][1] - coords[0][i][1]).toBeCloseTo(expectedGap, 1);
+    expect(svg.match(/r="4.5"/g)).toHaveLength(2);
+    expect(nearestDate(chart, coords[0][1][0])).toBe('2026-11-05');
+  });
+
+  it('сохраняет исходные значения и не подставляет замеры', () => {
+    expect(valuesAt(chart, '2026-11-05').map(v => v.v)).toEqual([71.6, 18.6]);
+    expect(valuesAt(chart, '2026-11-03')).toEqual([]);
+    const withoutFat = chartSvg({ ...chart, series: [weights] }, LIGHT);
+    expect(withoutFat).not.toContain('>%</text>');
   });
 });
