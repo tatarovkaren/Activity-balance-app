@@ -5,7 +5,7 @@
 import { clampWorkoutGoal } from '../core/workouts';
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
-import { addMonthsClamped, shiftDate, todayISO, type ISODate } from '../core/dates';
+import { addMonthsClamped, todayISO, type ISODate } from '../core/dates';
 import { compactEntry, mergeDays } from '../core/merge';
 import { DEFAULT_PROFILE, type DayEntry, type DayMap, type KeepMap, type PhotoMeal, type Plan, type Profile } from '../core/types';
 import type { HandProfile } from '../core/photo/estimate';
@@ -504,11 +504,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           });
         })
         .catch(() => {});
-      // комментарии куратора к дням (миграция 0006)
-      const commentStart = Object.keys(snap.days).reduce((first, date) => date < first ? date : first, shiftDate(todayISO(), -60));
-      myDayComments(commentStart)
-        .then((curatorComments) => { if (repo.current === r) setData((cur) => ({ ...cur, curatorComments })); })
-        .catch(() => {});
       // предложение со скидкой после ведения (миграция 0004; нет таблицы — пропускаем)
       myReferralOffer()
         .then((offer) => { if (repo.current === r && offer) setData((cur) => ({ ...cur, offer: cur.offer?.acceptedAt ? cur.offer : offer })); })
@@ -540,6 +535,29 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       timer.current = null;
     };
   }, [ready, session.mode, session.userId, pull]);
+
+  // Отчёт может быть за произвольную прошлую дату. Обновляем ответы отдельно
+  // от дневника, чтобы не инициировать фоновую синхронизацию других данных.
+  useEffect(() => {
+    if (!ready || session.mode !== 'cloud' || session.role !== 'client') return;
+    const r = repo.current;
+    if (!r) return;
+    let active = true;
+    let pending = false;
+    const refresh = async () => {
+      if (pending || !active || signingOut.current) return;
+      pending = true;
+      try {
+        const curatorComments = await myDayComments('0001-01-01');
+        if (active && repo.current === r && !signingOut.current) setData(cur => ({ ...cur, curatorComments }));
+      } catch { /* сохраняем ответы в памяти, пока облако недоступно */ }
+      finally { pending = false; }
+    };
+    void refresh();
+    const resume = AppState.addEventListener('change', st => { if (st === 'active') void refresh(); });
+    const interval = setInterval(() => { if (AppState.currentState === 'active') void refresh(); }, 60_000);
+    return () => { active = false; resume.remove(); clearInterval(interval); };
+  }, [ready, session.mode, session.userId, session.role]);
 
   // уход со страницы — отправить немедленно; возврат без изменений — подтянуть облако
   useEffect(() => {

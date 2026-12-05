@@ -23,6 +23,7 @@ import { LegalView, useLegalRoute } from './src/screens/Legal';
 import { HelpScreen } from './src/screens/Help';
 import { WikiScreen } from './src/screens/Wiki';
 import { OnboardingScreen } from './src/screens/Onboarding';
+import { CoachReplyScope } from './src/ui/CoachReplies';
 import { reloadApp, useUpdateAvailable } from './src/ui/update';
 
 type Tab = 'day' | 'fact' | 'charts' | 'profile' | 'hand' | 'help' | 'wiki' | 'food' | 'foodPhoto' | 'fatsecret';
@@ -107,6 +108,7 @@ function Shell() {
     setFatSecretReturn(from);
     setTab('fatsecret');
   };
+  const scrollToReply = (y: number) => scroll.current?.scrollTo({ y: y + 12, animated: true });
   const openFatSecretDay = hasFatSecret ? () => openFatSecret(sel) : undefined;
   const openFood = () => {
     setFoodMeal(null);
@@ -140,7 +142,14 @@ function Shell() {
           <OnboardingScreen />
         ) : (
           <>
-            {tab === 'day' ? data.profile.uiMode === 'chill' ? <ChillDay sel={sel} setSel={setSel} openCharts={() => setTab('charts')} openFood={openFood} openFatSecret={openFatSecretDay} /> : <DayScreen sel={sel} setSel={setSel} openFood={openFood} openFatSecret={openFatSecretDay} scrollToNutrition={y => scroll.current?.scrollTo({ y: y + 16, animated: true })} /> : null}
+            {tab === 'day' ? (
+              <>
+                {data.profile.uiMode === 'chill'
+                  ? <ChillDay sel={sel} setSel={setSel} openCharts={() => setTab('charts')} openFood={openFood} openFatSecret={openFatSecretDay} scrollToReply={scrollToReply} />
+                  : <DayScreen sel={sel} setSel={setSel} openFood={openFood} openFatSecret={openFatSecretDay} scrollToReply={scrollToReply}
+                    scrollToNutrition={y => scroll.current?.scrollTo({ y: y + 16, animated: true })} />}
+              </>
+            ) : null}
             {(tab === 'food' || tab === 'foodPhoto') && foodMeal ? (
               <View style={tab === 'foodPhoto' ? { display: 'none' } : undefined}>
                 <FoodScreen
@@ -207,12 +216,14 @@ function Shell() {
 }
 
 function Themed() {
-  const { data } = useStore();
+  const { data, session } = useStore();
   return (
     <I18nProvider pref={data.profile.lang}>
       <ThemeProvider pref={data.profile.theme} palette={data.profile.palette}>
         <TextSizeProvider size={data.profile.textSize}>
-          <Shell />
+          <CoachReplyScope key={session.mode + ':' + session.userId}>
+            <Shell />
+          </CoachReplyScope>
         </TextSizeProvider>
       </ThemeProvider>
     </I18nProvider>

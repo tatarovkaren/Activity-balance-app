@@ -1,5 +1,6 @@
 import { DiaryModeHeading } from '../ui/DiaryModeHeading';
 import { DayCuratorShortcut } from '../ui/DayCuratorShortcut';
+import { CoachReplyBanner, CoachReplyPanel } from '../ui/CoachReplies';
 import React, { useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, View, useWindowDimensions } from 'react-native';
 import { dayDiff, parseISO, shiftDate, todayISO, ageAt, type ISODate } from '../core/dates';
@@ -42,11 +43,13 @@ export function DayScreen({
   openFood,
   openFatSecret,
   scrollToNutrition,
+  scrollToReply,
 }: {
   sel: ISODate;
   setSel: (d: ISODate) => void;
   openFood: () => void;
   openFatSecret?: () => void;
+  scrollToReply?: (y: number) => void;
   scrollToNutrition?: (y: number) => void;
 }) {
   const t = useTheme();
@@ -266,6 +269,7 @@ export function DayScreen({
           </Pressable>
         </Row>
       </Row>
+      <CoachReplyBanner setSel={setSel} />
       <DayCuratorShortcut />
       <DatePicker visible={calOpen} value={sel} max={today} marked={hasEntry} scores={{ profile, days, keep }} onPick={setSel} onClose={() => setCalOpen(false)} />
 
@@ -437,6 +441,7 @@ export function DayScreen({
           </Card>
         </View>
       ) : null}
+      {adv ? <CoachReplyPanel date={sel} onScroll={scrollToReply} /> : null}
       {adv && sel === today ? <AdviceCard /> : null}
 
       {/* Замеры */}
@@ -506,20 +511,6 @@ export function DayScreen({
         </> : null}
       </Card>
 
-      {/* Комментарии куратора к этому дню */}
-      {(data.curatorComments || []).some((c) => c.date === sel) ? (
-        <Card title={D.curatorNotes} accent={t.blue}>
-          {(data.curatorComments || [])
-            .filter((c) => c.date === sel)
-            .map((c) => (
-              <T key={c.id} size={14}>
-                <T bold size={14}>{c.curatorName}: </T>
-                {c.text}
-              </T>
-            ))}
-        </Card>
-      ) : null}
-
       {/* Комментарий */}
       <Card title={D.comment.title} accent={t.violet}>
         {!adv ? <TextField multiline value={e.comment} onChange={(v) => set({ comment: v })} placeholder={D.comment.placeholder} testID="comment" /> : null}
@@ -563,7 +554,7 @@ export function DayScreen({
         </> : null}
       </Card>
 
-      {!adv ? <>{reportButtons}{reportNotice}</> : null}
+      {!adv ? <>{reportButtons}{reportNotice}<CoachReplyPanel date={sel} onScroll={scrollToReply} /></> : null}
       <Gap h={6} />
       {confirmClear ? (
         <Row>

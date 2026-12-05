@@ -9,6 +9,13 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.58.0',
+    ru: ['В Лайте и Продвинутом на вкладке «День» видны новые ответы куратора, даже к отчётам за прошлые даты.',
+      'Нажмите уведомление, чтобы прочитать ответ под отчётом за нужный день.'],
+    en: ['Day shows new coach replies in both Light and Advanced, including replies to older reports.',
+      'Tap a notification to read the reply below the report for that date.'],
+  },
+  {
     v: '0.57.0',
     ru: [
       'В Лайте вес и шаги вводятся прямо на вкладке «День», а питание, тренировка и самочувствие открываются отдельными кнопками.',

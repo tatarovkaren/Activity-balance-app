@@ -224,6 +224,13 @@ export const ru = {
     greet: (part: 'morning' | 'day' | 'evening' | 'night', name: string) =>
       `${{ morning: 'Доброе утро', day: 'Добрый день', evening: 'Добрый вечер', night: 'Доброй ночи' }[part]}, ${name}`,
     curatorNotes: 'Комментарий куратора',
+    replyInbox: {
+      title: 'Ответы куратора',
+      single: (date: string) => `Куратор ответил за ${date}`,
+      forDate: (date: string) => `К отчёту за ${date}`,
+      unread: (n: string) => `Новых ответов: ${n}`,
+      read: 'Прочитать ответ куратора',
+    },
     /** relative — вместо даты «Сегодня»/«Вчера». */
     title: (date: string, weekday: string, _relative = false) => `${date}, ${weekday}`,
     reportSent: 'Отчёт куратору отправлен',

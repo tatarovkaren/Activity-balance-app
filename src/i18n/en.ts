@@ -215,6 +215,13 @@ export const en: Dict = {
     motto: 'PROCESS · DISCIPLINE',
     greet: (part, name) => `${{ morning: 'Good morning', day: 'Good afternoon', evening: 'Good evening', night: 'Good night' }[part]}, ${name}`,
     curatorNotes: 'Coach comment',
+    replyInbox: {
+      title: 'Coach replies',
+      single: (date: string) => `Coach replied for ${date}`,
+      forDate: (date: string) => `Report for ${date}`,
+      unread: (n: string) => `New replies: ${n}`,
+      read: 'Read coach reply',
+    },
     title: (date, weekday, relative = false) => (relative ? `${date}, ${weekday}` : `${weekday}, ${date}`),
     reportSent: 'Report sent to your coach',
     calendar: {
