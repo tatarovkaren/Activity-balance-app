@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.56.16',
+    ru: ['На вкладке «День» кнопка «Кабинет куратора» показывает число непросмотренных отчётов. Откройте отчёт, чтобы отметить его просмотренным.'],
+    en: ['On Day, the Coach dashboard button shows how many reports are unread. Open a report to mark it as read.'],
+  },
+  {
     v: '0.56.15',
     ru: ['В Продвинутом режиме средний вес за 7 дней помещается в одну строку.',
       'Кнопка «Динамика веса» на вкладке «День» показывает вес и процент жира на одном графике.'],
