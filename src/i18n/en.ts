@@ -856,6 +856,7 @@ export const en: Dict = {
       chill: 'Light',
       basic: 'Basic',
       advanced: 'Advanced',
+      switchTo: (current: string, next: string) => `Current mode: ${current}. Switch to ${next}`,
       chillNote: 'Enter weight and steps directly and use short dialogs for other daily entries.',
       basicNote: 'Just the essentials: weight, steps, food, workouts and the day total. Same calculation, details hidden.',
       advancedNote: 'All metrics: burn breakdown, reliability and excluded days.',

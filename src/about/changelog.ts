@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.59.0',
+    ru: ['На вкладке «День» нажмите на плашку «Лайт ⇄» или «Продвинутый ⇄», чтобы сменить режим, не заходя в профиль. Базовый режим остаётся доступен в профиле.'],
+    en: ['Tap the Light or Advanced badge on Day to switch modes without opening Profile. Basic mode is still available in Profile.'],
+  },
+  {
     v: '0.58.1',
     ru: ['На вкладке «День» в Лайте появилась иконка календаря рядом со стрелками. Можно сразу открыть нужную дату, как в Продвинутом.'],
     en: ['Day in Light mode now has a calendar icon next to the arrows. Open any diary date directly, just as in Advanced.'],
