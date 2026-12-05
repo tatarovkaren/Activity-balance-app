@@ -1,4 +1,5 @@
 import { DayCuratorShortcut } from '../ui/DayCuratorShortcut';
+import { CoachReplyBanner, CoachReplyPanel } from '../ui/CoachReplies';
 // Простой режим: данные общие с обычным дневником, но ввод в коротких диалогах.
 // При отмене ничего не записываем. Не создаём отдельный источник данных.
 import React, { useMemo, useState } from 'react';
@@ -28,12 +29,13 @@ import { useTheme } from '../ui/theme';
 type Section = 'food' | 'activity' | 'feeling';
 type Draft = Pick<DayEntry, 'kcal' | 'protein' | 'fat' | 'carbs' | 'wellbeing' | 'comment' | 'neck' | 'waist' | 'hips' | 'chest' | 'biceps'>;
 
-export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts }: {
+export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scrollToReply }: {
   sel: ISODate;
   setSel: (day: ISODate) => void;
   openFood: () => void;
   openFatSecret?: () => void;
   openCharts?: () => void;
+  scrollToReply?: (y: number) => void;
 }) {
   const t = useTheme();
   const L = useI18n();
@@ -142,6 +144,7 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts }: {
           <Btn small title="›" onPress={() => setSel(shiftDate(sel, 1))} disabled={sel >= todayISO()} testID="chillNextDay" />
         </Row>
       </Row>
+      <CoachReplyBanner setSel={setSel} />
       <DayCuratorShortcut />
       <Card title={C.trendsTitle} accent={t.teal}>
         <T bold size={24} testID="chillCurrentWeight">{latestWeight == null ? '—' : f.num(latestWeight, 2) + ' ' + tx.common.kg}</T>
@@ -173,6 +176,7 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts }: {
       </Row>
       {reportMsg.day === sel ? <T muted size={12}>{reportMsg.text}</T> : null}
       {e.reportSentAt ? <T muted size={12}>{tx.day.reportSent}</T> : null}
+      <CoachReplyPanel date={sel} onScroll={scrollToReply} />
       {savedMismatch ? (
         <Card title={C.mismatchTitle} accent={t.amber}>
           <T color={t.amber} testID="chillKcalMismatch">{tx.day.food.mismatch(f.int(savedMismatch.kcal), f.int(savedMismatch.macro), (savedMismatch.diff > 0 ? '+' : '−') + f.int(Math.abs(savedMismatch.diff)))}</T>
