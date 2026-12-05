@@ -103,10 +103,13 @@ export function DayScreen({
   const w7 = [...Array(7)].map((_, i) => days[shiftDate(sel, -i)]?.weight).filter((x): x is number => !!x);
   const averageValue = w7.length ? kg(w7.reduce((a, b) => a + b, 0) / w7.length, 2) : null;
   const averageLabel = averageValue == null ? null : D.weight.weekAvg(averageValue);
-  // Card has 14 px padding + 1 px border per side. Borrow part of the padding on narrow screens.
-  const averageWidth = ((vitalsWidth || windowWidth - 32) - 8) / 2 - 14;
-  const averageSize = Math.min(12, Math.max(7, Math.floor(averageWidth
-    / ((averageLabel?.length || 1) * 0.54 * textScale * Math.max(1, fontScale)))));
+  // Keep the compact average readable: use the card's padding before reducing the font.
+  const averageRoom = ((vitalsWidth || windowWidth - 32) - 8) / 2 - 30;
+  const averageEm = (averageLabel?.length || 1) * 0.52 * Math.max(1, fontScale);
+  const averageTarget = Math.round(12 * textScale);
+  const averageTight = averageRoom < averageEm * averageTarget;
+  const averageWidth = Math.max(1, averageRoom + 16);
+  const averageSize = Math.max(7, Math.min(averageTarget, Math.floor(averageWidth / averageEm)));
   let weighHint = '';
   if (!e.weight) {
     let last: ISODate | null = null;
@@ -291,8 +294,9 @@ export function DayScreen({
               {D.weight.delta(dW <= 0 ? '▼' : '▲', kg(Math.abs(dW), 2))}
             </T>
           ) : null}
-          {averageLabel ? <T muted size={adv ? averageSize : 12} testID="dayWeightAverage"
-            numberOfLines={adv ? 1 : undefined} style={adv && averageSize < 12 ? { marginHorizontal: -8 } : undefined}>{averageLabel}</T> : null}
+          {averageLabel ? <T muted size={12} testID="dayWeightAverage"
+            numberOfLines={adv ? 1 : undefined} style={adv && averageTight ? { width: averageWidth, marginLeft: -8,
+              fontSize: averageSize, lineHeight: Math.round(averageSize * 1.4) } : undefined}>{averageLabel}</T> : null}
           {adv ? <DisclosureTrigger title={D.weight.trend} open={trendOpen}
             onPress={() => setTrendOpen(open => !open)} testID="dayWeightTrendToggle" /> : null}
           {weighHint ? <Note>{weighHint}</Note> : null}
