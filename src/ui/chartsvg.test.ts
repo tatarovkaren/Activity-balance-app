@@ -29,7 +29,7 @@ describe('динамика веса и жира', () => {
   const fat = { label: '% жира', color: '#087', axis: 'right' as const, dash: true, dots: true, gapDays: 31,
     points: [{ d: '2026-11-01', v: 19 }, { d: '2026-11-05', v: 18.6 }] };
   const chart = { ...spec, width: 215, fontScale: 1.2, series: [weights, fat], yUnit: 'кг', yRightUnit: '%',
-    fmt: { num: (v: number, n: number) => v.toFixed(n), dm: (d: string) => d.slice(5) } };
+    fmt: { num: (v: number, n = 1) => v.toFixed(n), dm: (d: string) => d.slice(5) } };
 
   it('показывает две шкалы и строит линии независимо', () => {
     const svg = chartSvg(chart, LIGHT);
