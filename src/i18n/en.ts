@@ -846,10 +846,10 @@ export const en: Dict = {
     title: 'Profile',
     uiMode: {
       title: 'App mode',
-      chill: 'Chill',
+      chill: 'Light',
       basic: 'Basic',
       advanced: 'Advanced',
-      chillNote: 'Five simple daily entry buttons. The same diary data is available in Basic and Advanced.',
+      chillNote: 'Enter weight and steps directly and use short dialogs for other daily entries.',
       basicNote: 'Just the essentials: weight, steps, food, workouts and the day total. Same calculation, details hidden.',
       advancedNote: 'All metrics: burn breakdown, reliability and excluded days.',
     },

@@ -323,8 +323,7 @@ function ClientDay({ c, today, cloud, curatorId, reload, reportDate, onDate, dem
   const [endChoice, setEndChoice] = useState<'ended' | 'removed'>();
   const [ending, setEnding] = useState(false);
   const [endError, setEndError] = useState<string>();
-  const [panelOverride, setPanel] = useState<'comment' | 'proposal' | null>();
-  const panel = panelOverride === undefined ? (roomy ? 'comment' : null) : panelOverride;
+  const [showProposal, setShowProposal] = useState(false);
   const [drafts, setDrafts] = useState<Record<ISODate, string>>({});
   const [loaded, setLoaded] = useState<Record<ISODate, DayComment[]>>({});
   const [saving, setSaving] = useState(false);
@@ -423,9 +422,7 @@ function ClientDay({ c, today, cloud, curatorId, reload, reportDate, onDate, dem
   );
   const commentsPanel = (
     <>
-      {e ? <DisclosureTrigger title={C.commentPh} open={panel === 'comment'} testID="curatorCommentToggle"
-          onPress={() => setPanel(panel === 'comment' ? null : 'comment')} /> : null}
-        {e && panel === 'comment' ? (
+      {e ? (
           <>
             <T muted size={12}>{R.commentDestination(f.dmy(d))}</T>
             <TextField value={comment} onChange={(value) => setDrafts(cur => ({ ...cur, [d]: value }))}
@@ -456,10 +453,10 @@ function ClientDay({ c, today, cloud, curatorId, reload, reportDate, onDate, dem
         style={twoColumns ? { flexDirection: 'row', alignItems: 'flex-start', gap: 12 } : undefined}>
         <View style={twoColumns ? { flex: 1, minWidth: 0 } : undefined}>
           <Card accent={t.amber}>
-            {!roomy ? <>{header}{commentsPanel}</> : null}
+            {!roomy ? header : null}
             {report(roomy ? 'details' : 'all')}
           </Card>
-          {twoColumns && e ? <Card>{commentsPanel}</Card> : null}
+          {(twoColumns || !roomy) && e ? <Card>{commentsPanel}</Card> : null}
         </View>
         <View style={twoColumns ? { flex: 1.2, minWidth: 0 } : undefined}>
           <Card accent={t.blue}>
@@ -484,9 +481,9 @@ function ClientDay({ c, today, cloud, curatorId, reload, reportDate, onDate, dem
       {roomy && !twoColumns && e ? <Card>{commentsPanel}</Card> : null}
 
       <Card accent={t.violet}>
-        <DisclosureTrigger title={C.proposeTitle} open={panel === 'proposal'} testID="curatorProposalToggle"
-          onPress={() => setPanel(panel === 'proposal' ? null : 'proposal')} />
-        <View style={{ display: panel === 'proposal' ? 'flex' : 'none' }}><ProposeGoal c={c} /></View>
+        <DisclosureTrigger title={C.proposeTitle} open={showProposal} testID="curatorProposalToggle"
+          onPress={() => setShowProposal(open => !open)} />
+        <View style={{ display: showProposal ? 'flex' : 'none' }}><ProposeGoal c={c} /></View>
         <CuratorAdvice id={c.id} profile={c.profile} days={c.days} />
         {onEnd ? <DisclosureTrigger title={A.manage} open={showManagement}
           onPress={() => { if (!ending) { setShowManagement(v => !v); setEndChoice(undefined); setEndError(undefined); } }}

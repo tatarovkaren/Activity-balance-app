@@ -36,7 +36,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
       ? planForecast(plan.targets, profile.goalWeightKg, r?.trendW || days[sel]?.weight || d.weight || plan.targets.weight, sel)
       : null;
   const premiumLocked = tariff === 'free';
-  const adv = useAdvanced();
+  const adv = useAdvanced(true);
   const [showExplanation, setShowExplanation] = useState(false);
 
   const [details, setDetails] = useState<'breakdown' | 'chart' | 'excluded'>();
