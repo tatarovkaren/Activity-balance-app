@@ -24,8 +24,8 @@ import { DayFoodActions } from '../ui/DayFoodActions';
 import { WorkoutFields } from '../ui/WorkoutFields';
 import { useTheme } from '../ui/theme';
 
-type Section = 'weight' | 'food' | 'activity' | 'feeling' | 'measure';
-type Draft = Pick<DayEntry, 'weight' | 'steps' | 'wellbeing' | 'comment' | 'neck' | 'waist' | 'hips' | 'chest' | 'biceps'>;
+type Section = 'food' | 'activity' | 'feeling' | 'measure';
+type Draft = Pick<DayEntry, 'wellbeing' | 'comment' | 'neck' | 'waist' | 'hips' | 'chest' | 'biceps'>;
 
 export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts }: {
   sel: ISODate;
@@ -56,6 +56,14 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts }: {
   const [active, setActive] = useState<Exclude<Section, 'food'> | null>(null);
   const [draft, setDraft] = useState<Draft>({});
   const [error, setError] = useState('');
+  const [invalidVitals, setInvalidVitals] = useState<Partial<Record<'weight' | 'steps', string>>>({});
+  const saveVital = (field: 'weight' | 'steps', value: number | undefined) => {
+    const valid = value == null || (Number.isFinite(value) && (field === 'weight'
+      ? value >= 20 && value <= 400
+      : value >= 0 && value <= 200000));
+    setInvalidVitals(current => ({ ...current, [field]: valid ? undefined : sel }));
+    if (valid) setDay(sel, { [field]: value });
+  };
   const [workoutDraft, setWorkoutDraft] = useState<Partial<DayEntry>>({});
   const downloadReport = async () => {
     const score = plan.kind === 'ok' ? scoreDay(e, sel, plan.targets, profile) : null;
@@ -95,8 +103,7 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts }: {
       return;
     }
     setDraft({
-      weight: e.weight,
-      steps: e.steps, wellbeing: e.wellbeing, comment: e.comment,
+      wellbeing: e.wellbeing, comment: e.comment,
       neck: e.neck, waist: e.waist, hips: e.hips, chest: e.chest, biceps: e.biceps,
     });
     setWorkoutDraft({});
@@ -107,14 +114,10 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts }: {
   const save = () => {
     if (!active) return;
     let patch: Partial<DayEntry>;
-    if (active === 'weight') {
-      if (draft.weight != null && (draft.weight < 20 || draft.weight > 400)) return setError(C.invalidWeight);
-      patch = { weight: draft.weight };
-    } else if (active === 'activity') {
-      if (draft.steps != null && (draft.steps < 0 || draft.steps > 200000)) return setError(C.invalidValue);
+    if (active === 'activity') {
       if (workoutSessions({ ...e, ...workoutDraft }).some(({ workoutMin }) =>
         workoutMin != null && (workoutMin < 0 || workoutMin > 1440))) return setError(C.invalidValue);
-      patch = { steps: draft.steps, ...workoutDraft };
+      patch = workoutDraft;
     } else if (active === 'measure') {
       if ([draft.neck, draft.waist, draft.hips, draft.chest, draft.biceps].some((v) => v != null && (!Number.isFinite(v) || v <= 0 || v > 300))) return setError(C.invalidMeasure);
       patch = { neck: draft.neck, waist: draft.waist, hips: draft.hips, chest: draft.chest, biceps: draft.biceps };
@@ -125,14 +128,10 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts }: {
     setDay(sel, patch);
     setActive(null);
   };
-  const activitySummary = [
-    e.steps == null ? null : f.int(e.steps) + ' ' + C.steps,
-    completedWorkouts(e).length ? tx.day.workout.sessionCount(completedWorkouts(e).length) : null,
-  ].filter(Boolean).join(' · ');
+  const workoutCount = completedWorkouts(e).length;
   const sections: { id: Section; title: string; value?: string }[] = [
-    { id: 'weight', title: C.weight, value: e.weight == null ? C.add : f.num(e.weight, 2) + ' ' + tx.common.kg },
     { id: 'food', title: C.food, value: e.kcal == null && macroKcal(e.protein, e.fat, e.carbs) == null ? C.add : f.int(e.kcal ?? Math.round(macroKcal(e.protein, e.fat, e.carbs)!)) + ' ' + tx.common.kcal },
-    { id: 'activity', title: C.activity, value: activitySummary || C.add },
+    { id: 'activity', title: tx.day.workout.title, value: workoutCount ? tx.day.workout.sessionCount(workoutCount) : C.add },
     { id: 'feeling', title: C.feeling, value: e.wellbeing == null ? C.add : e.wellbeing + '/10' },
     { id: 'measure', title: C.measure },
   ];
@@ -161,6 +160,16 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts }: {
       </Card>
       <Gap h={10} />
       <Card title={C.todaySummary}>
+        <Row key={sel} gap={8} style={{ marginBottom: 8 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <NumField label={C.weightKg} value={e.weight} digits={2} onChange={value => saveVital('weight', value)} testID="chillWeightInput" />
+            {invalidVitals.weight === sel ? <T color={t.red} size={12}>{C.invalidWeight}</T> : null}
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <NumField label={C.steps} value={e.steps} digits={0} onChange={value => saveVital('steps', value)} testID="chillStepsInput" />
+            {invalidVitals.steps === sel ? <T color={t.red} size={12}>{C.invalidValue}</T> : null}
+          </View>
+        </Row>
         {sections.filter(section => section.id !== 'measure').map(section => (
           <Row key={section.id} style={{ justifyContent: 'space-between', paddingVertical: 4 }}>
             <T>{section.title}</T>
@@ -215,11 +224,8 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts }: {
             <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center', padding: 18, borderRadius: 20, backgroundColor: t.card, borderWidth: 1, borderColor: t.line }}>
               <T size={21} bold>{active ? sections.find((s) => s.id === active)?.title : ''}</T>
               <Gap h={12} />
-              {active === 'weight' ? <NumField label={C.weightKg} value={draft.weight} digits={2} onChange={(v) => set({ weight: v })} testID="chillWeightInput" /> : null}
               {active === 'activity' ? (
                 <>
-                  <NumField label={C.steps} value={draft.steps} digits={0} onChange={(v) => set({ steps: v })} testID="chillStepsInput" />
-                  <Gap h={8} />
                   <WorkoutFields entry={{ ...e, ...workoutDraft }} pace={derived.pace}
                     onChange={(update) => setWorkoutDraft((old) => {
                       const entry = { ...e, ...old };
