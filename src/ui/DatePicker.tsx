@@ -6,7 +6,8 @@ import { Modal, Pressable, Text, View } from 'react-native';
 import Svg, { Line, Rect } from 'react-native-svg';
 import { monthCells, parseISO, type ISODate } from '../core/dates';
 import { monthDates, monthSummary, scoreDays } from '../core/dayscore';
-import type { DayMap, KeepMap, Profile } from '../core/types';
+import { completedWorkouts } from '../core/workout-sessions';
+import type { DayEntry, DayMap, KeepMap, Profile } from '../core/types';
 import { scoreColor, VERDICT_ICON } from './score';
 import { useI18n } from '../i18n';
 import { useFs, useTheme } from './theme';
@@ -21,6 +22,31 @@ export function CalendarIcon({ color, size = 16 }: { color: string; size?: numbe
       <Line x1={11} y1={1.25} x2={11} y2={4.25} stroke={color} strokeWidth={1.5} strokeLinecap="round" />
     </Svg>
   );
+}
+
+export function CalendarButton({ onPress }: { onPress: () => void }) {
+  const t = useTheme();
+  const { tx } = useI18n();
+  return <Pressable testID="openCalendar" accessibilityRole="button" accessibilityLabel={tx.day.calendar.open}
+    onPress={onPress} hitSlop={4}
+    style={({ pressed }) => ({
+      borderWidth: 1,
+      borderRadius: 12,
+      borderColor: t.line,
+      backgroundColor: t.input,
+      paddingVertical: 7,
+      paddingHorizontal: 11,
+      alignItems: 'center',
+      justifyContent: 'center',
+      opacity: pressed ? 0.75 : 1,
+    })}>
+    <CalendarIcon color={t.text} />
+  </Pressable>;
+}
+
+export function diaryDayMarked(entry?: DayEntry) {
+  return !!entry && !!(entry.weight || entry.steps || entry.kcal || entry.protein ||
+    completedWorkouts(entry).length || entry.comment || entry.photoMeals?.length);
 }
 
 interface DatePickerProps {
@@ -147,7 +173,8 @@ function OpenDatePicker({
                     disabled={future}
                     onPress={() => pick(d)}
                     style={({ pressed }) => ({
-                      width: 38,
+                      width: '100%',
+                      maxWidth: 38,
                       height: 38,
                       borderRadius: 19,
                       alignItems: 'center',

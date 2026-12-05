@@ -1,5 +1,6 @@
 import { DayCuratorShortcut } from '../ui/DayCuratorShortcut';
 import { CoachReplyBanner, CoachReplyPanel } from '../ui/CoachReplies';
+import { CalendarButton, DatePicker, diaryDayMarked } from '../ui/DatePicker';
 // Простой режим: данные общие с обычным дневником, но ввод в коротких диалогах.
 // При отмене ничего не записываем. Не создаём отдельный источник данных.
 import React, { useMemo, useState } from 'react';
@@ -49,6 +50,8 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
   const derived = useDerived(profile, days, keep, sel);
   const plan = useMemo(() => dayPlan(profile, days, keep, sel), [profile, days, keep, sel]);
   const latestWeight = weightPoints.at(-1)?.v ?? derived.weight;
+  const today = todayISO();
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [showMeasures, setShowMeasures] = useState(false);
   const [confirmReportDay, setConfirmReportDay] = useState<ISODate | null>(null);
   const [reportMsg, setReportMsg] = useState({ day: '', text: '' });
@@ -136,14 +139,17 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
   return (
     <View testID="chillDay">
       <DiaryModeHeading mode="chill" />
-      <Row style={{ justifyContent: 'space-between', marginBottom: 12 }}>
-        <T muted size={12} style={{ flexShrink: 1 }}>{f.longDate(sel)}</T>
-        <Row gap={5}>
+      <Row gap={6} style={{ justifyContent: 'space-between', marginBottom: 12, flexWrap: 'nowrap' }}>
+        <T muted size={12} style={{ flex: 1, minWidth: 0 }} testID="chillSelectedDate">{f.longDate(sel)}</T>
+        <Row gap={5} style={{ flexShrink: 0, flexWrap: 'nowrap' }}>
           <Btn small title="‹" onPress={() => setSel(shiftDate(sel, -1))} testID="chillPrevDay" />
-          {sel !== todayISO() ? <Btn small title={tx.common.today} onPress={() => setSel(todayISO())} /> : null}
-          <Btn small title="›" onPress={() => setSel(shiftDate(sel, 1))} disabled={sel >= todayISO()} testID="chillNextDay" />
+          {sel !== today ? <Btn small title={tx.common.today} onPress={() => setSel(today)} /> : null}
+          <Btn small title="›" onPress={() => setSel(shiftDate(sel, 1))} disabled={sel >= today} testID="chillNextDay" />
+          <CalendarButton onPress={() => setCalendarOpen(true)} />
         </Row>
       </Row>
+      <DatePicker visible={calendarOpen} value={sel} max={today} marked={date => diaryDayMarked(days[date])}
+        scores={{ profile, days, keep }} onPick={setSel} onClose={() => setCalendarOpen(false)} />
       <CoachReplyBanner setSel={setSel} />
       <DayCuratorShortcut />
       <Card title={C.trendsTitle} accent={t.teal}>

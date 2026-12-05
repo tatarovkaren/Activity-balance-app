@@ -21,7 +21,7 @@ import { toneColor } from '../ui/targets';
 import { ProposalCards } from './Goal';
 import { DiaryCharts } from './Charts';
 import { useAdvanced } from '../ui/mode';
-import { CalendarIcon, DatePicker } from '../ui/DatePicker';
+import { CalendarButton, DatePicker, diaryDayMarked } from '../ui/DatePicker';
 import { backupDue } from '../core/backup';
 import { dayPart, greetName } from '../core/greeting';
 import { useBackupExport } from '../ui/backup';
@@ -30,7 +30,7 @@ import { DayLabel, metricText, scoreColor, ScoreRow } from '../ui/score';
 import { AdviceCard } from './Advice';
 import { WeekStrip, WeekCount } from '../ui/week';
 import { weekWorkouts } from '../core/workouts';
-import { completedWorkouts, workoutSessionPatch, workoutSessions } from '../core/workout-sessions';
+import { workoutSessionPatch, workoutSessions } from '../core/workout-sessions';
 import { DayFoodActions } from '../ui/DayFoodActions';
 import { WorkoutFields } from '../ui/WorkoutFields';
 import { DisclosureTrigger, InfoCard, InfoDisclosure } from '../ui/DayDisclosure';
@@ -95,11 +95,7 @@ export function DayScreen({
   const compact = D.compact;
   const closeStatus = dayClosed(e, sel);
   const set = (patch: Parameters<typeof setDay>[1]) => setDay(sel, patch);
-  /** День с записями — точка в календаре. */
-  const hasEntry = (dd: ISODate) => {
-    const x = days[dd];
-    return !!x && !!(x.weight || x.steps || x.kcal || x.protein || completedWorkouts(x).length || x.comment || x.photoMeals?.length);
-  };
+
 
   // ---- вес ----
   const prevW = days[shiftDate(sel, -1)]?.weight;
@@ -247,31 +243,12 @@ export function DayScreen({
           <Btn small title="‹" onPress={() => setSel(shiftDate(sel, -1))} testID="prevDay" />
           {sel !== today ? <Btn small title={tx.common.today} onPress={() => setSel(today)} /> : null}
           <Btn small title="›" onPress={() => setSel(shiftDate(sel, 1))} disabled={sel >= today} testID="nextDay" />
-          <Pressable
-            testID="openCalendar"
-            accessibilityRole="button"
-            accessibilityLabel={D.calendar.open}
-            onPress={() => setCalOpen(true)}
-            hitSlop={4}
-            style={({ pressed }) => ({
-              borderWidth: 1,
-              borderRadius: 12,
-              borderColor: t.line,
-              backgroundColor: t.input,
-              paddingVertical: 7,
-              paddingHorizontal: 11,
-              alignItems: 'center',
-              justifyContent: 'center',
-              opacity: pressed ? 0.75 : 1,
-            })}
-          >
-            <CalendarIcon color={t.text} />
-          </Pressable>
+          <CalendarButton onPress={() => setCalOpen(true)} />
         </Row>
       </Row>
       <CoachReplyBanner setSel={setSel} />
       <DayCuratorShortcut />
-      <DatePicker visible={calOpen} value={sel} max={today} marked={hasEntry} scores={{ profile, days, keep }} onPick={setSel} onClose={() => setCalOpen(false)} />
+      <DatePicker visible={calOpen} value={sel} max={today} marked={date => diaryDayMarked(days[date])} scores={{ profile, days, keep }} onPick={setSel} onClose={() => setCalOpen(false)} />
 
       {due ? (
         <View testID="backupReminder">
