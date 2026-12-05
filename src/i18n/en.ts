@@ -507,6 +507,7 @@ export const en: Dict = {
     from: (ph) => `from ${ph}`,
     to: (ph) => `to ${ph}`,
     freeCut: 'Free plan: charts for 30 days, full history in Premium (open during the pilot).',
+    bodyTrendTitle: 'Weight and body fat',
     weightTitle: 'Weight and trend, kg',
     weight: 'weight',
     trend: 'trend without unusual days',

@@ -7,7 +7,7 @@ import { navyBodyFat } from '../core/body';
 import { normDate } from '../core/importers';
 import { useStore } from '../data/store';
 import { useDerived } from '../data/derived';
-import { Gap, Seg, T, DateField, Fields, Btn, Row } from '../ui/kit';
+import { Gap, Seg, T, DateField, Fields, Btn, Row, Card } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 import { Chart } from '../ui/Chart';
 import { useI18n } from '../i18n';
@@ -73,7 +73,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
     const excl = new Set(d.adaptive?.exclList.map((x) => x.d) || []);
     const manualOrAuto = (dd: ISODate) => !!days[dd]?.anomaly || excl.has(dd);
     const weights = range.filter((x) => days[x]?.weight).map((x) => ({ d: x, v: days[x].weight! }));
-    const fit = wls(weights.filter((p) => !manualOrAuto(p.d)).map((p) => [dayDiff(from, p.d), p.v, 1]));
+    const fit = bodyTrend ? null : wls(weights.filter((p) => !manualOrAuto(p.d)).map((p) => [dayDiff(from, p.d), p.v, 1]));
     const trend = fit && weights.length >= 3 ? [from, to].map((x) => ({ d: x, v: fit.at(dayDiff(from, x)) })) : [];
     const fat = range
       .map((x) => ({ d: x, v: navyBodyFat(profile.sex, days[x] || {}, profile.heightCm) }))
@@ -106,7 +106,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   }, [from, to, days, profile, d, bodyTrend]);
 
   const titleByMetric = { weight: C.weightTitle, energy: C.kcalTitle, trajectory: C.deficitTitle, fat: C.fatTitle, volumes: C.volumesTitle };
-  const shown = (m: Metric) => bodyTrend ? m === 'weight' || m === 'fat' : !compact || allCharts || metric === m;
+  const shown = (m: Metric) => !bodyTrend && (!compact || allCharts || metric === m);
   const volumeSeries = compact && volume !== 'all' && series.volumes.some(v => v.k === volume)
     ? series.volumes.filter(v => v.k === volume) : series.volumes;
   const activeVolume = volumeSeries.length === 1 && volume !== 'all' ? volumeSeries[0].k : 'all';
@@ -115,7 +115,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
     <T muted size={13}>{B.interactionTip}</T>
     {body ? <T muted size={13}>{body}</T> : null}
   </> : undefined;
-  const forecast = compact ? goalForecast(d.adaptive, sel, profile.goalWeightKg, days[sel]?.weight || d.weight) : null;
+  const forecast = compact && !bodyTrend ? goalForecast(d.adaptive, sel, profile.goalWeightKg, days[sel]?.weight || d.weight) : null;
   return (
     <View testID={bodyTrend ? 'dayWeightTrendCharts' : compact ? 'advancedCharts' : undefined}>
       {!bodyTrend ? <T size={22} bold>{C.title}</T> : null}
@@ -149,6 +149,27 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       </> : null}
       {freeCut ? <T muted size={12} style={{ marginTop: 6 }}>{C.freeCut}</T> : null}
       <Gap h={12} />
+
+      {bodyTrend ? (
+        <Card>
+          {series.weights.length || series.fat.length ? <Chart
+            compact height={170}
+            spec={{
+              title: C.bodyTrendTitle,
+              from, to,
+              yUnit: series.weights.length ? tx.common.kg : '%',
+              yRightUnit: series.weights.length && series.fat.length ? '%' : undefined,
+              series: [
+                { label: C.weight + ', ' + tx.common.kg, color: t.blue, dots: true, points: series.weights },
+                { label: C.fat, color: t.teal, axis: series.weights.length ? 'right' : 'left',
+                  dash: true, dots: true, gapDays: 31, points: series.fat },
+              ],
+            }}
+          /> : null}
+          {!series.weights.length ? <T muted size={12}>{C.noWeights}</T> : null}
+          {!series.fat.length ? <T muted size={12}>{C.noFat}</T> : null}
+        </Card>
+      ) : null}
 
       {shown('weight') ? (
       <InfoCard title={C.weightTitle} accent={t.blue} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.weights.length, B.weightMethod)}>

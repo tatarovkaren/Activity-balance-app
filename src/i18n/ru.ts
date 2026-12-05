@@ -528,6 +528,7 @@ export const ru = {
     from: (ph: string) => `с ${ph}`,
     to: (ph: string) => `по ${ph}`,
     freeCut: 'Бесплатный тариф: графики за 30 дней, вся история — в премиуме (в пилоте открыто).',
+    bodyTrendTitle: 'Вес и процент жира',
     weightTitle: 'Вес и тренд, кг',
     weight: 'вес',
     trend: 'тренд без необычных дней',

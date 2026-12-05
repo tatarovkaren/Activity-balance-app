@@ -61,7 +61,7 @@ function niceRange(vals: number[], step?: number): [number, number] {
 
 const fmtY = (v: number, f: ChartSpec['fmt']) => (Math.abs(v) >= 100 ? f.num(v, 0) : f.num(v, 1));
 
-type FrameSpec = Pick<ChartSpec, 'width' | 'height' | 'from' | 'to' | 'series' | 'legend' | 'marks' | 'markColor' | 'markLabel' | 'fontScale'>;
+type FrameSpec = Pick<ChartSpec, 'width' | 'height' | 'from' | 'to' | 'series' | 'legend' | 'marks' | 'markColor' | 'markLabel' | 'fontScale' | 'yUnit' | 'yRightUnit'>;
 
 /** Подписи легенды, разложенные по строкам: не влезает в ширину — переносится на следующую строку. */
 function legendRows(spec: FrameSpec, k: number, left: number, right: number) {
@@ -90,7 +90,7 @@ function frame(spec: FrameSpec) {
   const rows = spec.legend === false ? [] : legendRows(spec, k, pL, spec.width - pR);
   const rowH = Math.round(14 * k);
   const legendH = rows.length ? Math.round(18 * k) + (rows.length - 1) * rowH : 0;
-  const pT = 10;
+  const pT = spec.yUnit || (hasRight && spec.yRightUnit) ? Math.round(24 * k) : 10;
   const pB = Math.round(20 * k) + legendH;
   const span = Math.max(1, dayDiff(spec.from, spec.to));
   const x = (d: ISODate) => pL + (dayDiff(spec.from, d) / span) * (spec.width - pL - pR);
@@ -160,14 +160,20 @@ export function chartSvg(spec: ChartSpec, t: Palette): string {
   const yL = (v: number) => pT + (1 - (v - lo) / (hi - lo || 1)) * (H - pT - pB);
   const yR = (v: number) => pT + (1 - (v - rlo) / (rhi - rlo || 1)) * (H - pT - pB);
   let g = '';
+  const leftColor = spec.yUnit ? spec.series.find(s => s.axis !== 'right' && s.points.length)?.color || t.muted : t.muted;
+  const rightColor = spec.yRightUnit ? spec.series.find(s => s.axis === 'right' && s.points.length)?.color || t.muted : t.muted;
+  if (spec.yUnit)
+    g += `<text x="${pL - 5}" y="${fz(10)}" fill="${leftColor}" font-size="${fz(10)}" text-anchor="end" ${FONT}>${esc(spec.yUnit)}</text>`;
+  if (hasRight && spec.yRightUnit)
+    g += `<text x="${W - pR + 5}" y="${fz(10)}" fill="${rightColor}" font-size="${fz(10)}" ${FONT}>${esc(spec.yRightUnit)}</text>`;
   for (let k = 0; k <= 3; k++) {
     const v = lo + (k * (hi - lo)) / 3;
     const gy = yL(v).toFixed(1);
     g += `<line x1="${pL}" y1="${gy}" x2="${W - pR}" y2="${gy}" stroke="${t.line}" stroke-width="1"/>`;
-    g += `<text x="${pL - 5}" y="${+gy + fz(3)}" fill="${t.muted}" font-size="${fz(9)}" text-anchor="end" ${FONT}>${fmtY(v, spec.fmt)}</text>`;
+    g += `<text x="${pL - 5}" y="${+gy + fz(3)}" fill="${leftColor}" font-size="${fz(9)}" text-anchor="end" ${FONT}>${fmtY(v, spec.fmt)}</text>`;
     if (hasRight) {
       const rv = rlo + (k * (rhi - rlo)) / 3;
-      g += `<text x="${W - pR + 5}" y="${+gy + fz(3)}" fill="${t.muted}" font-size="${fz(9)}" ${FONT}>${fmtY(rv, spec.fmt)}</text>`;
+      g += `<text x="${W - pR + 5}" y="${+gy + fz(3)}" fill="${rightColor}" font-size="${fz(9)}" ${FONT}>${fmtY(rv, spec.fmt)}</text>`;
     }
   }
   if (spec.zeroLine && lo < 0 && hi > 0)
