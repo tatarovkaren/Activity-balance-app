@@ -20,6 +20,7 @@ import {
   myCuratorAccount,
   proposeGoal,
 } from '../data/cloud';
+import { markCuratorReportViewed } from '../data/curatorReportViews';
 import { REFERRAL, type CuratorAccount } from '../core/promo';
 import { PromoPanel, PromoSidebar, type PromoActions } from './Promo';
 import { dayPlan, GOAL_MODES, validateSetting, type DayPlan, type GoalMode } from '../core/targets';
@@ -279,7 +280,7 @@ export function CuratorScreen({ onViewChange, onOpenDiary }: {
         <View testID="curatorClientDetail">
           <Btn kind="link" title={A.back} onPress={back} testID="curatorBackToClients" />
           <Gap h={8} />
-          <ClientDay key={sel.id} c={sel} today={today} cloud={cloud} reload={reload}
+          <ClientDay key={sel.id} c={sel} today={today} cloud={cloud} curatorId={session.userId} reload={reload}
             reportDate={reportDate?.id === sel.id ? reportDate.date : undefined}
             formatSentAt={ms => sentTime.format(new Date(ms))} onEnd={canEndCoaching ? end : undefined}
             onDate={(date) => setReportDate({ id: sel.id, date })}
@@ -293,10 +294,11 @@ export function CuratorScreen({ onViewChange, onOpenDiary }: {
   );
 }
 
-function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, onDemoComment, formatSentAt, onEnd }: {
+function ClientDay({ c, today, cloud, curatorId, reload, reportDate, onDate, demoComments, onDemoComment, formatSentAt, onEnd }: {
   c: ClientRow;
   today: ISODate;
   cloud: boolean;
+  curatorId: string;
   reload: number;
   reportDate?: ISODate;
   onDate: (date: ISODate) => void;
@@ -332,6 +334,10 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
   const latest = dates[dates.length - 1] ?? today;
   const d = reportDate ?? latest;
   const e = c.days[d];
+  const sentAt = e?.reportSentAt;
+  useEffect(() => {
+    if (cloud) void markCuratorReportViewed(curatorId, c.id, d, sentAt).catch(() => {});
+  }, [cloud, curatorId, c.id, d, sentAt]);
   const historyPlan = showDynamics && e && d !== today ? dayPlan(c.profile, c.days, {}, d) : c.plan;
   const comments = cloud ? loaded[d] || [] : demoComments.filter((x) => x.date === d);
   const comment = drafts[d] || '';
