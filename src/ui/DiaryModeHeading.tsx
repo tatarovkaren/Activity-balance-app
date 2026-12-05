@@ -23,7 +23,7 @@ export function DiaryModeHeading({ mode }: { mode: 'chill' | 'advanced' }) {
       >
         <Row gap={6}>
           <T bold size={12} color="#FFFFFF">{modes[mode]}</T>
-          <T size={14} color="#FFFFFF" accessible={false}>⇄</T>
+          <T size={14} color="#FFFFFF">⇄</T>
         </Row>
       </Pressable>
     </Row>
