@@ -66,4 +66,9 @@ jobs:
           TESTERS_BOT_TOKEN: ${{ secrets.TESTERS_BOT_TOKEN }}
           TESTERS_CHAT_ID: ${{ secrets.TESTERS_CHAT_ID }}
           COUNT: ${{ inputs.count || 1 }}
-        run: node --experimental-strip-types --no-warnings scripts/release-notify.mjs --send --count "$COUNT"
+        run: |
+          args=(--send --count "$COUNT")
+          if git log -1 --format=%B | grep -Fx '[silent-tg]' >/dev/null; then
+            args+=(--silent)
+          fi
+          node --experimental-strip-types --no-warnings scripts/release-notify.mjs "${args[@]}"

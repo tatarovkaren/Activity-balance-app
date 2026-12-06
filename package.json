@@ -1,6 +1,6 @@
 {
   "name": "balans",
-  "version": "0.64.1",
+  "version": "0.64.2",
   "main": "index.ts",
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",

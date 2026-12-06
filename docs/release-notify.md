@@ -5,6 +5,7 @@
 `src/about/changelog.ts`, по-русски) и ссылку на сайт.
 
 - Workflow: `.github/workflows/release-notify.yml`; текст — `src/about/releaseMessage.ts`; отправка — `scripts/release-notify.mjs`.
+- Для тихого релиза добавьте отдельную строку `[silent-tg]` в сообщение коммита выпуска на `main`. Это отключает звук только у этого сообщения в группе. При прямом запуске скрипта аналог — `--send --silent`.
 - Если версия не менялась — ничего не шлётся. Если секреты не заданы — тоже ничего (только предупреждение в Actions).
 - Если номер в `package.json` и верхняя запись changelog не совпадают — сообщение не уходит, запуск красный.
 - Посмотреть текст у себя: `node --experimental-strip-types scripts/release-notify.mjs` (без `--send` ничего не отправляет).
