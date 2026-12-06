@@ -1,5 +1,6 @@
 import { DiaryModeHeading } from '../ui/DiaryModeHeading';
 import { DayVitalField } from '../ui/DayVitalField';
+import { reportNutritionPatch } from '../core/reportNutrition';
 import { WellbeingScale } from '../ui/WellbeingScale';
 import { DayCuratorShortcut } from '../ui/DayCuratorShortcut';
 import { CoachReplyBanner, CoachReplyPanel } from '../ui/CoachReplies';
@@ -178,7 +179,7 @@ export function DayScreen({
         setReportMsg({ date: sel, text: D.report.noCurator, ok: false });
         return;
       }
-      set({ reportSentAt: reportTimestamp() });
+      set(reportNutritionPatch(reportTimestamp(), plan));
       setReportMsg({ date: sel, text: data.curator ? D.report.sent(dm(sel), data.curator.name) : D.report.noCurator, ok: !!data.curator });
     }
   };

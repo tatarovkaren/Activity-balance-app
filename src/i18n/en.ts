@@ -1186,6 +1186,9 @@ export const en: Dict = {
       balanceMethod: 'Balance is intake minus estimated expenditure. Difference from target is intake minus the calorie target. A negative target difference means below plan, not necessarily a deficit.',
     },
     daily: {
+      targetsHidden: 'The client is not sharing nutrition data.',
+      targetsLegacy: 'No goals were saved with this report. The client can resend it for this date.',
+      targetsMissing: 'Nutrition goals were not calculated for this day.',
       lastWeight: (date: string) => `Last weigh-in · ${date}`,
       energy: 'Energy balance',
       intake: 'Eaten',

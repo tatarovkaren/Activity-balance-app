@@ -4,7 +4,8 @@
 import { shiftDate, type ISODate } from './dates';
 import type { DayEntry, DayMap, Profile, Sex } from './types';
 import { DEFAULT_PROFILE } from './types';
-import type { GoalSetting } from './targets';
+import { dayPlan, type GoalSetting } from './targets';
+import { reportNutritionPatch } from './reportNutrition';
 import { makeCode, type CuratorAccount } from './promo';
 
 function rng(seed: number) {
@@ -143,14 +144,13 @@ export function demoClients(today: ISODate, labels?: DemoLabels): DemoClient[] {
     goals?: GoalSetting[],
   ): DemoClient => {
     const days = generateDemo({ ...spec, sex, labels }, today);
+    const profile: Profile = { ...DEFAULT_PROFILE, name, sex, heightCm: h, birthDate: birth, goalWeightKg: goal, stepGoal: 10000, goals };
     const reportDate = id === 'c2' ? shiftDate(today, -2) : today;
     if ((id === 'c1' || id === 'c2') && days[reportDate]) {
-      days[reportDate].reportSentAt = Date.parse(today + 'T12:00:00Z');
+      Object.assign(days[reportDate], reportNutritionPatch(Date.parse(today + 'T12:00:00Z'),
+        dayPlan(profile, days, {}, reportDate)));
     }
-    return {
-      id, name, days,
-      profile: { ...DEFAULT_PROFILE, name, sex, heightCm: h, birthDate: birth, goalWeightKg: goal, stepGoal: 10000, goals },
-    };
+    return { id, name, days, profile };
   };
   return [
     mk('c1', names[0], 'female', 165, '1991-05-02', 60, { seed: 11, startWeight: 66.5, trueTdee: 2050, intake: 1600, days: 63 }, [{ start: shiftDate(today, -40), mode: 'deficit', pacePct: 0.75, by: 'user' }, { start: shiftDate(today, -12), mode: 'deficit', pacePct: 0.5, by: 'curator' }]),
