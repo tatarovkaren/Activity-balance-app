@@ -246,7 +246,7 @@ export function DayScreen({
           <CalendarButton onPress={() => setCalOpen(true)} />
         </Row>
       </Row>
-      <CoachReplyBanner setSel={setSel} />
+      <CoachReplyBanner />
       <DayCuratorShortcut />
       <DatePicker visible={calOpen} value={sel} max={today} marked={date => diaryDayMarked(days[date])} scores={{ profile, days, keep }} onPick={setSel} onClose={() => setCalOpen(false)} />
 
