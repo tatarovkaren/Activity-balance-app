@@ -848,6 +848,7 @@ export const en: Dict = {
     save: 'Save',
     cancel: 'Cancel',
     invalidWeight: 'Check your weight: 20–400 kg.',
+    invalidSteps: 'Check your steps: 0–200,000.',
     invalidValue: 'Check the entered values.',
     invalidFeeling: 'Enter a whole number from 1 to 10.',
   },
