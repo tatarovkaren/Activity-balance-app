@@ -3,8 +3,8 @@ import { CoachReplyBanner, CoachReplyPanel } from '../ui/CoachReplies';
 import { CalendarButton, DatePicker, diaryDayMarked } from '../ui/DatePicker';
 // Простой режим: данные общие с обычным дневником, но ввод в коротких диалогах.
 // При отмене ничего не записываем. Не создаём отдельный источник данных.
-import React, { useMemo, useState } from 'react';
-import { Modal, Platform, ScrollView, View } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import { Modal, Platform, View } from 'react-native';
 import { shiftDate, todayISO, type ISODate } from '../core/dates';
 import type { DayEntry } from '../core/types';
 import { kcalMismatch, macroKcal } from '../core/energy';
@@ -26,6 +26,7 @@ import { completedWorkouts, workoutSessionPatch, workoutSessions } from '../core
 import { DayFoodActions } from '../ui/DayFoodActions';
 import { WorkoutFields } from '../ui/WorkoutFields';
 import { useTheme } from '../ui/theme';
+import { AnchoredDataDialog, measureDialogAnchor } from '../ui/AnchoredDataDialog';
 
 type Section = 'food' | 'activity' | 'feeling';
 type Draft = Pick<DayEntry, 'kcal' | 'protein' | 'fat' | 'carbs' | 'wellbeing' | 'comment' | 'neck' | 'waist' | 'hips' | 'chest' | 'biceps'>;
@@ -56,6 +57,26 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
   const [confirmReportDay, setConfirmReportDay] = useState<ISODate | null>(null);
   const [reportMsg, setReportMsg] = useState({ day: '', text: '' });
   const [active, setActive] = useState<Section | null>(null);
+  const anchors = useRef<Partial<Record<Section, React.ElementRef<typeof View> | null>>>({});
+  const [anchor, setAnchor] = useState<Awaited<ReturnType<typeof measureDialogAnchor>>>(null);
+  const [closing, setClosing] = useState(false);
+  const opening = useRef(false);
+  const closingRef = useRef(false);
+  const afterClose = useRef<(() => void) | undefined>(undefined);
+  const close = (next?: () => void) => {
+    if (!active || closingRef.current) return;
+    closingRef.current = true;
+    afterClose.current = next;
+    setClosing(true);
+  };
+  const onClosed = () => {
+    const next = afterClose.current;
+    afterClose.current = undefined;
+    setActive(null);
+    setClosing(false);
+    closingRef.current = false;
+    next?.();
+  };
   const [draft, setDraft] = useState<Draft>({});
   const [error, setError] = useState('');
   const [invalidVitals, setInvalidVitals] = useState<Partial<Record<'weight' | 'steps', string>>>({});
@@ -98,7 +119,11 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
     setReportMsg({ day: sel, text: tx.day.report.sent(f.dm(sel), data.curator.name) });
   };
 
-  const open = (section: Section) => {
+  const open = async (section: Section) => {
+    if (active || opening.current) return;
+    opening.current = true;
+    setAnchor(await measureDialogAnchor(anchors.current[section] ?? null));
+    opening.current = false;
     setShowMeasures(false);
     setDraft({
       kcal: e.kcal, protein: e.protein, fat: e.fat, carbs: e.carbs,
@@ -111,7 +136,7 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
   };
   const set = (patch: Partial<Draft>) => setDraft((old) => ({ ...old, ...patch }));
   const save = () => {
-    if (!active) return;
+    if (!active || closingRef.current) return;
     let patch: Partial<DayEntry>;
     if (active === 'activity') {
       if (workoutSessions({ ...e, ...workoutDraft }).some(({ workoutMin }) =>
@@ -128,7 +153,7 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
       patch = { wellbeing, comment, neck, waist, hips, chest, biceps };
     }
     setDay(sel, patch);
-    setActive(null);
+    close();
   };
   const workoutCount = completedWorkouts(e).length;
   const sections: { id: Section; title: string; value?: string }[] = [
@@ -171,7 +196,9 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
         </Row>
         {sections.map(section => (
           <Row key={section.id} style={{ justifyContent: 'space-between', paddingVertical: 4 }}>
-            <Btn small title={section.title} onPress={() => open(section.id)} testID={'chill-' + section.id} />
+            <View collapsable={false} ref={node => { anchors.current[section.id] = node; }}>
+              <Btn small title={section.title} onPress={() => { void open(section.id); }} testID={'chill-' + section.id} />
+            </View>
             <T bold style={{ flexShrink: 1, textAlign: 'right', marginLeft: 5 }}>{section.value === C.add ? '—' : section.value}</T>
           </Row>
         ))}
@@ -200,18 +227,16 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
           </Card>
         </View>
       </Modal>
-      <Modal visible={active !== null} transparent animationType="fade" onRequestClose={() => setActive(null)}>
-        <View style={{ flex: 1, justifyContent: 'center', backgroundColor: '#000000AA', paddingHorizontal: 16 }}>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingVertical: 30 }}>
-            <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center', padding: 18, borderRadius: 20, backgroundColor: t.card, borderWidth: 1, borderColor: t.line }}>
-              <T size={21} bold>{active ? sections.find((s) => s.id === active)?.title : ''}</T>
+      {active ? <AnchoredDataDialog anchor={anchor} measureAnchor={() => measureDialogAnchor(anchors.current[active] ?? null)}
+        closing={closing} requestClose={() => close()} onClosed={onClosed}>
+              <T size={21} bold>{sections.find((s) => s.id === active)?.title}</T>
               <Gap h={12} />
               {active === 'food' ? (
                 <>
                   <DayFoodActions date={sel} setDate={setSel} compact
-                    openFood={() => { setActive(null); openFood(); }}
-                    openFatSecret={openFatSecret && (() => { setActive(null); openFatSecret(); })}
-                    onImported={() => setActive(null)} />
+                    openFood={() => close(openFood)}
+                    openFatSecret={openFatSecret && (() => close(openFatSecret))}
+                    onImported={() => close()} />
                   <Gap h={10} />
                   <NumField label={tx.day.food.kcal} value={draft.kcal} digits={0} onChange={kcal => set({ kcal })} />
                   <Row gap={6} style={{ marginTop: 8 }}>
@@ -259,12 +284,9 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
               <Gap h={16} />
               <Row gap={8}>
                 <Btn kind="solid" title={C.save} onPress={save} testID="chillSave" />
-                <Btn title={C.cancel} onPress={() => setActive(null)} testID="chillCancel" />
+                <Btn title={C.cancel} onPress={() => close()} testID="chillCancel" />
               </Row>
-            </View>
-          </ScrollView>
-        </View>
-      </Modal>
+      </AnchoredDataDialog> : null}
     </View>
   );
 }
