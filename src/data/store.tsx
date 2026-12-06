@@ -290,7 +290,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (pending.days.length || pending.profile) return { data, pending };
     const draft = await load<CloudDraft | null>(cloudDraftKey(userId), null);
     if (!draft) return { data, pending };
-    return { data: applyDraft(data, draft), pending: { days: Object.keys(draft.days), profile: !!draft.profile } };
+    const restored = applyDraft(data, draft);
+    // Save the restored values before exposing their pending flags. A fast reload
+    // must not push an empty cache while the working copy's debounce is still running.
+    if (!await save('data', restored)) return null;
+    return { data: restored, pending: { days: Object.keys(draft.days), profile: !!draft.profile } };
   }, []);
 
   // ---- загрузка ----
@@ -323,8 +327,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         pend = NO_PENDING;
         await remove('sync_pending');
       }
-      if (s.mode === 'cloud') ({ data: d, pending: pend } = await restoreDraft(s.userId, d, pend));
-      else pend = NO_PENDING;
+      if (s.mode === 'cloud') {
+        const restored = await restoreDraft(s.userId, d, pend);
+        if (!restored) {
+          setSync({ kind: 'offline', code: 'offlineLogout' });
+          return;
+        }
+        ({ data: d, pending: pend } = restored);
+      } else pend = NO_PENDING;
       setPending(pend);
       const had = !!d.profile && Object.keys(d.days || {}).length > 0;
       const pre = await load<PreLogin | null>('pre', null);
@@ -906,6 +916,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!u) return;
       if (session.mode === 'cloud' && session.userId === u.id) return;
       const restored = await restoreDraft(u.id, signedOutData(dataRef.current), NO_PENDING);
+      if (!restored) {
+        setSync({ kind: 'offline', code: 'offlineLogout' });
+        return;
+      }
       setLoadingCloud(true);
       setPending(restored.pending);
       setData(restored.data);
