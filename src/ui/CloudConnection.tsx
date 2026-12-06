@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { AppState, Platform, Pressable, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { supabase } from '../data/cloud';
 import { useStore } from '../data/store';
 import { useI18n } from '../i18n';
@@ -72,22 +73,31 @@ export function CloudConnectionProvider({ children }: { children: React.ReactNod
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
+const arrow = 'M7.8 29.2C5.8 20.9 12.3 13 20.5 13H30.8V9.7Q30.8 8.1 32.2 9.1L41.1 16.4Q42.2 17.3 41.1 18.2L32.2 25.4Q30.8 26.4 30.8 24.8V21H20.5C16.4 21 13.4 23.8 13.1 26.2Z';
+
 export function CloudConnectionButton({ expanded, onToggle }: { expanded: boolean; onToggle: () => void }) {
   const state = useContext(Context);
-  const t = useTheme();
   const { tx } = useI18n();
-  const color = state === 'connected' ? (t.dark ? '#8CE5AA' : '#127642')
-    : state === 'offline' ? (t.dark ? '#FF9A9A' : '#B42328') : t.muted;
-  const mark = state === 'connected' ? '✓' : state === 'offline' ? '×' : '·';
+  const linked = state === 'connected';
+  const color = linked ? '#A8F681' : '#FF827A';
+  const outline = linked ? '#1A6042' : '#8F2A40';
   return <Pressable accessibilityRole="button" accessibilityLabel={tx.connection[state]} accessibilityState={{ expanded }}
     testID="cloudConnection" onPress={onToggle} style={({ pressed }) => ({
-      minWidth: 44, minHeight: 44, borderRadius: 8, borderColor: t.line, borderWidth: 1, backgroundColor: t.card,
-      flexDirection: 'row', gap: 4, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1,
+      width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1,
     })}>
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ height: 16, gap: 2, flexDirection: 'row', alignItems: 'flex-end' }}>
-      {[6, 10, 14].map(h => <View key={h} style={{ width: 3, height: h, backgroundColor: color, borderRadius: 2 }} />)}
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={'cloudConnection-' + state}>
+      <Svg width={40} height={40} viewBox="0 0 48 48">
+        <Defs>
+          <LinearGradient id="diaryServerBlue" x1="0%" y1="0%" x2="0%" y2="100%">
+            <Stop offset="0%" stopColor="#42B3E9" />
+            <Stop offset="100%" stopColor="#215AD8" />
+          </LinearGradient>
+        </Defs>
+        <Rect width={48} height={48} rx={5.2} fill="url(#diaryServerBlue)" />
+        <Path d={arrow} fill={color} stroke={outline} strokeWidth={0.55} />
+        <Path d={arrow} fill={color} stroke={outline} strokeWidth={0.55} transform="rotate(180 24 24)" />
+      </Svg>
     </View>
-    <T bold color={color} size={14} testID={'cloudConnection-' + state}>{mark}</T>
   </Pressable>;
 }
 
