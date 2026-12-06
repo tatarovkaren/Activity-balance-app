@@ -215,6 +215,11 @@ export const en: Dict = {
     motto: 'PROCESS · DISCIPLINE',
     greet: (part, name) => `${{ morning: 'Good morning', day: 'Good afternoon', evening: 'Good evening', night: 'Good night' }[part]}, ${name}`,
     curatorNotes: 'Coach comment',
+    basicMigration: {
+      title: 'Basic mode has moved to Light',
+      text: 'Your diary and goals are unchanged. For more detail, tap the Light badge on Day to switch to Advanced.',
+      done: 'Got it',
+    },
     replyInbox: {
       close: 'Close',
       otherDates: 'Replies for other dates',

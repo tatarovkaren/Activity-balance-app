@@ -93,9 +93,9 @@ export type Lang = 'ru' | 'en';
 export type LangPref = 'system' | Lang;
 export type MeasureFreq = 'week' | '2weeks' | 'month';
 export type Plan = 'free' | 'premium';
-/** Режим интерфейса: «базовый» прячет сложные показатели, расчёт одинаковый. */
+/** Режим интерфейса: Лайт или Продвинутый. Basic сохраняется в типе для чтения старых профилей. */
 export type UiMode = 'chill' | 'basic' | 'advanced';
-export const UI_MODES: UiMode[] = ['chill', 'basic', 'advanced'];
+export const UI_MODES: UiMode[] = ['chill', 'advanced'];
 
 /** Причины ручной отметки «Необычный день». «cycle» — только в женском режиме. */
 export type AnomalyReason = 'trip' | 'feast' | 'illness' | 'incomplete' | 'cycle' | 'other';
@@ -131,7 +131,7 @@ export interface Profile {
   /** Как пользователь ведёт дневник: крупы сухими/мясо сырым или в готовом виде. */
   diaryWeights: 'raw' | 'cooked';
   plan: Plan;
-  /** Базовый — для неподготовленного клиента (по умолчанию), продвинутый — все показатели. */
+  /** Лайт по умолчанию, Продвинутый показывает детали. Старый Базовый считывается как Лайт. */
   uiMode: UiMode;
   /** Компоновка для широкого экрана: независима от объёма отображаемой информации. */
   layoutMode?: LayoutMode;
@@ -159,7 +159,7 @@ export const DEFAULT_PROFILE: Profile = {
   proteinPerKg: undefined,
   diaryWeights: 'raw',
   plan: 'free',
-  uiMode: 'basic',
+  uiMode: 'chill',
 };
 
 export interface WorkoutFields {

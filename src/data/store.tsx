@@ -7,6 +7,7 @@ import React, { createContext, useCallback, useContext, useEffect, useLayoutEffe
 import { AppState, Platform } from 'react-native';
 import { addMonthsClamped, todayISO, type ISODate } from '../core/dates';
 import { compactEntry, mergeDays } from '../core/merge';
+import { mergeImportedUiMode, migrateBasicMode } from '../core/uiModeMigration';
 import { DEFAULT_PROFILE, type DayEntry, type DayMap, type KeepMap, type PhotoMeal, type Plan, type Profile } from '../core/types';
 import type { HandProfile } from '../core/photo/estimate';
 import { addPhotoMeal, editsFromMeal, removePhotoMeal, type PhotoEdit } from '../core/photo/meals';
@@ -105,6 +106,8 @@ export interface Consent {
 
 export interface AppData {
   profile: Profile;
+  /** Только локальная отметка для пояснения о переходе, не записывается в облачный профиль. */
+  basicModeMigrated?: boolean;
   days: DayMap;
   keep: KeepMap;
   hand?: HandProfile;
@@ -243,7 +246,7 @@ function applyDraft(data: AppData, draft: CloudDraft): AppData {
     if (entry) days[date] = entry;
     else delete days[date];
   }
-  return { ...data, days, profile: draft.profile ?? data.profile, keep: draft.keep ?? data.keep };
+  return migrateBasicMode({ ...data, days, profile: draft.profile ?? data.profile, keep: draft.keep ?? data.keep });
 }
 
 const Ctx = createContext<StoreApi | null>(null);
@@ -287,7 +290,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (pending.days.length || pending.profile) return { data, pending };
     const draft = await load<CloudDraft | null>(cloudDraftKey(userId), null);
     if (!draft) return { data, pending };
-    return { data: applyDraft(data, draft), pending: { days: Object.keys(draft.days), profile: !!draft.profile } };
+    const restored = applyDraft(data, draft);
+    // Save the restored values before exposing their pending flags. A fast reload
+    // must not push an empty cache while the working copy's debounce is still running.
+    if (!await save('data', restored)) return null;
+    return { data: restored, pending: { days: Object.keys(draft.days), profile: !!draft.profile } };
   }, []);
 
   // ---- загрузка ----
@@ -320,12 +327,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         pend = NO_PENDING;
         await remove('sync_pending');
       }
-      if (s.mode === 'cloud') ({ data: d, pending: pend } = await restoreDraft(s.userId, d, pend));
-      else pend = NO_PENDING;
+      if (s.mode === 'cloud') {
+        const restored = await restoreDraft(s.userId, d, pend);
+        if (!restored) {
+          setSync({ kind: 'offline', code: 'offlineLogout' });
+          return;
+        }
+        ({ data: d, pending: pend } = restored);
+      } else pend = NO_PENDING;
       setPending(pend);
       const had = !!d.profile && Object.keys(d.days || {}).length > 0;
       const pre = await load<PreLogin | null>('pre', null);
-      const base: AppData = { ...EMPTY, ...d, profile: { ...DEFAULT_PROFILE, ...(had ? { onboarded: true } : {}), ...d.profile } };
+      const base: AppData = migrateBasicMode({ ...EMPTY, ...d, profile: { ...DEFAULT_PROFILE, ...(had ? { onboarded: true } : {}), ...d.profile } });
       if (pre && sess.mode === 'none') {
         base.consent = { ...base.consent, ...pre.consent };
         if (pre.invite) base.invite = pre.invite;
@@ -482,7 +495,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           }
           let profile = keepProfile || !snap.profile ? cur.profile : { ...DEFAULT_PROFILE, ...snap.profile };
           if (profile.onboarded == null && Object.keys(snap.days).length) profile = { ...profile, onboarded: true };
-          return { ...cur, days, profile, keep: keepProfile ? cur.keep : snap.keep ?? cur.keep };
+          return migrateBasicMode({ ...cur, days, profile, keep: keepProfile ? cur.keep : snap.keep ?? cur.keep });
         });
         cloudHydrated.current = true;
         setLoadingCloud(false);
@@ -711,7 +724,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       touchDays(changed);
     },
     setProfile: (patch) => {
-      setData((cur) => ({ ...cur, profile: { ...cur.profile, ...patch } }));
+      setData((cur) => migrateBasicMode({ ...cur, profile: { ...cur.profile, ...patch } }));
       touchProfile();
     },
     setKeep: (date, keep) => {
@@ -882,7 +895,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     startLocal: async (role) => {
       const local = await load<AppData | null>('local_data', null);
-      if (local) setData((cur) => ({ ...local, consent: cur.consent, invite: cur.invite }));
+      if (local) {
+        const { consent, invite } = dataRef.current;
+        const restored = migrateBasicMode({ ...local, profile: { ...DEFAULT_PROFILE, ...local.profile }, consent, invite });
+        if (!await save('data', restored)) {
+          setSync({ kind: 'offline', code: 'offlineLogout' });
+          return;
+        }
+        setData(restored);
+      }
       setSession({ mode: 'local', userId: 'local', role });
     },
     startDemo: (role, labels) => {
@@ -903,6 +924,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!u) return;
       if (session.mode === 'cloud' && session.userId === u.id) return;
       const restored = await restoreDraft(u.id, signedOutData(dataRef.current), NO_PENDING);
+      if (!restored) {
+        setSync({ kind: 'offline', code: 'offlineLogout' });
+        return;
+      }
       setLoadingCloud(true);
       setPending(restored.pending);
       setData(restored.data);
@@ -952,7 +977,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return {
           ...cur,
           days,
-          profile: inc.profile ? { ...cur.profile, ...(inc.profile as Profile) } : cur.profile,
+          profile: inc.profile ? mergeImportedUiMode(cur.profile, inc.profile as Partial<Profile>) : cur.profile,
           keep: { ...cur.keep, ...(inc.keep || {}) },
           hand: cur.hand || inc.hand,
           refs: [...cur.refs, ...(inc.refs || []).filter((r) => !cur.refs.some((x) => x.id === r.id))],
@@ -965,7 +990,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     importReport: (r) => {
       const changed = Object.keys(r.days).filter((d) => r.days[d] !== dataRef.current.days[d]);
-      setData((cur) => ({ ...cur, days: r.days, keep: r.keep, profile: { ...cur.profile, ...r.profile } }));
+      setData((cur) => ({ ...cur, days: r.days, keep: r.keep, profile: mergeImportedUiMode(cur.profile, r.profile) }));
       touchDays(changed);
       touchProfile();
     },
