@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.63.1',
+    ru: ['Лайт и Продвинутый одинаково проверяют вес и шаги: 20–400 кг и 0–200 000 шагов. Если значение не подходит, приложение покажет подсказку и оставит прежнюю запись.'],
+    en: ['Light and Advanced now use the same limits for weight and steps: 20–400 kg and 0–200,000 steps. Invalid input shows a hint and keeps the previous entry.'],
+  },
+  {
     v: '0.63.0',
     ru: ['В Лайте и Продвинутом кнопки «Добавить еду» и «Питание» ведут в одно меню: фудтрекер, FatSecret, CSV и ручной ввод КБЖУ. FS и FS CSV стоят в один ряд.', 'В фудтрекере нажмите «Повторить» рядом с приёмом пищи, выберите прошлый приём и проверьте порции перед сохранением. Исходная запись не меняется.'],
     en: ['In Light and Advanced, Add food and the Nutrition section open the same menu for the food tracker, FatSecret, CSV and manual nutrition entry. FS and FS CSV sit side by side.', 'In the food tracker, tap Repeat next to a meal, pick a past meal and check portions before saving. The original entry stays unchanged.'],
