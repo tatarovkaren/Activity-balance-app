@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.60.0',
+    ru: ['На вкладке «День» ответ куратора теперь открывается во всплывающем окне, не меняя дату дневника. Это работает в Лайте и Продвинутом.'],
+    en: ['On Day, coach replies open in a pop-up without changing the diary date. Available in Light and Advanced.'],
+  },
+  {
     v: '0.59.0',
     ru: ['На вкладке «День» нажмите на плашку «Лайт ⇄» или «Продвинутый ⇄», чтобы сменить режим, не заходя в профиль. Базовый режим остаётся доступен в профиле.'],
     en: ['Tap the Light or Advanced badge on Day to switch modes without opening Profile. Basic mode is still available in Profile.'],
