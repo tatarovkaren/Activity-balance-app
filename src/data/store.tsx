@@ -895,7 +895,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     startLocal: async (role) => {
       const local = await load<AppData | null>('local_data', null);
-      if (local) setData((cur) => migrateBasicMode({ ...local, profile: { ...DEFAULT_PROFILE, ...local.profile }, consent: cur.consent, invite: cur.invite }));
+      if (local) {
+        const { consent, invite } = dataRef.current;
+        const restored = migrateBasicMode({ ...local, profile: { ...DEFAULT_PROFILE, ...local.profile }, consent, invite });
+        if (!await save('data', restored)) {
+          setSync({ kind: 'offline', code: 'offlineLogout' });
+          return;
+        }
+        setData(restored);
+      }
       setSession({ mode: 'local', userId: 'local', role });
     },
     startDemo: (role, labels) => {
