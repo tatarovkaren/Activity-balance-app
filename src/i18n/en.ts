@@ -74,6 +74,19 @@ export const en: Dict = {
   tabs: { day: 'Day', fact: 'Burn', charts: 'Charts', photo: 'Photo', profile: 'Profile' },
 
   update: { text: 'A new version of the app is available', btn: 'Update' },
+  connection: {
+    connected: 'Server connected',
+    offline: 'Server unavailable',
+    checking: 'Checking connection',
+    local: 'No server connection configured',
+    connectedHint: 'The server is responding. See the bottom of the screen for the status of diary sync.',
+    offlineHint: 'You can keep logging. Sync resumes when the connection returns.',
+    checkingHint: 'Checking whether the cloud diary responds.',
+    localHint: 'Data in this mode stays in this browser or on this device.',
+    saveWarningTitle: 'Could not save a copy on this device',
+    saveWarning: 'Do not close or reload this page until you retry saving or your changes sync to the cloud.',
+  },
+
   sync: {
     local: 'Data is stored on this device',
     demo: 'Demo mode: made-up data in this browser',
@@ -82,8 +95,8 @@ export const en: Dict = {
     connecting: '☁ Connecting to the cloud…',
     saved: (at) => `☁ Saved to the cloud · ${at}`,
     synced: (at) => `☁ Synced · ${at}`,
-    offlineSaved: '☁ Offline — saved on this device, will upload later',
-    offlinePull: '☁ Offline — data is on this device, will sync later',
+    offlineSaved: '☁ Cloud unavailable. Changes are waiting to sync.',
+    offlinePull: '☁ Cloud unavailable. Sync resumes when the connection returns.',
     restoreFailed: 'Could not load your account data from the cloud.',
     retry: 'Try again',
     offlineLogout: 'Pending changes could not be saved on this device. Sign out after syncing.',

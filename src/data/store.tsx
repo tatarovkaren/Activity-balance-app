@@ -33,6 +33,7 @@ import {
 import { commitFatSecretDays, refreshFatSecretDay, clearFatSecretDay, fatSecretAvailable } from './fatsecretManual';
 import { planFatSecretImport, type FatSecretDay } from '../core/fatsecretSync';
 import { load, save, clearAll, cloudDraftKey, remove } from './storage';
+import { diaryCheckpoint, readDiaryCheckpoint, type DiaryCache, type PendingSync } from './diaryCache';
 import {
   clientEndLink,
   currentUser,
@@ -165,6 +166,8 @@ interface StoreApi {
   session: Session;
   data: AppData;
   sync: SyncStatus;
+  localSaveFailed: boolean;
+  retryLocalSave: () => void;
   loadingCloud: boolean;
   leaving: boolean;
   retryCloud: () => void;
@@ -222,11 +225,6 @@ interface StoreApi {
   importReport: (r: { days: DayMap; keep: KeepMap; profile: Partial<Profile> }) => void;
 }
 
-interface PendingSync {
-  days: ISODate[];
-  profile: boolean;
-}
-
 interface CloudDraft {
   days: Record<ISODate, DayEntry | null>;
   profile?: Profile;
@@ -250,6 +248,8 @@ function applyDraft(data: AppData, draft: CloudDraft): AppData {
 }
 
 const Ctx = createContext<StoreApi | null>(null);
+
+const cacheScope = (session: Session) => session.mode + ':' + session.userId;
 
 const hhmm = () => {
   const d = new Date();
@@ -277,6 +277,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const writeCount = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dataRef = useRef(data);
+  const [localSaveFailed, setLocalSaveFailed] = useState(false);
+  const saveAttempt = useRef(0);
+  const readPending = useCallback((): PendingSync => ({
+    days: [...pendingDays.current.keys()], profile: pendingProfile.current !== 0,
+  }), []);
+  const writeCache = useCallback(async (snapshot: AppData, scope: string, pending: PendingSync) => {
+    const attempt = ++saveAttempt.current;
+    const ok = await save('data', diaryCheckpoint(snapshot, scope, pending));
+    if (attempt === saveAttempt.current) setLocalSaveFailed(!ok);
+    return ok;
+  }, []);
+  const scope = cacheScope(session);
   useLayoutEffect(() => {
     dataRef.current = data;
   }, [data]);
@@ -293,16 +305,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const restored = applyDraft(data, draft);
     // Save the restored values before exposing their pending flags. A fast reload
     // must not push an empty cache while the working copy's debounce is still running.
-    if (!await save('data', restored)) return null;
-    return { data: restored, pending: { days: Object.keys(draft.days), profile: !!draft.profile } };
-  }, []);
+    const next = { days: Object.keys(draft.days), profile: !!draft.profile };
+    if (!await writeCache(restored, 'cloud:' + userId, next)) return null;
+    return { data: restored, pending: next };
+  }, [writeCache]);
 
   // ---- загрузка ----
   useEffect(() => {
     (async () => {
       const sess = await load<Session>('session', { mode: 'none', userId: '', role: 'client' });
-      let d = await load<AppData>('data', EMPTY);
-      let pend = await load<PendingSync>('sync_pending', NO_PENDING);
+      const cached = await load<DiaryCache<AppData> | null>('data', null);
+      const legacy = await load<PendingSync>('sync_pending', NO_PENDING);
+      const checkpoint = cached ? readDiaryCheckpoint(cached, cacheScope(sess), EMPTY, legacy) : { data: EMPTY, pending: NO_PENDING };
+      let { data: d, pending: pend } = checkpoint;
       const cloud = supabase();
       const u = cloud ? await currentUser().catch(() => undefined) : null;
       let s = sess;
@@ -393,17 +408,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     save('pre', { consent: data.consent, invite: data.invite, lang: data.profile.lang, theme: data.profile.theme, textSize: data.profile.textSize } satisfies PreLogin);
   }, [ready, session.mode, data.consent, data.invite, data.profile.lang, data.profile.theme, data.profile.textSize]);
 
-  // ---- сохранение локально ----
-  useEffect(() => {
-    if (!ready || session.mode === 'none') return;
-    const id = setTimeout(() => { if (!signingOut.current) void save('data', data); }, 250);
-    return () => clearTimeout(id);
-  }, [data, ready, session.mode]);
-
-  const readPending = useCallback((): PendingSync => ({
-    days: [...pendingDays.current.keys()], profile: pendingProfile.current !== 0,
-  }), []);
-  const persistPending = useCallback(() => save('sync_pending', readPending()), [readPending]);
+  // Save every committed edit without a debounce, including its pending queue.
+  useLayoutEffect(() => {
+    if (ready && session.mode !== 'none' && !signingOut.current)
+      void writeCache(data, scope, readPending());
+  }, [data, ready, session.mode, scope, readPending, writeCache]);
 
   // ---- облако ----
   const pushNow = useCallback(function push() {
@@ -433,7 +442,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               for (const [date, sentRevision] of days) {
                 if (pendingDays.current.get(date) === sentRevision) pendingDays.current.delete(date);
               }
-              void persistPending();
+              if (owner) void writeCache(dataRef.current, 'cloud:' + owner, readPending());
             }));
           }
           if (profileRevision) {
@@ -441,7 +450,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               if (repo.current !== r) return;
               writeCount.current++;
               if (pendingProfile.current === profileRevision) pendingProfile.current = 0;
-              void persistPending();
+              if (owner) void writeCache(dataRef.current, 'cloud:' + owner, readPending());
             }));
           }
           const results = await Promise.allSettled(pendingWrites);
@@ -463,14 +472,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (pushActive.current === task) pushActive.current = null;
     });
     return task;
-  }, [persistPending]);
+  }, [readPending, writeCache]);
 
   const schedulePush = useCallback(() => {
-    persistPending();
     if (!repo.current || !cloudHydrated.current || signingOut.current) return;
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(pushNow, 1500);
-  }, [persistPending, pushNow]);
+  }, [pushNow]);
 
   const pull = useCallback(async function requestCloud() {
     const r = repo.current;
@@ -625,6 +633,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const api: StoreApi = {
     ready,
+    localSaveFailed,
+    retryLocalSave: () => { if (session.mode !== 'none') void writeCache(dataRef.current, scope, readPending()); },
     loadingCloud: session.mode === 'cloud' && loadingCloud,
     leaving,
     retryCloud: () => {
@@ -898,7 +908,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (local) {
         const { consent, invite } = dataRef.current;
         const restored = migrateBasicMode({ ...local, profile: { ...DEFAULT_PROFILE, ...local.profile }, consent, invite });
-        if (!await save('data', restored)) {
+        if (!await writeCache(restored, 'local:local', NO_PENDING)) {
           setSync({ kind: 'offline', code: 'offlineLogout' });
           return;
         }
@@ -996,7 +1006,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
   };
 
-  const value = useMemo(() => api, [ready, session, data, sync, loadingCloud, leaving]); // eslint-disable-line react-hooks/exhaustive-deps
+  const value = useMemo(() => api, [ready, session, data, sync, loadingCloud, leaving, localSaveFailed]); // eslint-disable-line react-hooks/exhaustive-deps
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

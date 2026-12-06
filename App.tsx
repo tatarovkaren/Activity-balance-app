@@ -23,6 +23,7 @@ import { LegalView, useLegalRoute } from './src/screens/Legal';
 import { HelpScreen } from './src/screens/Help';
 import { WikiScreen } from './src/screens/Wiki';
 import { OnboardingScreen } from './src/screens/Onboarding';
+import { CloudConnectionProvider } from './src/ui/CloudConnection';
 import { BasicModeNotice } from './src/ui/BasicModeNotice';
 import { CoachReplyScope } from './src/ui/CoachReplies';
 import { reloadApp, useUpdateAvailable } from './src/ui/update';
@@ -37,7 +38,7 @@ const TABS: { id: Exclude<Tab, 'hand' | 'help' | 'wiki' | 'food' | 'foodPhoto' |
 ];
 
 function Shell() {
-  const { ready, session, data, sync, loadingCloud, retryCloud, leaving, logout, setRole } = useStore();
+  const { ready, session, data, sync, loadingCloud, retryCloud, localSaveFailed, retryLocalSave, leaving, logout, setRole } = useStore();
   const t = useTheme();
   const fs = useFs();
   const { tx } = useI18n();
@@ -143,6 +144,11 @@ function Shell() {
           <OnboardingScreen />
         ) : (
           <>
+            {localSaveFailed ? <View testID="diaryLocalSaveWarning" style={{ borderWidth: 1, borderColor: t.red, borderRadius: 12, padding: 12, marginBottom: 8, gap: 6 }}>
+              <T bold color={t.red} size={14}>{tx.connection.saveWarningTitle}</T>
+              <T size={13}>{tx.connection.saveWarning}</T>
+              <Btn small title={tx.sync.retry} onPress={retryLocalSave} testID="retryDiaryLocalSave" />
+            </View> : null}
             {tab === 'day' ? (
               <>
                 {data.basicModeMigrated && data.profile.uiMode === 'chill' ? <BasicModeNotice /> : null}
@@ -223,9 +229,11 @@ function Themed() {
     <I18nProvider pref={data.profile.lang}>
       <ThemeProvider pref={data.profile.theme} palette={data.profile.palette}>
         <TextSizeProvider size={data.profile.textSize}>
-          <CoachReplyScope key={session.mode + ':' + session.userId}>
-            <Shell />
-          </CoachReplyScope>
+          <CloudConnectionProvider>
+            <CoachReplyScope key={session.mode + ':' + session.userId}>
+              <Shell />
+            </CoachReplyScope>
+          </CloudConnectionProvider>
         </TextSizeProvider>
       </ThemeProvider>
     </I18nProvider>
