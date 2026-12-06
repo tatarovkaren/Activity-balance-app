@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.64.1',
+    ru: ['В Лайте оценку самочувствия можно выбрать кнопкой от 1 до 10, как в Продвинутом.'],
+    en: ['In Light, choose your wellbeing score with the same 1–10 buttons as in Advanced.'],
+  },
+  {
     v: '0.64.0',
     ru: ['Можно включить системные пуши о новых отчётах и комментариях куратора: Профиль → Уведомления → Пуш в этом браузере. Нажатие открывает нужный отчёт или комментарий.'],
     en: ['Turn on system notifications for new reports and coach replies in Profile → Notifications → Push in this browser. Tap a notification to open the relevant report or reply.'],

@@ -1,4 +1,5 @@
 import { DayVitalField } from '../ui/DayVitalField';
+import { WellbeingScale } from '../ui/WellbeingScale';
 import { DayCuratorShortcut } from '../ui/DayCuratorShortcut';
 import { CoachReplyBanner, CoachReplyPanel } from '../ui/CoachReplies';
 import { CalendarButton, DatePicker, diaryDayMarked } from '../ui/DatePicker';
@@ -248,7 +249,7 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
               ) : null}
               {active === 'feeling' ? (
                 <>
-                  <NumField label={C.feelingScore} value={draft.wellbeing} digits={0} onChange={(v) => set({ wellbeing: v })} testID="chillFeelingInput" />
+                  <WellbeingScale label={C.feelingScore} value={draft.wellbeing} onChange={(v) => set({ wellbeing: v })} testID="lightWellbeing" />
                   <Gap h={8} />
                   <TextField label={C.comment} value={draft.comment} onChange={(v) => set({ comment: v })} multiline />
                 </>

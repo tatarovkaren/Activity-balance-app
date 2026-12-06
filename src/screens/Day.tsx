@@ -1,5 +1,6 @@
 import { DiaryModeHeading } from '../ui/DiaryModeHeading';
 import { DayVitalField } from '../ui/DayVitalField';
+import { WellbeingScale } from '../ui/WellbeingScale';
 import { DayCuratorShortcut } from '../ui/DayCuratorShortcut';
 import { CoachReplyBanner, CoachReplyPanel } from '../ui/CoachReplies';
 import React, { useMemo, useRef, useState } from 'react';
@@ -500,22 +501,7 @@ export function DayScreen({
       <Card title={D.comment.title} accent={t.violet}>
         {!adv ? <TextField multiline value={e.comment} onChange={(v) => set({ comment: v })} placeholder={D.comment.placeholder} testID="comment" /> : null}
         <Gap h={8} />
-        <T muted size={12}>{D.comment.wellbeing}</T>
-        <Row gap={6}>
-          {[...Array(10)].map((_, i) => {
-            const n = i + 1;
-            const on = e.wellbeing === n;
-            return (
-              <Pressable
-                key={n}
-                onPress={() => set({ wellbeing: on ? undefined : n })}
-                style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: on ? t.violet : t.line, backgroundColor: on ? t.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}
-              >
-                <T size={13} color={on ? t.onAccent : t.text}>{n}</T>
-              </Pressable>
-            );
-          })}
-        </Row>
+        <WellbeingScale label={D.comment.wellbeing} value={e.wellbeing} onChange={(v) => set({ wellbeing: v })} testID="dayWellbeing" />
         {adv ? <DisclosureTrigger title={compact.comment + (e.anomaly ? ' · ' + tx.common.reason[e.anomaly] : '')}
           open={commentEdit === sel} onPress={() => setCommentEdit(commentEdit === sel ? undefined : sel)}
           testID="dayCommentToggle" /> : null}
