@@ -204,7 +204,7 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
         ))}
       </Card>
       <Row gap={8} style={{ marginTop: 8 }}>
-        <Btn title={C.curatorReport} onPress={sendReport} style={{ flex: 1, minWidth: 0 }} testID="chillSendReport" />
+        <Btn kind="solid" title={C.curatorReport} onPress={sendReport} style={{ flex: 1, minWidth: 0 }} testID="chillSendReport" />
         {Platform.OS === 'web' ? <Btn title={C.downloadReport} onPress={downloadReport} style={{ flex: 1, minWidth: 0 }} testID="chillDownloadReport" /> : null}
       </Row>
       {reportMsg.day === sel ? <T muted size={12}>{reportMsg.text}</T> : null}
