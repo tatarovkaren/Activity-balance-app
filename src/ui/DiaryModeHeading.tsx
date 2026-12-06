@@ -4,6 +4,7 @@ import { CloudConnectionButton, CloudConnectionDetail } from './CloudConnection'
 import { useStore } from '../data/store';
 import { useI18n } from '../i18n';
 import { Row, T } from './kit';
+import { DIARY_MODE_FILL } from './palette';
 
 export function DiaryModeHeading({ mode }: { mode: 'chill' | 'advanced' }) {
   const { tx } = useI18n();
@@ -22,7 +23,7 @@ export function DiaryModeHeading({ mode }: { mode: 'chill' | 'advanced' }) {
             onPress={() => setProfile({ uiMode: nextMode })}
             testID="diaryModeSwitch"
             style={({ pressed }) => ({
-              backgroundColor: '#6252D1', borderRadius: 6, paddingHorizontal: 10,
+              backgroundColor: DIARY_MODE_FILL, borderRadius: 6, paddingHorizontal: 10,
               paddingVertical: 3, minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.84 : 1,
             })}
           >

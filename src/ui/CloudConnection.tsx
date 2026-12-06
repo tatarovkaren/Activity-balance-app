@@ -1,10 +1,11 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { AppState, Platform, Pressable, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Path, Rect } from 'react-native-svg';
 import { supabase } from '../data/cloud';
 import { useStore } from '../data/store';
 import { useI18n } from '../i18n';
 import { T } from './kit';
+import { DIARY_MODE_FILL } from './palette';
 import { useTheme } from './theme';
 
 type State = 'connected' | 'offline' | 'checking' | 'local';
@@ -87,13 +88,7 @@ export function CloudConnectionButton({ expanded, onToggle }: { expanded: boolea
     })}>
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={'cloudConnection-' + state}>
       <Svg width={40} height={40} viewBox="0 0 48 48">
-        <Defs>
-          <LinearGradient id="diaryServerBlue" x1="0%" y1="0%" x2="0%" y2="100%">
-            <Stop offset="0%" stopColor="#42B3E9" />
-            <Stop offset="100%" stopColor="#215AD8" />
-          </LinearGradient>
-        </Defs>
-        <Rect width={48} height={48} rx={5.2} fill="url(#diaryServerBlue)" />
+        <Rect width={48} height={48} rx={5.2} fill={DIARY_MODE_FILL} />
         <Path d={arrow} fill={color} stroke={outline} strokeWidth={0.55} />
         <Path d={arrow} fill={color} stroke={outline} strokeWidth={0.55} transform="rotate(180 24 24)" />
       </Svg>

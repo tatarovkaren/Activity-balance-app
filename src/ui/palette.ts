@@ -1,5 +1,7 @@
 // Цветовые палитры без React: их берут и экраны (через theme.tsx), и отчёт картинкой, и тесты.
 
+export const DIARY_MODE_FILL = '#6252D1';
+
 export interface Palette {
   dark: boolean;
   bg: string;
