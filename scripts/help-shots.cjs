@@ -145,6 +145,7 @@ async function main() {
     await p.waitForTimeout(300);
     // Справочник: «＋ Продукт» → поиск «кефир» → продукт в приёме
     await p.click('[data-testid=addFood]');
+    await p.click('[data-testid=openOwnFoodTracker]');
     await p.waitForTimeout(300);
     await p.fill('[data-testid=foodSearch]', lang === 'ru' ? 'кефир' : 'kefir');
     await p.waitForTimeout(200);

@@ -23,13 +23,14 @@ import { useI18n } from '../i18n';
 import { useStore } from '../data/store';
 import { Btn, Card, Gap, NumField, Row, T, TextField } from '../ui/kit';
 import { completedWorkouts, workoutSessionPatch, workoutSessions } from '../core/workout-sessions';
-import { DayAddFood, DayFoodActions } from '../ui/DayFoodActions';
+import { DayAddFood, DayFoodDialog, useDayFoodDialog } from '../ui/DayFoodDialog';
 import { WorkoutFields } from '../ui/WorkoutFields';
 import { useTheme } from '../ui/theme';
 import { AnchoredDataDialog, measureDialogAnchor } from '../ui/AnchoredDataDialog';
 
 type Section = 'food' | 'activity' | 'feeling';
-type Draft = Pick<DayEntry, 'kcal' | 'protein' | 'fat' | 'carbs' | 'wellbeing' | 'comment' | 'neck' | 'waist' | 'hips' | 'chest' | 'biceps'>;
+type DataSection = Exclude<Section, 'food'>;
+type Draft = Pick<DayEntry, 'wellbeing' | 'comment' | 'neck' | 'waist' | 'hips' | 'chest' | 'biceps'>;
 
 export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scrollToReply }: {
   sel: ISODate;
@@ -56,26 +57,22 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
   const [showMeasures, setShowMeasures] = useState(false);
   const [confirmReportDay, setConfirmReportDay] = useState<ISODate | null>(null);
   const [reportMsg, setReportMsg] = useState({ day: '', text: '' });
-  const [active, setActive] = useState<Section | null>(null);
-  const anchors = useRef<Partial<Record<Section, React.ElementRef<typeof View> | null>>>({});
+  const [active, setActive] = useState<DataSection | null>(null);
+  const anchors = useRef<Partial<Record<DataSection, React.ElementRef<typeof View> | null>>>({});
   const [anchor, setAnchor] = useState<Awaited<ReturnType<typeof measureDialogAnchor>>>(null);
   const [closing, setClosing] = useState(false);
   const opening = useRef(false);
+  const { topAnchor, nutritionAnchor, open: openFoodMenu, dialog: foodDialog } = useDayFoodDialog();
   const closingRef = useRef(false);
-  const afterClose = useRef<(() => void) | undefined>(undefined);
-  const close = (next?: () => void) => {
+  const close = () => {
     if (!active || closingRef.current) return;
     closingRef.current = true;
-    afterClose.current = next;
     setClosing(true);
   };
   const onClosed = () => {
-    const next = afterClose.current;
-    afterClose.current = undefined;
     setActive(null);
     setClosing(false);
     closingRef.current = false;
-    next?.();
   };
   const [draft, setDraft] = useState<Draft>({});
   const [error, setError] = useState('');
@@ -120,13 +117,13 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
   };
 
   const open = async (section: Section) => {
+    if (section === 'food') return openFoodMenu('nutrition');
     if (active || opening.current) return;
     opening.current = true;
     setAnchor(await measureDialogAnchor(anchors.current[section] ?? null));
     opening.current = false;
     setShowMeasures(false);
     setDraft({
-      kcal: e.kcal, protein: e.protein, fat: e.fat, carbs: e.carbs,
       wellbeing: e.wellbeing, comment: e.comment,
       neck: e.neck, waist: e.waist, hips: e.hips, chest: e.chest, biceps: e.biceps,
     });
@@ -142,10 +139,6 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
       if (workoutSessions({ ...e, ...workoutDraft }).some(({ workoutMin }) =>
         workoutMin != null && (workoutMin < 0 || workoutMin > 1440))) return setError(C.invalidValue);
       patch = workoutDraft;
-    } else if (active === 'food') {
-      const { kcal, protein, fat, carbs } = draft;
-      if ([kcal, protein, fat, carbs].some(v => v != null && (!Number.isFinite(v) || v < 0 || v > 12000))) return setError(C.invalidValue);
-      patch = { kcal, protein, fat, carbs, kcalManual: kcal === e.kcal ? e.kcalManual : kcal != null };
     } else {
       if ([draft.neck, draft.waist, draft.hips, draft.chest, draft.biceps].some((v) => v != null && (!Number.isFinite(v) || v <= 0 || v > 300))) return setError(C.invalidMeasure);
       if (draft.wellbeing != null && (!Number.isInteger(draft.wellbeing) || draft.wellbeing < 1 || draft.wellbeing > 10)) return setError(C.invalidFeeling);
@@ -177,7 +170,10 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
         scores={{ profile, days, keep }} onPick={setSel} onClose={() => setCalendarOpen(false)} />
       <CoachReplyBanner />
       <DayCuratorShortcut />
-      <DayAddFood onPress={openFood} />
+      <View ref={topAnchor} collapsable={false} style={{ alignSelf: 'flex-start', marginBottom: 8 }}>
+        <DayAddFood onPress={() => { void openFoodMenu('top'); }} />
+      </View>
+      {foodDialog ? <DayFoodDialog {...foodDialog} date={sel} setDate={setSel} openFood={openFood} openFatSecret={openFatSecret} /> : null}
       <Card title={C.trendsTitle} accent={t.teal}>
         <T bold size={24} testID="chillCurrentWeight">{latestWeight == null ? '—' : f.num(latestWeight, 2) + ' ' + tx.common.kg}</T>
         <T size={13}>{goalText(L, goalForecast(derived.adaptive, sel, profile.goalWeightKg, latestWeight))}</T>
@@ -197,7 +193,7 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
         </Row>
         {sections.map(section => (
           <Row key={section.id} style={{ justifyContent: 'space-between', paddingVertical: 4 }}>
-            <View collapsable={false} ref={node => { anchors.current[section.id] = node; }}>
+            <View collapsable={false} ref={node => { if (section.id === 'food') nutritionAnchor(node); else anchors.current[section.id] = node; }}>
               <Btn small title={section.title} onPress={() => { void open(section.id); }} testID={'chill-' + section.id} />
             </View>
             <T bold style={{ flexShrink: 1, textAlign: 'right', marginLeft: 5 }}>{section.value === C.add ? '—' : section.value}</T>
@@ -232,20 +228,6 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
         closing={closing} requestClose={() => close()} onClosed={onClosed}>
               <T size={21} bold>{sections.find((s) => s.id === active)?.title}</T>
               <Gap h={12} />
-              {active === 'food' ? (
-                <>
-                  <DayFoodActions date={sel} setDate={setSel} compact
-                    openFatSecret={openFatSecret && (() => close(openFatSecret))}
-                    onImported={() => close()} />
-                  <Gap h={10} />
-                  <NumField label={tx.day.food.kcal} value={draft.kcal} digits={0} onChange={kcal => set({ kcal })} />
-                  <Row gap={6} style={{ marginTop: 8 }}>
-                    <View style={{ flex: 1, minWidth: 0 }}><NumField label={tx.day.food.p} value={draft.protein} digits={1} onChange={protein => set({ protein })} /></View>
-                    <View style={{ flex: 1, minWidth: 0 }}><NumField label={tx.day.food.f} value={draft.fat} digits={1} onChange={fat => set({ fat })} /></View>
-                    <View style={{ flex: 1, minWidth: 0 }}><NumField label={tx.day.food.c} value={draft.carbs} digits={1} onChange={carbs => set({ carbs })} /></View>
-                  </Row>
-                </>
-              ) : null}
               {active === 'activity' ? (
                 <>
                   <WorkoutFields entry={{ ...e, ...workoutDraft }} pace={derived.pace}

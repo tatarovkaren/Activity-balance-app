@@ -31,7 +31,7 @@ import { AdviceCard } from './Advice';
 import { WeekStrip, WeekCount } from '../ui/week';
 import { weekWorkouts } from '../core/workouts';
 import { workoutSessionPatch, workoutSessions } from '../core/workout-sessions';
-import { DayAddFood, DayFoodActions } from '../ui/DayFoodActions';
+import { DayAddFood, DayFoodDialog, useDayFoodDialog } from '../ui/DayFoodDialog';
 import { WorkoutFields } from '../ui/WorkoutFields';
 import { DisclosureTrigger, InfoCard, InfoDisclosure } from '../ui/DayDisclosure';
 
@@ -77,6 +77,7 @@ export function DayScreen({
   const [confirmClear, setConfirmClear] = useState(false);
   const [reportMsg, setReportMsg] = useState<{ date: ISODate; text: string; ok: boolean }>();
   const nutritionTop = useRef(0);
+  const { topAnchor, nutritionAnchor, open: openFoodMenu, dialog: foodDialog } = useDayFoodDialog();
   const [foodEdit, setFoodEdit] = useState<ISODate>();
   const [measureEdit, setMeasureEdit] = useState<ISODate>();
   const [commentEdit, setCommentEdit] = useState<ISODate>();
@@ -248,7 +249,10 @@ export function DayScreen({
       </Row>
       <CoachReplyBanner />
       <DayCuratorShortcut />
-      <DayAddFood onPress={openFood} />
+      <View ref={topAnchor} collapsable={false} style={{ alignSelf: 'flex-start', marginBottom: 8 }}>
+        <DayAddFood onPress={() => { void openFoodMenu('top'); }} />
+      </View>
+      {foodDialog ? <DayFoodDialog {...foodDialog} date={sel} setDate={setSel} openFood={openFood} openFatSecret={openFatSecret} /> : null}
       <DatePicker visible={calOpen} value={sel} max={today} marked={date => diaryDayMarked(days[date])} scores={{ profile, days, keep }} onPick={setSel} onClose={() => setCalOpen(false)} />
 
       {due ? (
@@ -309,7 +313,9 @@ export function DayScreen({
           <T size={13}>{compact.rules}</T>
           {e.kcalManual || autoKcal != null ? <T muted size={12}>{e.kcalManual ? D.food.manual : D.food.auto}</T> : null}
         </> : undefined}>
-        <DayFoodActions date={sel} setDate={setSel} openFatSecret={openFatSecret} compact={adv} />
+        <View ref={nutritionAnchor} collapsable={false} style={{ alignSelf: 'flex-start' }}>
+          <Btn small title={tx.catalog.quickAdd} onPress={() => { void openFoodMenu('nutrition'); }} testID="advancedNutritionMenu" />
+        </View>
         <Gap h={10} />
         {adv ? (
           <>
