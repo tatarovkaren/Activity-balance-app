@@ -216,6 +216,9 @@ export const en: Dict = {
     greet: (part, name) => `${{ morning: 'Good morning', day: 'Good afternoon', evening: 'Good evening', night: 'Good night' }[part]}, ${name}`,
     curatorNotes: 'Coach comment',
     replyInbox: {
+      close: 'Close',
+      otherDates: 'Replies for other dates',
+      unavailable: 'This reply is no longer available.',
       title: 'Coach replies',
       single: (date: string) => `Coach replied for ${date}`,
       forDate: (date: string) => `Report for ${date}`,

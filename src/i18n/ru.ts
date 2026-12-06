@@ -225,6 +225,9 @@ export const ru = {
       `${{ morning: 'Доброе утро', day: 'Добрый день', evening: 'Добрый вечер', night: 'Доброй ночи' }[part]}, ${name}`,
     curatorNotes: 'Комментарий куратора',
     replyInbox: {
+      close: 'Закрыть',
+      otherDates: 'Ответы за другие даты',
+      unavailable: 'Ответ больше недоступен.',
       title: 'Ответы куратора',
       single: (date: string) => `Куратор ответил за ${date}`,
       forDate: (date: string) => `К отчёту за ${date}`,

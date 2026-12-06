@@ -150,7 +150,7 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
       </Row>
       <DatePicker visible={calendarOpen} value={sel} max={today} marked={date => diaryDayMarked(days[date])}
         scores={{ profile, days, keep }} onPick={setSel} onClose={() => setCalendarOpen(false)} />
-      <CoachReplyBanner setSel={setSel} />
+      <CoachReplyBanner />
       <DayCuratorShortcut />
       <Card title={C.trendsTitle} accent={t.teal}>
         <T bold size={24} testID="chillCurrentWeight">{latestWeight == null ? '—' : f.num(latestWeight, 2) + ' ' + tx.common.kg}</T>
