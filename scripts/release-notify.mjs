@@ -32,15 +32,16 @@ if (process.argv.includes('--send')) {
     console.error('Нет секретов TESTERS_BOT_TOKEN / TESTERS_CHAT_ID — сообщение не отправлено.');
     process.exit(1);
   }
+  const silent = process.argv.includes('--silent');
   const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: chatId, text, parse_mode: 'HTML', disable_web_page_preview: true }),
+    body: JSON.stringify({ chat_id: chatId, text, parse_mode: 'HTML', disable_web_page_preview: true, disable_notification: silent }),
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok || !body.ok) {
     console.error(`Telegram ответил ошибкой: ${res.status} ${body.description ?? ''}`);
     process.exit(1);
   }
-  console.log('\nОтправлено в группу.');
+  console.log(silent ? '\nОтправлено в группу без звука.' : '\nОтправлено в группу.');
 }

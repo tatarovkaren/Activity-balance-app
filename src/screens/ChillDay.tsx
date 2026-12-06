@@ -1,4 +1,5 @@
 import { DayVitalField } from '../ui/DayVitalField';
+import { reportNutritionPatch } from '../core/reportNutrition';
 import { WellbeingScale } from '../ui/WellbeingScale';
 import { DayCuratorShortcut } from '../ui/DayCuratorShortcut';
 import { CoachReplyBanner, CoachReplyPanel } from '../ui/CoachReplies';
@@ -106,7 +107,7 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
   const confirmReport = () => {
     if (confirmReportDay !== sel || !data.curator) return;
     setConfirmReportDay(null);
-    setDay(sel, { reportSentAt: Date.now() });
+    setDay(sel, reportNutritionPatch(Date.now(), plan));
     setReportMsg({ day: sel, text: tx.day.report.sent(f.dm(sel), data.curator.name) });
   };
 

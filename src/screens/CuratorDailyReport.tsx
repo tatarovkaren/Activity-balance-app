@@ -3,6 +3,7 @@ import { useWindowDimensions, View } from 'react-native';
 import { adaptiveTDEE, makeDayModel, type AdaptiveResult } from '../core/adaptive';
 import { type ISODate } from '../core/dates';
 import { dayKcal } from '../core/energy';
+import { getReportNutrition } from '../core/reportNutrition';
 import { dayPlan, type DayPlan } from '../core/targets';
 import type { DayEntry, DayMap, Profile } from '../core/types';
 import { useI18n } from '../i18n';
@@ -35,8 +36,9 @@ export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry
   const intake = dayKcal(entry);
   const spent = model?.(entry, date)?.total;
   const balance = spent != null && intake != null ? Math.round(intake - spent) : null;
-  const plan = todayPlan ?? dayPlan(profile, days, {}, date);
-  const target = plan.kind === 'ok' ? plan.targets : undefined;
+  const { goals: target, source: targetSource } = getReportNutrition(entry, () => todayPlan ?? dayPlan(profile, days, {}, date));
+  const goalNote = target ? undefined : targetSource === 'hidden' ? R.targetsHidden
+    : targetSource === 'legacy' && entry.reportSentAt ? R.targetsLegacy : R.targetsMissing;
   const trend = summary ? null : todayTrend === undefined ? adaptiveTDEE(date, { days, profile }, {}) : todayTrend;
   const exclusion = trend?.exclList.find((item) => item.d === date);
   const reason = exclusion?.why ?? entry.anomaly;
@@ -114,6 +116,7 @@ export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry
         <Gap h={12} />
       </> : null}
       <T size={14} bold>{tx.report.food}</T>
+      {goalNote ? <T muted size={12} testID="curatorNutritionGoalNote">{goalNote}</T> : null}
       <View testID="curatorNutritionTable">
         {!narrow ? <NutritionRow values={[R.metric, R.fact, R.target, R.delta]} header /> : null}
         {nutrition.map(({ label, fact, goal, kcal }) => {

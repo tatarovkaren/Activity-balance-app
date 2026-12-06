@@ -2,7 +2,7 @@
   "expo": {
     "name": "Activity Balance",
     "slug": "balans",
-    "version": "0.64.1",
+    "version": "0.64.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
