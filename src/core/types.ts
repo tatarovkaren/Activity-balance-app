@@ -1,7 +1,6 @@
 import type { LayoutMode } from '../ui/layout';
 import type { ISODate } from './dates';
 import type { GoalSetting } from './targets';
-import type { ReportNutrition } from './reportNutrition';
 import type { NotifyPrefs } from './notify';
 
 export type Sex = 'male' | 'female';
@@ -136,7 +135,10 @@ export interface DayEntry extends WorkoutFields {
   photoMeals?: PhotoMeal[];
   /** Отчёт дня отправлен куратору (время, мс). */
   reportSentAt?: number;
-  reportNutrition?: ReportNutrition | null;
+  reportNutrition?: {
+    sentAt: number;
+    targets: { kcal: number; protein: number; fat: number; carbs: number } | null;
+  } | null;
   /** День закрыт кнопкой «Закрыть день» (мс): итог подводится сразу, не дожидаясь 21:00. */
   closedAt?: number;
   updatedAt?: number;

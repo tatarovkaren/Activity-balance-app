@@ -212,6 +212,10 @@ export interface DayEntry extends WorkoutFields {
   photoMeals?: PhotoMeal[];
   /** Отчёт дня отправлен куратору (время, мс). */
   reportSentAt?: number;
+  reportNutrition?: {
+    sentAt: number;
+    targets: { kcal: number; protein: number; fat: number; carbs: number } | null;
+  } | null;
   /** День закрыт кнопкой «Закрыть день» (мс): итог подводится сразу, не дожидаясь 21:00. */
   closedAt?: number;
   updatedAt?: number;

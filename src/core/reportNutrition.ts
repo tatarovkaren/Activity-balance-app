@@ -1,8 +1,8 @@
 import type { DayPlan } from './targets';
 import type { DayEntry } from './types';
 
-export type NutritionGoals = { kcal: number; protein: number; fat: number; carbs: number };
-export type ReportNutrition = { sentAt: number; targets: NutritionGoals | null };
+type SavedNutrition = NonNullable<DayEntry['reportNutrition']>;
+type NutritionGoals = NonNullable<SavedNutrition['targets']>;
 
 function readGoals(value: unknown): NutritionGoals | undefined {
   if (!value || typeof value !== 'object') return undefined;
