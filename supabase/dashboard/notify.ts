@@ -135,7 +135,7 @@ interface Profile {
   /** Как пользователь ведёт дневник: крупы сухими/мясо сырым или в готовом виде. */
   diaryWeights: 'raw' | 'cooked';
   plan: Plan;
-  /** Базовый — для неподготовленного клиента (по умолчанию), продвинутый — все показатели. */
+  /** Лайт — по умолчанию, продвинутый показывает детали, базовый пока доступен в профиле. */
   uiMode: UiMode;
   /** Компоновка для широкого экрана: независима от объёма отображаемой информации. */
   layoutMode?: LayoutMode;
@@ -163,7 +163,7 @@ const DEFAULT_PROFILE: Profile = {
   proteinPerKg: undefined,
   diaryWeights: 'raw',
   plan: 'free',
-  uiMode: 'basic',
+  uiMode: 'chill',
 };
 
 interface WorkoutFields {

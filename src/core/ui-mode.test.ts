@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_PROFILE, UI_MODES } from './types';
 
 describe('interface modes', () => {
-  it('offers Chill, Basic and Advanced without changing the default', () => {
+  it('starts in Light and still offers all three modes', () => {
     expect(UI_MODES).toEqual(['chill', 'basic', 'advanced']);
-    expect(DEFAULT_PROFILE.uiMode).toBe('basic');
+    expect(DEFAULT_PROFILE.uiMode).toBe('chill');
+  });
+  it.each(UI_MODES)('keeps the saved %s mode when reading a profile', (uiMode) => {
+    const saved = { uiMode, stepGoal: 8000, proteinPerKg: 1.7 };
+    expect({ ...DEFAULT_PROFILE, ...saved }).toMatchObject(saved);
   });
   it('changes only a profile display choice, not existing diary records', () => {
     const profile = { ...DEFAULT_PROFILE, uiMode: 'chill' as const };
