@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.62.0',
+    ru: ["Новые пользователи сразу начинают в Лайте. Если был выбран Базовый, дневник откроется в Лайте без потери записей и целей. Продвинутый по-прежнему доступен.","На вкладке «День» стрелки рядом с режимом зелёные, когда сервер отвечает, и красные без связи.","Исправлено сохранение офлайн: быстрый перезапуск после ввода больше не разъединяет запись и очередь отправки. Если устройство не смогло сохранить запись, появится предупреждение."],
+    en: ["New users start in Light. If you used Basic, your diary now opens in Light with your entries and goals intact. Advanced is still available.","On Day, the arrows next to the mode badge are green when the server responds and red when it does not.","Offline diary entries are saved together with their sync status, so a quick reload does not separate them. The app warns you if device storage fails."],
+  },
+  {
     v: '0.61.0',
     ru: ['В Лайте формы питания, тренировки и самочувствия раскрываются из нажатой кнопки и сворачиваются обратно.', 'Окно ответа куратора так же открывается из плашки и возвращается в неё во всех режимах.'],
     en: ['In Light, the Food, Workout and Wellbeing forms expand from their buttons and collapse back into them.', 'The coach reply window animates from and back to its notification in every mode.'],
