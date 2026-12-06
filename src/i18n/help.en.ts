@@ -53,7 +53,7 @@ export const helpEn: typeof helpRu = {
         '"Step goal" is your daily step target, shown as a bar on the Day tab. "Workouts per week" is your weekly target (2 to 7, 3 by default).',
         'Body measurement frequency sets how often the app reminds you to measure your neck, waist (and hips).',
         '"How I log food": if you weigh grains dry and meat raw, photo estimates convert portions to raw weight.',
-        'At the top of Profile is the **app mode**: basic shows only the essentials, advanced shows every metric and fine-tuning.',
+        'You start in **Light**: enter weight and steps directly and use short forms for other entries. You can change the app mode in Profile.',
         'The **Wiki: energy balance** card has key studies on losing fat and gaining mass: short summaries, limitations and links to the original papers.',
       'The **About** card shows the version, release date and what’s new in it. "More" opens earlier changes, the tagline, documents and contacts. Mention the version when you report a problem.',
       ],
@@ -195,7 +195,7 @@ export const helpEn: typeof helpRu = {
       id: 'settings',
       title: 'Mode, language, text size, colors, theme and account',
       text: [
-        '**App mode**: basic shows weight, steps, food, workouts and the day summary; advanced adds the burn breakdown, reliability, excluded days, custom pace, protein factor and BMR formula. The calculation is the same in both.',
+        '**App mode**: Light is the default, Advanced shows more detail on Day, and Basic is still available in Profile. All modes use the same diary data.',
         'Language: Russian, English or same as system. Dates, numbers and the coach report follow your choice.',
         'Text size: normal or large. Large makes text, fields and buttons about 20% bigger if small text is hard to read.',
         'Colors: standard or color-blind friendly (blue instead of green, orange instead of red). The ✓ ≈ ▲ ▼ icons and labels are always there.',
@@ -232,8 +232,8 @@ export const helpEn: typeof helpRu = {
       a: 'Steps on a treadmill or elliptical are already part of your daily steps. Without subtracting them the workout would be counted twice. Enter the number from your tracker; if you do not have it, the app estimates steps from your usual pace.',
     },
     {
-      q: 'What is the difference between basic and advanced mode?',
-      a: 'Only what is shown on screen. The burn and target calculations are the same, and your coach sees everything. Basic is a good start without extra numbers; advanced is for when you want the burn breakdown, reliability and excluded days, and fine control over your target. Switch it at the top of Profile.',
+      q: 'Which mode should I choose?',
+      a: 'Start with Light. For more detail on Day, tap the Light badge to switch to Advanced. Tap the badge again to switch back. Your diary and goals stay the same; Basic is still available in Profile.',
     },
     {
       q: 'Why is strength training not counted by heart rate?',
