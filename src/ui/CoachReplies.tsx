@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { shiftDate, todayISO, type ISODate } from '../core/dates';
 import { load, save } from '../data/storage';
 import { useStore } from '../data/store';
@@ -9,6 +9,7 @@ import { useI18n } from '../i18n';
 import { Btn, Card, Row, T } from './kit';
 import { coachSwitchColors } from './palette';
 import { useTheme } from './theme';
+import { AnchoredDataDialog, measureDialogAnchor } from './AnchoredDataDialog';
 
 const NONE: DayComment[] = [];
 const Ctx = createContext<{
@@ -65,7 +66,8 @@ export function CoachReplyScope({ children }: { children: React.ReactNode }) {
   </Ctx.Provider>;
 }
 
-type OpenReplies = { dates: ISODate[]; date: ISODate };
+type ReplyAnchor = Awaited<ReturnType<typeof measureDialogAnchor>>;
+type OpenReplies = { dates: ISODate[]; date: ISODate; anchor: ReplyAnchor };
 
 export function CoachReplyBanner() {
   const ctx = useContext(Ctx);
@@ -73,17 +75,25 @@ export function CoachReplyBanner() {
   const copy = tx.day.replyInbox;
   const t = useTheme();
   const [opened, setOpened] = useState<OpenReplies>();
+  const banner = useRef<React.ElementRef<typeof View>>(null);
+  const launching = useRef(false);
+  const measureBanner = () => measureDialogAnchor(banner.current);
   const groups = ctx?.groups ?? [];
   const count = groups.reduce((sum, x) => sum + x.count, 0);
   const header = count === 1 ? copy.single(f.dmy(groups[0].date)) : copy.title;
 
   return <>
-    {count > 0 ? <View style={{ borderWidth: 1, borderRadius: 15, marginBottom: 12, ...coachSwitchColors(t.dark) }}>
+    {count > 0 ? <View ref={banner} collapsable={false} style={{ borderWidth: 1, borderRadius: 15, marginBottom: 12, ...coachSwitchColors(t.dark) }}>
       <Pressable testID="coachReplyBanner" accessibilityRole="button"
         accessibilityLabel={header + ', ' + copy.unread(f.int(count))}
         onPress={() => {
           const dates = groups.map(g => g.date);
-          if (dates.length) setOpened({ dates, date: dates[0] });
+          if (!dates.length || opened || launching.current) return;
+          launching.current = true;
+          void measureBanner().then(anchor => {
+            launching.current = false;
+            setOpened({ dates, date: dates[0], anchor });
+          });
         }}
         style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 8, gap: 8 }}>
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><T size={17} color={t.text}>💬</T></View>
@@ -94,57 +104,54 @@ export function CoachReplyBanner() {
         <T size={17}>›</T>
       </Pressable>
     </View> : null}
-    {opened ? <CoachReplyDialog opened={opened} onPick={date => setOpened({ ...opened, date })} onClose={() => setOpened(undefined)} /> : null}
+    {opened ? <CoachReplyDialog opened={opened} measureBanner={measureBanner}
+      onPick={date => setOpened({ ...opened, date })} onClose={() => setOpened(undefined)} /> : null}
   </>;
 }
 
-function CoachReplyDialog({ opened, onPick, onClose }: {
+function CoachReplyDialog({ opened, measureBanner, onPick, onClose }: {
   opened: OpenReplies;
+  measureBanner: () => Promise<ReplyAnchor>;
   onPick: (date: ISODate) => void;
   onClose: () => void;
 }) {
   const { tx, f } = useI18n();
-  const t = useTheme();
   const copy = tx.day.replyInbox;
   const ctx = useContext(Ctx);
   const markRead = ctx?.markRead;
   const all = ctx?.replies;
   const replies = useMemo(() => all?.filter(r => r.date === opened.date) ?? [], [all, opened.date]);
   const [visible, setVisible] = useState(false);
+  const [closing, setClosing] = useState(false);
   useEffect(() => {
-    if (!visible || !markRead || !replies.length) return;
+    if (!visible || closing || !markRead || !replies.length) return;
     const frame = requestAnimationFrame(() => { markRead(replies.map(reply => reply.id)); });
     return () => cancelAnimationFrame(frame);
-  }, [visible, markRead, replies]);
+  }, [visible, closing, markRead, replies]);
 
-  return <Modal visible transparent animationType="fade" onShow={() => setVisible(true)} onRequestClose={onClose}>
-    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#00000099', padding: 16 }}>
-      <Pressable accessible={false} importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill} onPress={onClose} />
-      <View testID="coachReplyDialog" accessibilityViewIsModal
-        style={{ width: '100%', maxWidth: 480, maxHeight: '100%', flexShrink: 1, borderRadius: 20, padding: 14, gap: 10, backgroundColor: t.card, borderWidth: 1, borderColor: t.cardBorder }}>
-        <Row gap={8} style={{ alignItems: 'center' }}>
-          <T bold size={18} style={{ flex: 1, minWidth: 0 }}>{copy.title}</T>
-          <Pressable accessibilityRole="button" accessibilityLabel={copy.close} testID="coachReplyClose" onPress={onClose}
-            style={{ width: 44, height: 44, justifyContent: 'center', alignItems: 'center' }}>
-            <T size={24}>×</T>
-          </Pressable>
-        </Row>
-        <ScrollView key={opened.date} style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ gap: 10 }}>
-          <T muted size={13} testID="coachReplyDialogDate">{copy.forDate(f.dmy(opened.date))}</T>
-          {replies.map(reply => <View key={reply.id} style={{ gap: 4 }}>
-            {reply.curatorName ? <T bold size={13}>{reply.curatorName}</T> : null}
-            <T size={15} testID="coachReplyDialogBody">{reply.text}</T>
-          </View>)}
-          {replies.length === 0 ? <T muted size={14}>{copy.unavailable}</T> : null}
-          {opened.dates.length > 1 ? <View style={{ gap: 5, marginTop: 4 }}>
-            <T muted size={12}>{copy.otherDates}</T>
-            {opened.dates.filter(date => date !== opened.date).map(date =>
-              <Btn key={date} small title={copy.forDate(f.dmy(date))} testID={'coachReplyPick-' + date} onPress={() => onPick(date)} />)}
-          </View> : null}
-        </ScrollView>
-      </View>
-    </View>
-  </Modal>;
+  const requestClose = () => setClosing(true);
+  return <AnchoredDataDialog anchor={opened.anchor} measureAnchor={measureBanner} closing={closing}
+    requestClose={requestClose} onClosed={onClose} onOpened={() => setVisible(true)}
+    testID="coachReplyDialog" contentKey={opened.date} dismissOnBackdrop
+    header={<Row gap={8} style={{ alignItems: 'center' }}>
+      <T bold size={18} style={{ flex: 1, minWidth: 0 }}>{copy.title}</T>
+      <Pressable accessibilityRole="button" accessibilityLabel={copy.close} testID="coachReplyClose" onPress={requestClose}
+        style={{ width: 44, height: 44, justifyContent: 'center', alignItems: 'center' }}>
+        <T size={24}>×</T>
+      </Pressable>
+    </Row>}>
+    <T muted size={13} testID="coachReplyDialogDate">{copy.forDate(f.dmy(opened.date))}</T>
+    {replies.map(reply => <View key={reply.id} style={{ gap: 4 }}>
+      {reply.curatorName ? <T bold size={13}>{reply.curatorName}</T> : null}
+      <T size={15} testID="coachReplyDialogBody">{reply.text}</T>
+    </View>)}
+    {replies.length === 0 ? <T muted size={14}>{copy.unavailable}</T> : null}
+    {opened.dates.length > 1 ? <View style={{ gap: 5, marginTop: 4 }}>
+      <T muted size={12}>{copy.otherDates}</T>
+      {opened.dates.filter(date => date !== opened.date).map(date =>
+        <Btn key={date} small title={copy.forDate(f.dmy(date))} testID={'coachReplyPick-' + date} onPress={() => onPick(date)} />)}
+    </View> : null}
+  </AnchoredDataDialog>;
 }
 
 export function CoachReplyPanel({ date, onScroll }: { date: ISODate; onScroll?: (y: number) => void }) {
