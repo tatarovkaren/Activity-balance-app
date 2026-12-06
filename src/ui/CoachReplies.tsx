@@ -66,6 +66,11 @@ export function CoachReplyScope({ children }: { children: React.ReactNode }) {
   </Ctx.Provider>;
 }
 
+/** Open the existing date panel so unread status changes only after the comment is displayed. */
+export function useOpenCoachReply() {
+  return useContext(Ctx)?.selectTarget;
+}
+
 type ReplyAnchor = Awaited<ReturnType<typeof measureDialogAnchor>>;
 type OpenReplies = { dates: ISODate[]; date: ISODate; anchor: ReplyAnchor };
 

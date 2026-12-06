@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { todayISO, type ISODate } from './src/core/dates';
@@ -25,7 +25,8 @@ import { WikiScreen } from './src/screens/Wiki';
 import { OnboardingScreen } from './src/screens/Onboarding';
 import { CloudConnectionProvider } from './src/ui/CloudConnection';
 import { BasicModeNotice } from './src/ui/BasicModeNotice';
-import { CoachReplyScope } from './src/ui/CoachReplies';
+import { CoachReplyScope, useOpenCoachReply } from './src/ui/CoachReplies';
+import { useCoachNotice, type ResolvedCoachNotice } from './src/ui/useCoachNotice';
 import { reloadApp, useUpdateAvailable } from './src/ui/update';
 
 type Tab = 'day' | 'fact' | 'charts' | 'profile' | 'hand' | 'help' | 'wiki' | 'food' | 'foodPhoto' | 'fatsecret';
@@ -53,14 +54,38 @@ function Shell() {
   const [foodMeal, setFoodMeal] = useState<MealSlot | null>(null);
   const [photoMeal, setPhotoMeal] = useState<MealSlot>();
   const [legal, closeLegal] = useLegalRoute();
+  const openCoachReply = useOpenCoachReply();
+  const notice = useCoachNotice(ready && !loadingCloud && !leaving && !legal && session.mode === 'cloud', session.userId);
+  const resolvedNotice = notice.target;
+  const [reportNotice, setReportNotice] = useState<Extract<ResolvedCoachNotice, { kind: 'report' }>>();
+  useEffect(() => {
+    if (!resolvedNotice || leaving || session.mode !== 'cloud') return;
+    const frame = requestAnimationFrame(() => {
+      if (resolvedNotice.kind === 'report') {
+        setReportNotice(resolvedNotice);
+        setRole('curator');
+      } else {
+        setRole('client');
+        setTab('day');
+        setSel(resolvedNotice.date);
+        openCoachReply?.(resolvedNotice.date);
+        if (Platform.OS === 'web') window.dispatchEvent(new Event('ab-refresh-coach-replies'));
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  // setRole is recreated by the store; the notice object changes only on successful resolution.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resolvedNotice, leaving, session.mode, openCoachReply]);
+
   const scroll = useRef<ScrollViewInstance>(null);
   const scrollY = useRef(0);
   const curatorBackY = useRef(0);
-  const curatorViewChange = (opened: boolean) => {
+  const curatorViewChange = useCallback((opened: boolean) => {
     if (opened) curatorBackY.current = scrollY.current;
     const y = opened ? 0 : curatorBackY.current;
     requestAnimationFrame(() => requestAnimationFrame(() => scroll.current?.scrollTo({ y, animated: false })));
-  };
+  }, []);
+  const onNoticeOpened = useCallback(() => setReportNotice(undefined), []);
   const update = useUpdateAvailable();
   // новый экран открывается сверху (иначе «Помощь» из профиля откроется посередине)
   useEffect(() => {
@@ -132,13 +157,19 @@ function Shell() {
           </View>
         </Pressable>
       ) : null}
+      {notice.error ? <View testID="coachNoticeUnavailable" style={{ padding: 12, gap: 6 }}>
+        <T>{notice.error === 'offline' ? tx.notify.noticeOffline : tx.notify.noticeUnavailable}</T>
+        {notice.error === 'offline' ? <Btn small title={tx.sync.retry} onPress={notice.retry} /> : null}
+        <Btn small title={tx.day.replyInbox.close} onPress={notice.dismiss} />
+      </View> : null}
       <ScrollView ref={scroll} onScroll={e => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={16} contentContainerStyle={{ padding: 16, paddingBottom: compactTabNav ? 16 : 112, width: '100%', maxWidth: maxW, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
         {legal ? (
           <LegalView doc={legal} onClose={closeLegal} />
         ) : session.mode === 'none' ? (
           <LoginScreen />
         ) : curator ? (
-          <CuratorScreen key={session.userId} onViewChange={curatorViewChange}
+          <CuratorScreen key={session.userId} onViewChange={curatorViewChange} noticeReport={reportNotice}
+            onNoticeOpened={onNoticeOpened}
             onOpenDiary={() => { setTab('day'); setRole('client'); }} />
         ) : onboarding ? (
           <OnboardingScreen />

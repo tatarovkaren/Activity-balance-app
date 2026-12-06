@@ -3,8 +3,8 @@
 
 import type { Lang } from './types';
 
-export type NotifyKind = 'weigh' | 'diary' | 'comment' | 'backup' | 'weekly';
-export const NOTIFY_KINDS: NotifyKind[] = ['weigh', 'diary', 'comment', 'backup', 'weekly'];
+export type NotifyKind = 'weigh' | 'diary' | 'comment' | 'report' | 'backup' | 'weekly';
+export const NOTIFY_KINDS: NotifyKind[] = ['weigh', 'diary', 'comment', 'report', 'backup', 'weekly'];
 /** У каких напоминаний пользователь выбирает время. */
 export const TIMED: NotifyKind[] = ['weigh', 'diary'];
 
@@ -12,6 +12,7 @@ export interface NotifyPrefs {
   weigh: { on: boolean; time: string };
   diary: { on: boolean; time: string };
   comment: { on: boolean };
+  report: { on: boolean };
   backup: { on: boolean };
   /** Сводка за прошлую неделю в Telegram, по понедельникам в 10:00. */
   weekly: { on: boolean };
@@ -29,6 +30,7 @@ export const DEFAULT_NOTIFY: NotifyPrefs = {
   weigh: { on: true, time: '08:00' },
   diary: { on: true, time: '21:00' },
   comment: { on: true },
+  report: { on: true },
   backup: { on: true },
   weekly: { on: true },
 };
@@ -40,6 +42,7 @@ export function withDefaults(p: Partial<NotifyPrefs> | undefined): NotifyPrefs {
     weigh: { ...DEFAULT_NOTIFY.weigh, ...p?.weigh },
     diary: { ...DEFAULT_NOTIFY.diary, ...p?.diary },
     comment: { ...DEFAULT_NOTIFY.comment, ...p?.comment },
+    report: { ...DEFAULT_NOTIFY.report, ...p?.report },
     backup: { ...DEFAULT_NOTIFY.backup, ...p?.backup },
     weekly: { ...DEFAULT_NOTIFY.weekly, ...p?.weekly },
   };

@@ -986,6 +986,8 @@ export const en: Dict = {
   },
 
   notify: {
+    noticeUnavailable: 'This notification is not available for this account.',
+    noticeOffline: 'Could not open the notification. Check your connection and try again.',
     title: 'Notifications',
     intro: 'Reminders arrive as browser push notifications and/or in Telegram. Reminders contain none of your numbers or comment texts, only a reason to open the app. The weekly summary with numbers comes to Telegram only.',
     on: 'On',
@@ -996,6 +998,7 @@ export const en: Dict = {
       comment: 'Coach comment',
       backup: 'Backup',
       weekly: 'Weekly summary',
+      report: 'New client report',
     },
     kindNote: {
       weigh: "If today's weight is not entered yet.",
@@ -1003,6 +1006,7 @@ export const en: Dict = {
       comment: 'A few minutes after your coach leaves a comment.',
       backup: 'At 12:00, at most once a week, if there was no backup for 7 days.',
       weekly: 'Telegram only, on Mondays at 10:00: weight and trend, average calories and macros, steps, actual burn, goal date forecast.',
+      report: 'Browser push for a new client report, including reports for past days.',
     },
     time: 'Time',
     timeBad: 'Use HH:MM, for example 08:30',
