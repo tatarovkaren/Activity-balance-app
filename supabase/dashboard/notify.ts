@@ -2027,7 +2027,7 @@ async function tick() {
   }
 
   // 2. Новые события. Без флага сохраняем старый путь для комментариев.
-  if (COACH_PUSH_ON || ISOLATED_PREVIEW) {
+  if (ISOLATED_PREVIEW || COACH_PUSH_ON || (await secret('coach_push_enabled')) === '1') {
     sent += await sendCoachEvents();
     await admin.from('coach_push_events').delete().lt('created_at', new Date(now.getTime() - 7 * 86400_000).toISOString());
   } else {

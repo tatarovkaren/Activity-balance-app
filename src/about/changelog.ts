@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.64.0',
+    ru: ['Можно включить системные пуши о новых отчётах и комментариях куратора: Профиль → Уведомления → Пуш в этом браузере. Нажатие открывает нужный отчёт или комментарий.'],
+    en: ['Turn on system notifications for new reports and coach replies in Profile → Notifications → Push in this browser. Tap a notification to open the relevant report or reply.'],
+  },
+  {
     v: '0.63.1',
     ru: ['Лайт и Продвинутый одинаково проверяют вес и шаги: 20–400 кг и 0–200 000 шагов. Если значение не подходит, приложение покажет подсказку и оставит прежнюю запись.'],
     en: ['Light and Advanced now use the same limits for weight and steps: 20–400 kg and 0–200,000 steps. Invalid input shows a hint and keeps the previous entry.'],
