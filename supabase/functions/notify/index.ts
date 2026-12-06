@@ -16,6 +16,7 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.119.0';
 import {
   BOT_REPLIES,
+  coachPushMessage,
   dueReminders,
   LINK_CODE_MIN,
   localParts,
@@ -55,7 +56,9 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 
 const SB_URL = Deno.env.get('SUPABASE_URL')!;
 const FN_URL = SB_URL.replace(/\/$/, '') + '/functions/v1/notify';
-const BOT = Deno.env.get('TELEGRAM_BOT_TOKEN') || '';
+const ISOLATED_PREVIEW = /^https:\/\/pnqeznuzxrzybanuhwnr\.supabase\.co\/?$/.test(SB_URL);
+const BOT = ISOLATED_PREVIEW ? '' : Deno.env.get('TELEGRAM_BOT_TOKEN') || '';
+const COACH_PUSH_ON = Deno.env.get('AB_COACH_PUSH_ENABLED') === '1';
 const SUBJECT = Deno.env.get('VAPID_SUBJECT') || 'mailto:push@activity-balance.app';
 const admin: SupabaseClient = createClient(SB_URL, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 
@@ -166,6 +169,36 @@ async function profiles(ids: string[]): Promise<Map<string, Prefs>> {
 
 // ---- по расписанию ----
 
+async function sendCoachEvents() {
+  const result = await admin.rpc('claim_coach_push_events', { batch_size: 40 });
+  if (result.error) throw result.error;
+  const events = (result.data || []) as { id: string; kind: 'report' | 'comment'; recipient_id: string }[];
+  if (!events.length) return 0;
+  const ids = [...new Set(events.map(e => e.recipient_id))];
+  const [channels, settings] = await Promise.all([channelsOf(ids), profiles(ids)]);
+  let dispatched = 0;
+  for (const { id, kind, recipient_id: owner } of events) {
+    const ch = channels.get(owner);
+    const p = settings.get(owner);
+    if (!ch || !p || !(kind === 'report' ? p.report.on : p.comment.on)) continue;
+    const copy = coachPushMessage(kind, p.lang, id);
+    const keys = ch.push.length ? await vapid() : null;
+    for (const sub of ch.push) {
+      const status = await sendWebPush(sub, copy, keys!, SUBJECT, 3600).catch(() => 'error' as const);
+      if (status === 'ok') dispatched++;
+      if (status === 'gone') await admin.from('push_subscriptions').delete().eq('endpoint', sub.endpoint).eq('user_id', owner);
+    }
+    // Keep the existing Telegram channel for coach comments; new report notices are Web Push only.
+    if (kind === 'comment' && ch.chat && BOT) {
+      const r = await tg('sendMessage', telegramPayload(ch.chat,
+        { kind, title: copy.title, body: copy.body, url: p.appUrl, tag: copy.tag }, p.lang)).catch(() => null);
+      if (r?.ok) dispatched++;
+      if (r?.status === 403) await admin.from('telegram_links').delete().eq('user_id', owner);
+    }
+  }
+  return dispatched;
+}
+
 async function tick() {
   const now = new Date();
   const ch = await channelsOf([]);
@@ -206,7 +239,11 @@ async function tick() {
     }
   }
 
-  // 2. Новые комментарии куратора (за последние сутки, ещё не отмеченные)
+  // 2. Новые события. Без флага сохраняем старый путь для комментариев.
+  if (ISOLATED_PREVIEW || COACH_PUSH_ON || (await secret('coach_push_enabled')) === '1') {
+    sent += await sendCoachEvents();
+    await admin.from('coach_push_events').delete().lt('created_at', new Date(now.getTime() - 7 * 86400_000).toISOString());
+  } else {
   const { data: cs } = await admin
     .from('day_comments')
     .select('id, client_id, curator_id, date')
@@ -230,6 +267,8 @@ async function tick() {
       await deliver(c.client_id, ch.get(c.client_id)!, message('comment', p, { curator: names.get(c.curator_id), date: c.date }), p.lang);
       sent++;
     }
+  }
+
   }
 
   // 3. Уборка

@@ -577,7 +577,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     void refresh();
     const resume = AppState.addEventListener('change', st => { if (st === 'active') void refresh(); });
     const interval = setInterval(() => { if (AppState.currentState === 'active') void refresh(); }, 60_000);
-    return () => { active = false; resume.remove(); clearInterval(interval); };
+    const noticeRefresh = () => { void refresh(); };
+    if (Platform.OS === 'web') window.addEventListener('ab-refresh-coach-replies', noticeRefresh);
+    return () => {
+      active = false;
+      resume.remove();
+      clearInterval(interval);
+      if (Platform.OS === 'web') window.removeEventListener('ab-refresh-coach-replies', noticeRefresh);
+    };
   }, [ready, session.mode, session.userId, session.role]);
 
   // уход со страницы — отправить немедленно; возврат без изменений — подтянуть облако

@@ -10,6 +10,7 @@ export interface Prefs {
   weigh: { on: boolean; time: string };
   diary: { on: boolean; time: string };
   comment: { on: boolean };
+  report: { on: boolean };
   backup: { on: boolean };
   /** Сводка за неделю в Telegram по понедельникам. */
   weekly: { on: boolean };
@@ -50,6 +51,7 @@ export function normPrefs(raw: unknown, profileLang?: unknown): Prefs {
     weigh: { on: on(r.weigh, true), time: time(r.weigh, '08:00') },
     diary: { on: on(r.diary, true), time: time(r.diary, '21:00') },
     comment: { on: on(r.comment, true) },
+    report: { on: on(r.report, true) },
     backup: { on: on(r.backup, true) },
     weekly: { on: on(r.weekly, true) },
     tz: validTz(r.tz) ? r.tz : DEFAULT_TZ,
@@ -223,4 +225,15 @@ export const tgLang = (code: unknown): Lang => (typeof code === 'string' && !cod
 export async function webhookSecret(botToken: string): Promise<string> {
   const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ab-webhook:' + botToken)));
   return Array.from(h, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Lock screen: generic text and an opaque reference, never a date, name or diary content. */
+export function coachPushMessage(kind: 'report' | 'comment', lang: Lang, id: string) {
+  return {
+    title: lang === 'ru' ? (kind === 'report' ? 'Новый отчёт клиента' : 'Новый комментарий куратора')
+      : (kind === 'report' ? 'New client report' : 'New coach comment'),
+    body: lang === 'ru' ? 'Откройте Activity Balance, чтобы посмотреть.' : 'Open Activity Balance to view it.',
+    noticeId: id,
+    tag: 'ab-coach-' + id,
+  };
 }

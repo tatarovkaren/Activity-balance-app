@@ -1187,11 +1187,27 @@ async function deriveKeys(shared: Uint8Array, authSecret: Uint8Array, uaPublic: 
 
 type PushResult = 'ok' | 'gone' | 'error';
 
+// Only known browser push services; do not send privileged server requests to a user-chosen host.
+function isBrowserPushEndpoint(value: string): boolean {
+  try {
+    const u = new URL(value);
+    if (u.protocol !== 'https:' || u.port || u.username || u.password || u.hash) return false;
+    const h = u.hostname;
+    return h === 'fcm.googleapis.com' || h === 'android.googleapis.com'
+      || h === 'web.push.apple.com' || h.endsWith('.web.push.apple.com')
+      || h === 'push.services.mozilla.com' || h.endsWith('.push.services.mozilla.com')
+      || h.endsWith('.notify.windows.com');
+  } catch { return false; }
+}
+
 /** Отправить одно сообщение на одно устройство. gone — подписка больше не действует, её надо удалить. */
 async function sendWebPush(sub: PushSubscriptionKeys, message: unknown, keys: VapidKeys, subject: string, ttlSec = 12 * 3600): Promise<PushResult> {
+  if (!isBrowserPushEndpoint(sub.endpoint)) return 'error';
   const body = await encryptPayload(sub, enc.encode(JSON.stringify(message)));
   const res = await fetch(sub.endpoint, {
     method: 'POST',
+    redirect: 'error',
+    signal: AbortSignal.timeout(8000),
     headers: {
       Authorization: await vapidAuth(sub.endpoint, keys, subject),
       'Content-Encoding': 'aes128gcm',
@@ -1217,6 +1233,7 @@ interface Prefs {
   weigh: { on: boolean; time: string };
   diary: { on: boolean; time: string };
   comment: { on: boolean };
+  report: { on: boolean };
   backup: { on: boolean };
   /** Сводка за неделю в Telegram по понедельникам. */
   weekly: { on: boolean };
@@ -1257,6 +1274,7 @@ function normPrefs(raw: unknown, profileLang?: unknown): Prefs {
     weigh: { on: on(r.weigh, true), time: time(r.weigh, '08:00') },
     diary: { on: on(r.diary, true), time: time(r.diary, '21:00') },
     comment: { on: on(r.comment, true) },
+    report: { on: on(r.report, true) },
     backup: { on: on(r.backup, true) },
     weekly: { on: on(r.weekly, true) },
     tz: validTz(r.tz) ? r.tz : DEFAULT_TZ,
@@ -1430,6 +1448,17 @@ const tgLang = (code: unknown): Lang => (typeof code === 'string' && !code.toLow
 async function webhookSecret(botToken: string): Promise<string> {
   const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ab-webhook:' + botToken)));
   return Array.from(h, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Lock screen: generic text and an opaque reference, never a date, name or diary content. */
+function coachPushMessage(kind: 'report' | 'comment', lang: Lang, id: string) {
+  return {
+    title: lang === 'ru' ? (kind === 'report' ? 'Новый отчёт клиента' : 'Новый комментарий куратора')
+      : (kind === 'report' ? 'New client report' : 'New coach comment'),
+    body: lang === 'ru' ? 'Откройте Activity Balance, чтобы посмотреть.' : 'Open Activity Balance to view it.',
+    noticeId: id,
+    tag: 'ab-coach-' + id,
+  };
 }
 
 // ======== bot.ts ========
@@ -1814,7 +1843,9 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 
 const SB_URL = Deno.env.get('SUPABASE_URL')!;
 const FN_URL = SB_URL.replace(/\/$/, '') + '/functions/v1/notify';
-const BOT = Deno.env.get('TELEGRAM_BOT_TOKEN') || '';
+const ISOLATED_PREVIEW = /^https:\/\/pnqeznuzxrzybanuhwnr\.supabase\.co\/?$/.test(SB_URL);
+const BOT = ISOLATED_PREVIEW ? '' : Deno.env.get('TELEGRAM_BOT_TOKEN') || '';
+const COACH_PUSH_ON = Deno.env.get('AB_COACH_PUSH_ENABLED') === '1';
 const SUBJECT = Deno.env.get('VAPID_SUBJECT') || 'mailto:push@activity-balance.app';
 const admin: SupabaseClient = createClient(SB_URL, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 
@@ -1925,6 +1956,36 @@ async function profiles(ids: string[]): Promise<Map<string, Prefs>> {
 
 // ---- по расписанию ----
 
+async function sendCoachEvents() {
+  const result = await admin.rpc('claim_coach_push_events', { batch_size: 40 });
+  if (result.error) throw result.error;
+  const events = (result.data || []) as { id: string; kind: 'report' | 'comment'; recipient_id: string }[];
+  if (!events.length) return 0;
+  const ids = [...new Set(events.map(e => e.recipient_id))];
+  const [channels, settings] = await Promise.all([channelsOf(ids), profiles(ids)]);
+  let dispatched = 0;
+  for (const { id, kind, recipient_id: owner } of events) {
+    const ch = channels.get(owner);
+    const p = settings.get(owner);
+    if (!ch || !p || !(kind === 'report' ? p.report.on : p.comment.on)) continue;
+    const copy = coachPushMessage(kind, p.lang, id);
+    const keys = ch.push.length ? await vapid() : null;
+    for (const sub of ch.push) {
+      const status = await sendWebPush(sub, copy, keys!, SUBJECT, 3600).catch(() => 'error' as const);
+      if (status === 'ok') dispatched++;
+      if (status === 'gone') await admin.from('push_subscriptions').delete().eq('endpoint', sub.endpoint).eq('user_id', owner);
+    }
+    // Keep the existing Telegram channel for coach comments; new report notices are Web Push only.
+    if (kind === 'comment' && ch.chat && BOT) {
+      const r = await tg('sendMessage', telegramPayload(ch.chat,
+        { kind, title: copy.title, body: copy.body, url: p.appUrl, tag: copy.tag }, p.lang)).catch(() => null);
+      if (r?.ok) dispatched++;
+      if (r?.status === 403) await admin.from('telegram_links').delete().eq('user_id', owner);
+    }
+  }
+  return dispatched;
+}
+
 async function tick() {
   const now = new Date();
   const ch = await channelsOf([]);
@@ -1965,7 +2026,11 @@ async function tick() {
     }
   }
 
-  // 2. Новые комментарии куратора (за последние сутки, ещё не отмеченные)
+  // 2. Новые события. Без флага сохраняем старый путь для комментариев.
+  if (ISOLATED_PREVIEW || COACH_PUSH_ON || (await secret('coach_push_enabled')) === '1') {
+    sent += await sendCoachEvents();
+    await admin.from('coach_push_events').delete().lt('created_at', new Date(now.getTime() - 7 * 86400_000).toISOString());
+  } else {
   const { data: cs } = await admin
     .from('day_comments')
     .select('id, client_id, curator_id, date')
@@ -1989,6 +2054,8 @@ async function tick() {
       await deliver(c.client_id, ch.get(c.client_id)!, message('comment', p, { curator: names.get(c.curator_id), date: c.date }), p.lang);
       sent++;
     }
+  }
+
   }
 
   // 3. Уборка

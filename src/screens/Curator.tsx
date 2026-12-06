@@ -2,7 +2,7 @@
 // у кого низкая надёжность, темп и прогноз цели; ниже — отчёт дня выбранного клиента и комментарий.
 
 import { clampWorkoutGoal } from '../core/workouts';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState, Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { dayDiff, isISODate, shiftDate, todayISO, type ISODate } from '../core/dates';
 import { adaptiveTDEE, goalForecast, type AdaptiveResult } from '../core/adaptive';
@@ -71,8 +71,10 @@ function statusOf(L: I18n, days: DayMap, today: ISODate): ClientRow['status'] {
   return { text: S.filled, tone: 'ok' };
 }
 
-export function CuratorScreen({ onViewChange, onOpenDiary }: {
+export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNoticeOpened }: {
   onViewChange: (opened: boolean) => void; onOpenDiary: () => void;
+  noticeReport?: { noticeId: string; clientId: string; date: ISODate };
+  onNoticeOpened?: () => void;
 }) {
   const t = useTheme();
   const L = useI18n();
@@ -186,13 +188,21 @@ export function CuratorScreen({ onViewChange, onOpenDiary }: {
   const sentTime = useMemo(() => new Intl.DateTimeFormat(L.lang === 'ru' ? 'ru-RU' : 'en-GB', {
     day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
   }), [L.lang]);
-  const openClient = (id: string, date?: ISODate) => {
+  const openClient = useCallback((id: string, date?: ISODate) => {
     onViewChange(true);
     setLastAction('');
     setSelId(id);
     setReportDate(date ? { id, date } : undefined);
     setDetailOpen(true);
-  };
+  }, [onViewChange]);
+  useEffect(() => {
+    if (!cloud || !noticeReport || !reports.some(r => r.id === noticeReport.clientId && r.date === noticeReport.date)) return;
+    const frame = requestAnimationFrame(() => {
+      openClient(noticeReport.clientId, noticeReport.date);
+      onNoticeOpened?.();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [cloud, noticeReport, reports, openClient, onNoticeOpened]);
   const back = () => {
     setDetailOpen(false);
     onViewChange(false);

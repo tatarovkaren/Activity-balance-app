@@ -1,3 +1,4 @@
+import { coachNoticeTarget, isCoachNoticeId } from "../core/coachNotice";
 // Облако (Supabase / PostgreSQL). Включается, если заданы EXPO_PUBLIC_SUPABASE_URL и
 // EXPO_PUBLIC_SUPABASE_ANON_KEY. Без них приложение работает локально (данные в браузере).
 // Схема и права доступа — supabase/migrations/0001_init.sql.
@@ -504,4 +505,13 @@ export async function deletePushSubscription(endpoint: string) {
   if (!sb) return;
   const { error } = await sb.from('push_subscriptions').delete().eq('endpoint', endpoint);
   if (error) throw error;
+}
+
+/** The database matches the opaque notice to the current user and their active link. */
+export async function resolveCoachNotice(id: string) {
+  const sb = supabase();
+  if (!sb || !isCoachNoticeId(id)) return null;
+  const { data, error } = await sb.rpc('resolve_coach_push_notice', { notice_id: id }).maybeSingle();
+  if (error) throw error;
+  return coachNoticeTarget(data);
 }

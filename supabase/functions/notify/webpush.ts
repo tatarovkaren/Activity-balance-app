@@ -97,11 +97,27 @@ export async function deriveKeys(shared: Uint8Array, authSecret: Uint8Array, uaP
 
 export type PushResult = 'ok' | 'gone' | 'error';
 
+// Only known browser push services; do not send privileged server requests to a user-chosen host.
+export function isBrowserPushEndpoint(value: string): boolean {
+  try {
+    const u = new URL(value);
+    if (u.protocol !== 'https:' || u.port || u.username || u.password || u.hash) return false;
+    const h = u.hostname;
+    return h === 'fcm.googleapis.com' || h === 'android.googleapis.com'
+      || h === 'web.push.apple.com' || h.endsWith('.web.push.apple.com')
+      || h === 'push.services.mozilla.com' || h.endsWith('.push.services.mozilla.com')
+      || h.endsWith('.notify.windows.com');
+  } catch { return false; }
+}
+
 /** Отправить одно сообщение на одно устройство. gone — подписка больше не действует, её надо удалить. */
 export async function sendWebPush(sub: PushSubscriptionKeys, message: unknown, keys: VapidKeys, subject: string, ttlSec = 12 * 3600): Promise<PushResult> {
+  if (!isBrowserPushEndpoint(sub.endpoint)) return 'error';
   const body = await encryptPayload(sub, enc.encode(JSON.stringify(message)));
   const res = await fetch(sub.endpoint, {
     method: 'POST',
+    redirect: 'error',
+    signal: AbortSignal.timeout(8000),
     headers: {
       Authorization: await vapidAuth(sub.endpoint, keys, subject),
       'Content-Encoding': 'aes128gcm',

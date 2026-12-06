@@ -25,14 +25,42 @@ self.addEventListener('push', (e) => {
     icon: 'icon-192.png',
     badge: 'icon-192.png',
     tag: m.tag || 'ab',
-    data: { url: m.url || self.registration.scope },
+    data: { url: m.url || self.registration.scope, noticeId: validCoachNotice(m.noticeId) ? m.noticeId : undefined },
   }));
 });
+const validCoachNotice = value => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const url = (e.notification.data && e.notification.data.url) || self.registration.scope;
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-    for (const c of list) if (c.url.startsWith(self.registration.scope) && 'focus' in c) return c.focus();
-    return self.clients.openWindow(url);
-  }));
+  const { url, noticeId } = e.notification.data || {};
+  const scope = new URL(self.registration.scope);
+  let route = new URL(scope);
+  if (validCoachNotice(noticeId)) route.searchParams.set('ab_notice', noticeId);
+  else {
+    try {
+      const candidate = new URL(url, scope);
+      if (candidate.origin === scope.origin && candidate.pathname.startsWith(scope.pathname)) route = candidate;
+    } catch { /* Fall back to this app. */ }
+  }
+  e.waitUntil((async () => {
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of list) {
+      if (!c.url.startsWith(self.registration.scope) || !('focus' in c)) continue;
+      if (validCoachNotice(noticeId)) {
+        // A live app can open the target without refreshing and discarding drafts.
+        const received = await new Promise(resolve => {
+          const channel = new MessageChannel();
+          const done = ok => { clearTimeout(timer); channel.port1.close(); resolve(ok); };
+          const timer = setTimeout(() => done(false), 400);
+          channel.port1.onmessage = ({ data }) => done(data === true);
+          try { c.postMessage({ type: 'ab-coach-notice', id: noticeId }, [channel.port2]); } catch { done(false); }
+        });
+        if (!received) {
+          const navigated = await c.navigate(route.href).catch(() => null);
+          return navigated ? navigated.focus() : self.clients.openWindow(route.href);
+        }
+      }
+      return c.focus();
+    }
+    return self.clients.openWindow(route.href);
+  })());
 });
