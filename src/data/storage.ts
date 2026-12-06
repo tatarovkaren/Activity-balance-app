@@ -33,9 +33,11 @@ export async function remove(key: string): Promise<void> {
 
 export const cloudDraftKey = (userId: string) => 'cloud_draft_' + userId;
 
+export const basicModeNoticeKey = (scope: string) => 'basic_mode_notice_' + scope;
+
 export async function clearAll(): Promise<void> {
   try {
-    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(PREFIX) && !k.startsWith(PREFIX + cloudDraftKey('')) && k !== PREFIX + 'local_data');
+    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(PREFIX) && !k.startsWith(PREFIX + cloudDraftKey('')) && !k.startsWith(PREFIX + basicModeNoticeKey('')) && k !== PREFIX + 'local_data');
     await AsyncStorage.multiRemove(keys);
   } catch {
     /* ignore */

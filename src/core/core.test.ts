@@ -269,8 +269,8 @@ describe('фото без ИИ', () => {
 });
 
 describe('режим интерфейса', () => {
-  it('новый клиент — базовый, демо — продвинутый', () => {
-    expect(DEFAULT_PROFILE.uiMode).toBe('basic');
+  it('новый клиент — Лайт, демо — Продвинутый', () => {
+    expect(DEFAULT_PROFILE.uiMode).toBe('chill');
     expect(demoProfile().uiMode).toBe('advanced');
   });
 });
