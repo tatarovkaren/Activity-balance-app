@@ -872,6 +872,7 @@ export const ru = {
     save: 'Сохранить',
     cancel: 'Отмена',
     invalidWeight: 'Проверь вес: допустимо 20–400 кг.',
+    invalidSteps: 'Проверь шаги: допустимо 0–200 000.',
     invalidValue: 'Проверь введённые значения.',
     invalidFeeling: 'Введи целое число от 1 до 10.',
   },

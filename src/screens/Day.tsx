@@ -1,4 +1,5 @@
 import { DiaryModeHeading } from '../ui/DiaryModeHeading';
+import { DayVitalField } from '../ui/DayVitalField';
 import { DayCuratorShortcut } from '../ui/DayCuratorShortcut';
 import { CoachReplyBanner, CoachReplyPanel } from '../ui/CoachReplies';
 import React, { useMemo, useRef, useState } from 'react';
@@ -275,7 +276,7 @@ export function DayScreen({
         style={{ flexDirection: 'row', gap: adv ? 8 : 12, flexWrap: adv ? 'nowrap' : 'wrap' }}>
         {/* Вес */}
         <Card title={compactVitals ? weightLabel : D.weight.title} accent={t.blue} style={vitalCardStyle}>
-          <NumField big compactValue={adv} fitTextScale={Math.max(1, fontScale)} accessibilityLabel={weightLabel} value={e.weight} onChange={(v) => set({ weight: v })} placeholder={D.weight.placeholder} digits={2} suffix={compactVitals ? undefined : tx.common.kg} testID="weight" />
+          <DayVitalField key={sel} field="weight" big compactValue={adv} fitTextScale={Math.max(1, fontScale)} accessibilityLabel={weightLabel} value={e.weight} onSave={weight => set({ weight })} placeholder={D.weight.placeholder} suffix={compactVitals ? undefined : tx.common.kg} testID="weight" />
           <Gap h={6} />
           {dW != null ? (
             <T size={13} color={(mode === 'surplus' ? dW >= 0 : dW <= 0) ? t.green : t.red}>
@@ -292,7 +293,7 @@ export function DayScreen({
 
         {/* Шаги */}
         <Card title={D.steps.title} accent={t.green} style={vitalCardStyle}>
-          <NumField big compactValue={adv} fitTextScale={Math.max(1, fontScale)} accessibilityLabel={D.steps.title} value={e.steps} onChange={(v) => set({ steps: v == null ? undefined : Math.round(v) })} placeholder="0" testID="steps" />
+          <DayVitalField key={sel} field="steps" big compactValue={adv} fitTextScale={Math.max(1, fontScale)} accessibilityLabel={D.steps.title} value={e.steps} onSave={steps => set({ steps })} placeholder="0" testID="steps" />
           <Gap h={8} />
           <Bar value={(e.steps || 0) / (profile.stepGoal || 10000)} color={e.steps ? scoreColor(t, stepsScore.tone) : t.green} />
           <Gap h={4} />

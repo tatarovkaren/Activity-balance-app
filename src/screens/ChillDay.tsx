@@ -1,3 +1,4 @@
+import { DayVitalField } from '../ui/DayVitalField';
 import { DayCuratorShortcut } from '../ui/DayCuratorShortcut';
 import { CoachReplyBanner, CoachReplyPanel } from '../ui/CoachReplies';
 import { CalendarButton, DatePicker, diaryDayMarked } from '../ui/DatePicker';
@@ -76,14 +77,6 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
   };
   const [draft, setDraft] = useState<Draft>({});
   const [error, setError] = useState('');
-  const [invalidVitals, setInvalidVitals] = useState<Partial<Record<'weight' | 'steps', string>>>({});
-  const saveVital = (field: 'weight' | 'steps', value: number | undefined) => {
-    const valid = value == null || (Number.isFinite(value) && (field === 'weight'
-      ? value >= 20 && value <= 400
-      : value >= 0 && value <= 200000));
-    setInvalidVitals(current => ({ ...current, [field]: valid ? undefined : sel }));
-    if (valid) setDay(sel, { [field]: value });
-  };
   const [workoutDraft, setWorkoutDraft] = useState<Partial<DayEntry>>({});
   const downloadReport = async () => {
     const score = plan.kind === 'ok' ? scoreDay(e, sel, plan.targets, profile) : null;
@@ -181,14 +174,12 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
       <DiaryCharts sel={sel} profile={profile} days={days} keep={keep} advanced compact bodyTrend free={storePlan === 'free'} />
       <Gap h={10} />
       <Card title={C.todaySummary}>
-        <Row key={sel} gap={8} style={{ marginBottom: 8 }}>
+        <Row key={sel} gap={8} style={{ marginBottom: 8, alignItems: 'flex-start' }}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <NumField label={C.weightKg} value={e.weight} digits={2} onChange={value => saveVital('weight', value)} testID="chillWeightInput" />
-            {invalidVitals.weight === sel ? <T color={t.red} size={12}>{C.invalidWeight}</T> : null}
+            <DayVitalField field="weight" label={C.weightKg} value={e.weight} onSave={weight => setDay(sel, { weight })} testID="chillWeightInput" />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <NumField label={C.steps} value={e.steps} digits={0} onChange={value => saveVital('steps', value)} testID="chillStepsInput" />
-            {invalidVitals.steps === sel ? <T color={t.red} size={12}>{C.invalidValue}</T> : null}
+            <DayVitalField field="steps" label={C.steps} value={e.steps} onSave={steps => setDay(sel, { steps })} testID="chillStepsInput" />
           </View>
         </Row>
         {sections.map(section => (

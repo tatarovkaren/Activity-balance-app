@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextStyle, type ViewStyle } from 'react-native';
 import { MONO, useFs, useTheme } from './theme';
 import { useI18n } from '../i18n';
@@ -124,6 +124,7 @@ export function NumField({
   label,
   value,
   onChange,
+  onCommitText,
   placeholder,
   digits,
   big,
@@ -138,7 +139,6 @@ export function NumField({
 }: {
   label?: string;
   value: number | undefined;
-  onChange: (v: number | undefined) => void;
   placeholder?: string;
   digits?: number;
   big?: boolean;
@@ -150,11 +150,22 @@ export function NumField({
   fitTextScale?: number;
   compactValue?: boolean;
   accessibilityLabel?: string;
-}) {
+} & (
+  | { onChange: (v: number | undefined) => void; onCommitText?: never }
+  | { onChange?: never; onCommitText: (text: string) => void }
+)) {
   const t = useTheme();
   const { f } = useI18n();
   // десятичный разделитель — по языку (72,5 / 72.5); ввод принимает и запятую, и точку
   const [text, setText] = useState(f.input(value));
+  const pendingText = useRef<string | undefined>(undefined);
+  const finish = () => {
+    const draft = pendingText.current;
+    if (draft === undefined || !onCommitText) return;
+    pendingText.current = undefined;
+    onCommitText(draft);
+    setText(f.input(value));
+  };
   const [previous, setPrevious] = useState({ value, format: f });
   if (value !== previous.value || f !== previous.format) {
     setPrevious({ value, format: f });
@@ -182,7 +193,15 @@ export function NumField({
           placeholderTextColor={t.muted + '99'}
           inputMode="decimal"
           keyboardType="decimal-pad"
+          returnKeyType={onCommitText ? 'done' : undefined}
+          onBlur={onCommitText ? finish : undefined}
+          onSubmitEditing={onCommitText ? finish : undefined}
           onChangeText={(x) => {
+            if (onCommitText) {
+              pendingText.current = x;
+              setText(x);
+              return;
+            }
             const clean = x.replace(/[^\d.,\-\s]/g, '');
             setText(clean);
             const v = parseNum(clean, f.decimal);
