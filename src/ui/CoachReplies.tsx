@@ -119,7 +119,7 @@ function CoachReplyDialog({ opened, onPick, onClose }: {
 
   return <Modal visible transparent animationType="fade" onShow={() => setVisible(true)} onRequestClose={onClose}>
     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#00000099', padding: 16 }}>
-      <Pressable accessible={false} importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFillObject} onPress={onClose} />
+      <Pressable accessible={false} importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill} onPress={onClose} />
       <View testID="coachReplyDialog" accessibilityViewIsModal
         style={{ width: '100%', maxWidth: 480, maxHeight: '100%', flexShrink: 1, borderRadius: 20, padding: 14, gap: 10, backgroundColor: t.card, borderWidth: 1, borderColor: t.cardBorder }}>
         <Row gap={8} style={{ alignItems: 'center' }}>
