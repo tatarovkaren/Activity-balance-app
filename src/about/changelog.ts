@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.61.0',
+    ru: ['В Лайте формы питания, тренировки и самочувствия раскрываются из нажатой кнопки и сворачиваются обратно.', 'Окно ответа куратора так же открывается из плашки и возвращается в неё во всех режимах.'],
+    en: ['In Light, the Food, Workout and Wellbeing forms expand from their buttons and collapse back into them.', 'The coach reply window animates from and back to its notification in every mode.'],
+  },
+  {
     v: '0.60.0',
     ru: ['На вкладке «День» ответ куратора теперь открывается во всплывающем окне, не меняя дату дневника. Это работает в Лайте и Продвинутом.'],
     en: ['On Day, coach replies open in a pop-up without changing the diary date. Available in Light and Advanced.'],
