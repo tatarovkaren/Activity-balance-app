@@ -195,7 +195,7 @@ export const helpEn: typeof helpRu = {
       id: 'settings',
       title: 'Mode, language, text size, colors, theme and account',
       text: [
-        '**App mode**: Light is the default, Advanced shows more detail on Day, and Basic is still available in Profile. All modes use the same diary data.',
+        '**App mode**: Light is the default and Advanced shows more detail on Day,. All modes use the same diary data.',
         'Language: Russian, English or same as system. Dates, numbers and the coach report follow your choice.',
         'Text size: normal or large. Large makes text, fields and buttons about 20% bigger if small text is hard to read.',
         'Colors: standard or color-blind friendly (blue instead of green, orange instead of red). The ✓ ≈ ▲ ▼ icons and labels are always there.',
@@ -233,7 +233,7 @@ export const helpEn: typeof helpRu = {
     },
     {
       q: 'Which mode should I choose?',
-      a: 'Start with Light. For more detail on Day, tap the Light badge to switch to Advanced. Tap the badge again to switch back. Your diary and goals stay the same; Basic is still available in Profile.',
+      a: 'Start with Light. For more detail on Day, tap the Light badge to switch to Advanced. Tap the badge again to switch back. Your diary and goals stay the same.',
     },
     {
       q: 'Why is strength training not counted by heart rate?',

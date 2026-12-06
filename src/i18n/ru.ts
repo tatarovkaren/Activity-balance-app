@@ -224,6 +224,11 @@ export const ru = {
     greet: (part: 'morning' | 'day' | 'evening' | 'night', name: string) =>
       `${{ morning: 'Доброе утро', day: 'Добрый день', evening: 'Добрый вечер', night: 'Доброй ночи' }[part]}, ${name}`,
     curatorNotes: 'Комментарий куратора',
+    basicMigration: {
+      title: 'Базовый режим заменён Лайтом',
+      text: 'Дневник и цели сохранены. Чтобы увидеть больше деталей, нажмите на плашку «Лайт» на вкладке «День».',
+      done: 'Понятно',
+    },
     replyInbox: {
       close: 'Закрыть',
       otherDates: 'Ответы за другие даты',

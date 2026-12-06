@@ -23,6 +23,7 @@ import { LegalView, useLegalRoute } from './src/screens/Legal';
 import { HelpScreen } from './src/screens/Help';
 import { WikiScreen } from './src/screens/Wiki';
 import { OnboardingScreen } from './src/screens/Onboarding';
+import { BasicModeNotice } from './src/ui/BasicModeNotice';
 import { CoachReplyScope } from './src/ui/CoachReplies';
 import { reloadApp, useUpdateAvailable } from './src/ui/update';
 
@@ -144,6 +145,7 @@ function Shell() {
           <>
             {tab === 'day' ? (
               <>
+                {data.basicModeMigrated && data.profile.uiMode === 'chill' ? <BasicModeNotice /> : null}
                 {data.profile.uiMode === 'chill'
                   ? <ChillDay sel={sel} setSel={setSel} openCharts={() => setTab('charts')} openFood={openFood} openFatSecret={openFatSecretDay} scrollToReply={scrollToReply} />
                   : <DayScreen sel={sel} setSel={setSel} openFood={openFood} openFatSecret={openFatSecretDay} scrollToReply={scrollToReply}
