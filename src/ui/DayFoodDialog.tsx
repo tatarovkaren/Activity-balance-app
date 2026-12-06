@@ -103,6 +103,7 @@ export function DayFoodDialog({ date, setDate, openFood, openFatSecret, anchor, 
     close();
   };
   const F = tx.day.food;
+  const importButtonStyle = { flex: 1, minWidth: 0 };
 
   return (
     <AnchoredDataDialog testID="dayFoodDialog" anchor={anchor} measureAnchor={measureAnchor}
@@ -114,12 +115,12 @@ export function DayFoodDialog({ date, setDate, openFood, openFatSecret, anchor, 
       <Gap h={12} />
       <Btn kind="solid" title={F.ownTracker} onPress={() => close(openFood)} disabled={importing} testID="openOwnFoodTracker" />
       <Gap h={6} />
-      <Row gap={6}>
-        <Btn small title="FS" accessibilityLabel={F.directFatSecret} disabled={importing} onPress={() => {
+      <Row gap={6} style={{ flexWrap: 'nowrap', alignItems: 'stretch' }}>
+        <Btn small style={importButtonStyle} title="FS" accessibilityLabel={F.directFatSecret} disabled={importing} onPress={() => {
           if (openFatSecret) close(openFatSecret);
           else setMessage({ text: session.mode === 'cloud' ? tx.fatsecretManual.unavailable : tx.fatsecretManual.errors.unauthorized, ok: false });
         }} testID="fatsecretToday" />
-        <Btn small title="FS CSV" accessibilityLabel={F.csvImport} onPress={importCsv} disabled={importing} testID="importCsv" />
+        <Btn small style={importButtonStyle} title="FS CSV" accessibilityLabel={F.csvImport} onPress={importCsv} disabled={importing} testID="importCsv" />
       </Row>
       {message ? <Note color={message.ok ? t.green : t.red}>{message.text}</Note> : null}
       <Gap h={10} />
