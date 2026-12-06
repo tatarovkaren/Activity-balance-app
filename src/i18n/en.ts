@@ -656,6 +656,10 @@ export const en: Dict = {
   },
 
   catalog: {
+    quickAdd: "Add food", repeat: "Repeat", repeatReview: "Review portions",
+    repeatEmpty: "No food tracker meals from previous days yet.",
+    repeatSource: (date: string) => `From your diary on ${date}`,
+    repeatSave: "Save meal", repeatDone: "Meal added.", repeatInvalid: "Enter 0.1 to 10,000 g for each food.",
     title: 'Add food',
     searchMode: 'Search',
     summaryKcal: 'Kcal',
