@@ -31,7 +31,7 @@ import { AdviceCard } from './Advice';
 import { WeekStrip, WeekCount } from '../ui/week';
 import { weekWorkouts } from '../core/workouts';
 import { workoutSessionPatch, workoutSessions } from '../core/workout-sessions';
-import { DayFoodActions } from '../ui/DayFoodActions';
+import { DayAddFood, DayFoodActions } from '../ui/DayFoodActions';
 import { WorkoutFields } from '../ui/WorkoutFields';
 import { DisclosureTrigger, InfoCard, InfoDisclosure } from '../ui/DayDisclosure';
 
@@ -248,6 +248,7 @@ export function DayScreen({
       </Row>
       <CoachReplyBanner />
       <DayCuratorShortcut />
+      <DayAddFood onPress={openFood} />
       <DatePicker visible={calOpen} value={sel} max={today} marked={date => diaryDayMarked(days[date])} scores={{ profile, days, keep }} onPick={setSel} onClose={() => setCalOpen(false)} />
 
       {due ? (
@@ -308,7 +309,7 @@ export function DayScreen({
           <T size={13}>{compact.rules}</T>
           {e.kcalManual || autoKcal != null ? <T muted size={12}>{e.kcalManual ? D.food.manual : D.food.auto}</T> : null}
         </> : undefined}>
-        <DayFoodActions date={sel} setDate={setSel} openFood={openFood} openFatSecret={openFatSecret} compact={adv} />
+        <DayFoodActions date={sel} setDate={setSel} openFatSecret={openFatSecret} compact={adv} />
         <Gap h={10} />
         {adv ? (
           <>

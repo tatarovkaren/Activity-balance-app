@@ -23,7 +23,7 @@ import { useI18n } from '../i18n';
 import { useStore } from '../data/store';
 import { Btn, Card, Gap, NumField, Row, T, TextField } from '../ui/kit';
 import { completedWorkouts, workoutSessionPatch, workoutSessions } from '../core/workout-sessions';
-import { DayFoodActions } from '../ui/DayFoodActions';
+import { DayAddFood, DayFoodActions } from '../ui/DayFoodActions';
 import { WorkoutFields } from '../ui/WorkoutFields';
 import { useTheme } from '../ui/theme';
 import { AnchoredDataDialog, measureDialogAnchor } from '../ui/AnchoredDataDialog';
@@ -177,6 +177,7 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
         scores={{ profile, days, keep }} onPick={setSel} onClose={() => setCalendarOpen(false)} />
       <CoachReplyBanner />
       <DayCuratorShortcut />
+      <DayAddFood onPress={openFood} />
       <Card title={C.trendsTitle} accent={t.teal}>
         <T bold size={24} testID="chillCurrentWeight">{latestWeight == null ? '—' : f.num(latestWeight, 2) + ' ' + tx.common.kg}</T>
         <T size={13}>{goalText(L, goalForecast(derived.adaptive, sel, profile.goalWeightKg, latestWeight))}</T>
@@ -234,7 +235,6 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
               {active === 'food' ? (
                 <>
                   <DayFoodActions date={sel} setDate={setSel} compact
-                    openFood={() => close(openFood)}
                     openFatSecret={openFatSecret && (() => close(openFatSecret))}
                     onImported={() => close()} />
                   <Gap h={10} />

@@ -8,10 +8,9 @@ import { importSummaryText } from './format';
 import { Btn, Note, Row } from './kit';
 import { useTheme } from './theme';
 
-export function DayFoodActions({ date, setDate, openFood, openFatSecret, compact = false, onImported }: {
+export function DayFoodActions({ date, setDate, openFatSecret, compact = false, onImported }: {
   date: ISODate;
   setDate: (date: ISODate) => void;
-  openFood: () => void;
   openFatSecret?: () => void;
   compact?: boolean;
   onImported?: () => void;
@@ -44,7 +43,6 @@ export function DayFoodActions({ date, setDate, openFood, openFatSecret, compact
   return (
     <>
       <Row gap={6}>
-        <Btn small kind="solid" title={tx.day.food.ownTracker} onPress={openFood} testID="addFood" />
         <Btn small title={compact ? 'FS' : tx.day.food.directFatSecret} accessibilityLabel={tx.day.food.directFatSecret} onPress={openFatSecret ?? (() => {
           const text = session.mode === 'cloud' ? tx.fatsecretManual.unavailable : tx.fatsecretManual.errors.unauthorized;
           setMessage({ text, ok: false });
@@ -54,4 +52,10 @@ export function DayFoodActions({ date, setDate, openFood, openFatSecret, compact
       {message ? <Note color={message.ok ? t.green : t.red}>{message.text}</Note> : null}
     </>
   );
+}
+
+export function DayAddFood({ onPress }: { onPress: () => void }) {
+  const { tx } = useI18n();
+  return <Btn small kind="solid" title={tx.catalog.quickAdd} accessibilityLabel={tx.catalog.quickAdd}
+    onPress={onPress} testID="addFood" style={{ alignSelf: 'flex-start', marginBottom: 8 }} />;
 }
