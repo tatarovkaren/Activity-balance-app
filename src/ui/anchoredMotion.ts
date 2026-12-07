@@ -22,3 +22,17 @@ export function relativeDialogMotion(anchor: DialogBox | null, panel: DialogBox 
     sy: Math.min(1, anchor.height / panel.height),
   };
 }
+
+/** Bounds for a compact status popup; reserve scrolling room on short viewports. */
+export function belowDialogBounds(anchor: DialogBox | null, window: DialogBox): DialogBox | null {
+  if (!validDialogBox(window)) return null;
+  const gutter = Math.min(12, window.width / 4, window.height / 4);
+  const width = Math.min(360, window.width - gutter * 2);
+  const trigger = anchor && validDialogBox(anchor) && visible(anchor, window) ? anchor : null;
+  const center = trigger ? trigger.x + trigger.width / 2 : window.x + window.width / 2;
+  const x = Math.max(window.x + gutter, Math.min(center - width / 2, window.x + window.width - gutter - width));
+  const top = window.y + gutter;
+  const lastTop = window.y + window.height - gutter - Math.min(160, (window.height - gutter * 2) / 2);
+  const y = trigger ? Math.min(lastTop, Math.max(top, trigger.y + trigger.height + 8)) : top;
+  return { x, y, width, height: window.y + window.height - gutter - y };
+}
