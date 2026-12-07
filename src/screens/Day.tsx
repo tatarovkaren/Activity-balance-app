@@ -178,7 +178,9 @@ export function DayScreen({
   const reportButtons = (
     <Row gap={8} style={{ marginTop: adv ? 8 : 0, marginBottom: 6, alignItems: 'stretch' }}>
       {report.button("sendReport")}
-      {Platform.OS === 'web' ? <Btn small title={D.report.image} onPress={() => makeReport()} testID="downloadReport" style={{ flex: 1, minWidth: 0, minHeight: 44 }} /> : null}
+      {Platform.OS === 'web' ? <View style={{ flex: 1, minWidth: 0 }}>
+        <Btn small title={D.report.image} onPress={() => makeReport()} testID="downloadReport" style={{ flex: 1, minHeight: 44 }} />
+      </View> : null}
     </Row>
   );
   const reportNotice = <>{reportMsg?.date === sel ? <Note color={t.red}>{reportMsg.text}</Note> : null}{report.status}{report.dialog}</>;

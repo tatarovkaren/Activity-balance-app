@@ -181,7 +181,9 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
       </Card>
       <Row gap={8} style={{ marginTop: 8, alignItems: 'stretch' }}>
         {report.button("chillSendReport")}
-        {Platform.OS === 'web' ? <Btn small title={C.downloadReport} onPress={downloadReport} style={{ flex: 1, minWidth: 0, minHeight: 44 }} testID="chillDownloadReport" /> : null}
+        {Platform.OS === 'web' ? <View style={{ flex: 1, minWidth: 0 }}>
+          <Btn small title={C.downloadReport} onPress={downloadReport} style={{ flex: 1, minHeight: 44 }} testID="chillDownloadReport" />
+        </View> : null}
       </Row>
       {reportMsg.day === sel ? <T muted size={12}>{reportMsg.text}</T> : null}
       {report.status}
