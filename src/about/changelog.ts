@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.65.2',
+    ru: ['Полоска шагов заполняется прямо при вводе. Кнопка «Отчёт куратору» снова компактная в Лайте и Продвинутом.'],
+    en: ['The steps bar updates as you type. The Report to coach button is compact again in Light and Advanced.'],
+  },
+  {
     v: '0.65.1',
     ru: ['В кабинете куратора на телефоне снова можно прокручивать список клиентов и архив отчётов свайпом.'],
     en: ['On phones, you can swipe to scroll through the coach dashboard client list and report archive again.'],

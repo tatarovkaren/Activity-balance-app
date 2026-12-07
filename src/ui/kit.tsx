@@ -125,6 +125,7 @@ export function NumField({
   value,
   onChange,
   onCommitText,
+  onDraftText,
   placeholder,
   digits,
   big,
@@ -150,6 +151,7 @@ export function NumField({
   fitTextScale?: number;
   compactValue?: boolean;
   accessibilityLabel?: string;
+  onDraftText?: (text: string | undefined) => void;
 } & (
   | { onChange: (v: number | undefined) => void; onCommitText?: never }
   | { onChange?: never; onCommitText: (text: string) => void }
@@ -163,6 +165,7 @@ export function NumField({
     const draft = pendingText.current;
     if (draft === undefined || !onCommitText) return;
     pendingText.current = undefined;
+    onDraftText?.(undefined);
     onCommitText(draft);
     setText(f.input(value));
   };
@@ -200,6 +203,7 @@ export function NumField({
             if (onCommitText) {
               pendingText.current = x;
               setText(x);
+              onDraftText?.(x);
               return;
             }
             const clean = x.replace(/[^\d.,\-\s]/g, '');

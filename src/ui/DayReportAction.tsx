@@ -55,9 +55,10 @@ export function useDayReportAction(date: ISODate, plan: DayPlan) {
     setNoCurator(undefined);
     dismiss();
   };
-  const button = (title: string, testID: string) => (
+  const button = (testID: string) => (
     <View ref={trigger} collapsable={false} style={{ flex: 1, minWidth: 0 }}>
-      <Btn kind="solid" title={title} testID={testID} onPress={() => void open()}
+      <Btn small kind="solid" title={tx.chill.curatorReport} accessibilityLabel={tx.day.report.send}
+        testID={testID} onPress={() => void open()} style={{ flex: 1, minHeight: 44 }}
         disabled={!!state?.pending && progress !== 'failed'} />
     </View>
   );

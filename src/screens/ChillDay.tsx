@@ -1,4 +1,4 @@
-import { DayVitalField } from '../ui/DayVitalField';
+import { DayStepsField, DayVitalField } from '../ui/DayVitalField';
 import { useDayReportAction } from '../ui/DayReportAction';
 import { WellbeingScale } from '../ui/WellbeingScale';
 import { DayCuratorShortcut } from '../ui/DayCuratorShortcut';
@@ -17,7 +17,7 @@ import { DiaryModeHeading } from '../ui/DiaryModeHeading';
 import { DisclosureTrigger } from '../ui/DayDisclosure';
 import { goalForecast } from '../core/adaptive';
 import { dayPlan } from '../core/targets';
-import { scoreDay } from '../core/dayscore';
+import { dayClosed, scoreDay } from '../core/dayscore';
 import { useDerived } from '../data/derived';
 import { downloadBlob, svgToPng } from '../ui/files';
 import { reportSvg } from '../ui/reportsvg';
@@ -166,7 +166,8 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
             <DayVitalField field="weight" label={C.weightKg} value={e.weight} onSave={weight => setDay(sel, { weight })} testID="chillWeightInput" />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <DayVitalField field="steps" label={C.steps} value={e.steps} onSave={steps => setDay(sel, { steps })} testID="chillStepsInput" />
+            <DayStepsField goal={profile.stepGoal} dayOpen={dayClosed(e, sel) == null} label={C.steps}
+              value={e.steps} onSave={steps => setDay(sel, { steps })} testID="chillStepsInput" />
           </View>
         </Row>
         {sections.map(section => (
@@ -178,9 +179,11 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
           </Row>
         ))}
       </Card>
-      <Row gap={8} style={{ marginTop: 8 }}>
-        {report.button(C.curatorReport, "chillSendReport")}
-        {Platform.OS === 'web' ? <Btn title={C.downloadReport} onPress={downloadReport} style={{ flex: 1, minWidth: 0 }} testID="chillDownloadReport" /> : null}
+      <Row gap={8} style={{ marginTop: 8, alignItems: 'stretch' }}>
+        {report.button("chillSendReport")}
+        {Platform.OS === 'web' ? <View style={{ flex: 1, minWidth: 0 }}>
+          <Btn small title={C.downloadReport} onPress={downloadReport} style={{ flex: 1, minHeight: 44 }} testID="chillDownloadReport" />
+        </View> : null}
       </Row>
       {reportMsg.day === sel ? <T muted size={12}>{reportMsg.text}</T> : null}
       {report.status}
