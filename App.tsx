@@ -26,6 +26,7 @@ import { WikiScreen } from './src/screens/Wiki';
 import { OnboardingScreen } from './src/screens/Onboarding';
 import { CloudConnectionProvider } from './src/ui/CloudConnection';
 import { BasicModeNotice } from './src/ui/BasicModeNotice';
+import { DayCuratorShortcutProvider } from './src/ui/DayCuratorShortcut';
 import { CoachReplyScope, useOpenCoachReply } from './src/ui/CoachReplies';
 import { useCoachNotice, type ResolvedCoachNotice } from './src/ui/useCoachNotice';
 import { reloadApp, useUpdateAvailable } from './src/ui/update';
@@ -302,7 +303,7 @@ function Themed() {
         <TextSizeProvider size={data.profile.textSize}>
           <CloudConnectionProvider>
             <CoachReplyScope key={session.mode + ':' + session.userId}>
-              <Shell />
+              <DayCuratorShortcutProvider><Shell /></DayCuratorShortcutProvider>
             </CoachReplyScope>
           </CloudConnectionProvider>
         </TextSizeProvider>

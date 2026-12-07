@@ -10,8 +10,8 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 export const CHANGELOG: ChangelogEntry[] = [
   {
     v: '0.66.0',
-    ru: ['Переходы между вкладками и режимами стали плавнее. Меню, индикаторы и архив отчётов меняются мягче. Настройка уменьшенного движения устройства соблюдается.'],
-    en: ['Tabs and diary modes transition more smoothly. Menus, progress bars and the report archive animate gently. Reduced motion preferences are respected.'],
+    ru: ['Переходы между вкладками и режимами стали плавнее. Меню, индикаторы и архив отчётов меняются мягче. Кнопка кабинета куратора не пропадает при смене режима. Настройка уменьшенного движения устройства соблюдается.'],
+    en: ['Tabs and diary modes transition more smoothly. Menus, progress bars and the report archive animate gently. The coach dashboard button stays visible when switching modes. Reduced motion preferences are respected.'],
   },
   {
     v: '0.65.2',

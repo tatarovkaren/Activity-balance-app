@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { activeCount } from '../core/promo';
 import { countUnreadCuratorReports } from '../data/curatorReportViews';
@@ -9,12 +9,14 @@ import { Btn, Row } from './kit';
 import { useTheme } from './theme';
 import { coachSwitchColors } from './palette';
 
-export function DayCuratorShortcut() {
-  const { session, data, setRole } = useStore();
-  const { tx } = useI18n();
-  const t = useTheme();
+type ShortcutResult = { owner: string; hasClients: boolean; unread?: number | 'unavailable' };
+const ShortcutContext = createContext<ShortcutResult | undefined>(undefined);
+
+/** Scoped to the signed-in account by CoachReplyScope; stays mounted across both diary modes. */
+export function DayCuratorShortcutProvider({ children }: { children: ReactNode }) {
+  const { session } = useStore();
   const owner = session.mode === 'cloud' && session.role === 'client' ? session.userId : undefined;
-  const [result, setResult] = useState<{ owner: string; hasClients: boolean; unread?: number | 'unavailable' }>();
+  const [result, setResult] = useState<ShortcutResult>();
 
   useEffect(() => {
     if (!owner) return;
@@ -53,6 +55,17 @@ export function DayCuratorShortcut() {
     return () => { controller.abort(); focus.remove(); clearInterval(interval); };
   }, [owner]);
 
+  return <ShortcutContext.Provider value={result?.owner === owner ? result : undefined}>
+    {children}
+  </ShortcutContext.Provider>;
+}
+
+export function DayCuratorShortcut() {
+  const { session, data, setRole } = useStore();
+  const { tx } = useI18n();
+  const t = useTheme();
+  const owner = session.mode === 'cloud' && session.role === 'client' ? session.userId : undefined;
+  const result = useContext(ShortcutContext);
   const account = data.curatorAccount;
   const hasClients = owner
     ? result?.owner === owner && result.hasClients
