@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.64.3',
+    ru: ['В Продвинутом «Отчёт за день» снова внизу вкладки «День», под комментарием и самочувствием.', 'В Лайте у тренировки теперь два поля: средний и максимальный пульс.'],
+    en: ['In Advanced, the daily report is back at the bottom of Day, below comments and wellbeing.', 'In Light, workouts now have fields for both average and maximum heart rate.'],
+  },
+  {
     v: '0.64.2',
     ru: ['Отчёт куратору в Лайте и Продвинутом показывает цели КБЖУ на дату отчёта. Ранние записи дневника остаются закрытыми.'],
     en: ['Coach reports from Light and Advanced show the nutrition goals for the report date. Earlier diary entries remain private.'],

@@ -10,10 +10,11 @@ import { DisclosureTrigger } from './DayDisclosure';
 
 export type UpdateWorkouts = (sessions: WorkoutSession[]) => WorkoutSession[];
 
-export function WorkoutFields({ entry, onChange, advanced = false, compact = false, pace }: {
+export function WorkoutFields({ entry, onChange, advanced = false, showMaxHeartRate = advanced, compact = false, pace }: {
   entry: DayEntry;
   onChange: (update: UpdateWorkouts) => void;
   advanced?: boolean;
+  showMaxHeartRate?: boolean;
   compact?: boolean;
   pace: { pace: number; personal: boolean };
 }) {
@@ -66,7 +67,7 @@ export function WorkoutFields({ entry, onChange, advanced = false, compact = fal
             <Fields>
               <NumField label={W.minutes} value={w.workoutMin} onChange={(v) => patch({ workoutMin: v })} testID={fieldId('workoutMin')} />
               <NumField label={W.hrAvg} value={w.hrAvg} onChange={(v) => patch({ hrAvg: v })} testID={fieldId('hrAvg')} />
-              {advanced ? <NumField label={W.hrMax} value={w.hrMax} onChange={(v) => patch({ hrMax: v })} /> : null}
+              {showMaxHeartRate ? <NumField label={W.hrMax} value={w.hrMax} onChange={(v) => patch({ hrMax: v })} testID={fieldId('hrMax')} /> : null}
             </Fields>
             {advanced ? (
               <>

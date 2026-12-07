@@ -223,7 +223,7 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
               <Gap h={12} />
               {active === 'activity' ? (
                 <>
-                  <WorkoutFields entry={{ ...e, ...workoutDraft }} pace={derived.pace}
+                  <WorkoutFields entry={{ ...e, ...workoutDraft }} pace={derived.pace} showMaxHeartRate
                     onChange={(update) => setWorkoutDraft((old) => {
                       const entry = { ...e, ...old };
                       return workoutSessionPatch(update(workoutSessions(entry)), entry);
