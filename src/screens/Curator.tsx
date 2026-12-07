@@ -326,8 +326,7 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
 
       </View>
       <View testID={wide ? 'curatorListDetail' : 'curatorSequential'} style={wide ? { flexDirection: 'row', gap: 16, alignItems: 'flex-start' } : undefined}>
-      <ScrollView testID="curatorDashboard" keyboardShouldPersistTaps="handled" scrollEnabled={wide}
-        style={{ display: !wide && detailOpen && sel ? 'none' : 'flex', ...(wide ? { width: 296, maxHeight: Math.max(260, height - 205), flexGrow: 0 } : {}) }}>
+      <CuratorDashboardList wide={wide} height={height} hidden={detailOpen && !!sel}>
         <Card title={C.receivedReports} accent={t.teal}>
           <View testID="curatorNewReports">
             <T bold size={13} color={t.teal}>{copy.fresh} · {newReports.length}</T>
@@ -384,7 +383,7 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
             </Pressable>
           </View>;
         })}
-      </ScrollView>
+      </CuratorDashboardList>
 
       {detailOpen && sel ? (
         <View testID="curatorClientDetail" style={wide ? { flex: 1, minWidth: 0 } : undefined}>
@@ -406,6 +405,24 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
       ) : wide ? <Card style={{ flex: 1 }}><T muted size={14}>{copy.pick}</T></Card> : null}
       </View>
     </View>
+  );
+}
+
+function CuratorDashboardList({ wide, height, hidden, children }: React.PropsWithChildren<{
+  wide: boolean;
+  height: number;
+  hidden: boolean;
+}>) {
+  // On narrow screens the outer Shell owns vertical scrolling. On web a disabled
+  // nested ScrollView sets touch-action: none and blocks swipes on its descendants.
+  if (!wide) {
+    return <View testID="curatorDashboard" style={hidden ? { display: 'none' } : undefined}>{children}</View>;
+  }
+  return (
+    <ScrollView testID="curatorDashboard" keyboardShouldPersistTaps="handled"
+      style={{ width: 296, maxHeight: Math.max(260, height - 205), flexGrow: 0 }}>
+      {children}
+    </ScrollView>
   );
 }
 

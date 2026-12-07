@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.65.1',
+    ru: ['В кабинете куратора на телефоне снова можно прокручивать список клиентов и архив отчётов свайпом.'],
+    en: ['On phones, you can swipe to scroll through the coach dashboard client list and report archive again.'],
+  },
+  {
     v: '0.65.0',
     ru: [
       'Лайт и Продвинутый одинаково подтверждают отправку отчёта за выбранную дату и показывают статус. Нижнее меню стало полупрозрачным, а диалоги открываются плавнее.',
