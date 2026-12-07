@@ -408,27 +408,6 @@ export function DayScreen({
         <WorkoutFields key={adv ? sel : undefined} compact={adv} entry={e} onChange={(update) => setDay(sel, (day) => workoutSessionPatch(update(workoutSessions(day)), day))} advanced={adv} pace={d.pace} />
       </Card>
 
-      {adv ? (
-        <View testID="dailyReportCard">
-          <Card title={compact.report} accent={t.blue}>
-            <T bold>{f.dmy(sel)}</T>
-            <T muted size={12}>
-              {e.reportSentAt ? compact.sent : compact.notSent}{closeStatus ? ' · ' + compact.closed : ''}
-            </T>
-            {kcalShown == null ? <DisclosureTrigger title={compact.noFood + ': ' + compact.manual}
-              open={foodEdit === sel} onPress={() => {
-                setFoodEdit(foodEdit === sel ? undefined : sel);
-                if (foodEdit !== sel) scrollToNutrition?.(nutritionTop.current);
-              }} testID="reportMissingNutrition" /> : null}
-            {reportButtons}
-            {reportNotice}
-            {closeStatus == null ? <Btn small title={D.score.close} onPress={closeDay} testID="closeDay" /> : null}
-            {closeStatus === 'button' ? <Btn small kind="link" title={D.score.reopen}
-              onPress={() => set({ closedAt: undefined })} testID="reopenDay" /> : null}
-          </Card>
-        </View>
-      ) : null}
-      {adv ? <CoachReplyPanel date={sel} onScroll={scrollToReply} /> : null}
       {adv && sel === today ? <AdviceCard /> : null}
 
       {/* Замеры */}
@@ -525,6 +504,28 @@ export function DayScreen({
         ) : null}
         </> : null}
       </Card>
+
+      {adv ? (
+        <View testID="dailyReportCard">
+          <Card title={compact.report} accent={t.blue}>
+            <T bold>{f.dmy(sel)}</T>
+            <T muted size={12}>
+              {e.reportSentAt ? compact.sent : compact.notSent}{closeStatus ? ' · ' + compact.closed : ''}
+            </T>
+            {kcalShown == null ? <DisclosureTrigger title={compact.noFood + ': ' + compact.manual}
+              open={foodEdit === sel} onPress={() => {
+                setFoodEdit(foodEdit === sel ? undefined : sel);
+                if (foodEdit !== sel) scrollToNutrition?.(nutritionTop.current);
+              }} testID="reportMissingNutrition" /> : null}
+            {reportButtons}
+            {reportNotice}
+            {closeStatus == null ? <Btn small title={D.score.close} onPress={closeDay} testID="closeDay" /> : null}
+            {closeStatus === 'button' ? <Btn small kind="link" title={D.score.reopen}
+              onPress={() => set({ closedAt: undefined })} testID="reopenDay" /> : null}
+          </Card>
+        </View>
+      ) : null}
+      {adv ? <CoachReplyPanel date={sel} onScroll={scrollToReply} /> : null}
 
       {!adv ? <>{reportButtons}{reportNotice}<CoachReplyPanel date={sel} onScroll={scrollToReply} /></> : null}
       <Gap h={6} />
