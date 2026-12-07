@@ -69,6 +69,9 @@ function Shot({ src, w, h, label, testID }: { src: HelpShot['src']; w: number; h
   );
 }
 
+// Only show illustrations still representative of the current instructions.
+const currentShots = new Set(['start', 'onboard']);
+
 export function HelpScreen({ onClose }: { onClose: () => void }) {
   const t = useTheme();
   const { lang, tx, f } = useI18n();
@@ -100,7 +103,7 @@ export function HelpScreen({ onClose }: { onClose: () => void }) {
         <T muted size={12}>{H.guideNote}</T>
         {H.guide.map((g, i) => {
           const on = open === g.id;
-          const shot = shots[g.id];
+          const shot = currentShots.has(g.id) ? shots[g.id] : undefined;
           return (
             <View key={g.id} style={{ borderTopWidth: i ? 1 : 0, borderColor: t.line }}>
               <Toggle open={on} title={g.title} onPress={() => setOpen(on ? null : g.id)} testID={'help-' + g.id} />
