@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ElementRef } from 'react';
 import { Pressable, View } from 'react-native';
 import { CloudConnectionButton, CloudConnectionDetail } from './CloudConnection';
 import { useStore } from '../data/store';
@@ -14,7 +14,7 @@ export function DiaryModeHeading({ mode }: { mode: 'chill' | 'advanced' }) {
   const nextMode = mode === 'chill' ? 'advanced' : 'chill';
   const modes = tx.profile.uiMode;
   const [connection, setConnection] = useState<{ anchor: DialogBox | null; closing: boolean }>();
-  const button = useRef<View>(null);
+  const button = useRef<ElementRef<typeof View>>(null);
   const launching = useRef(false);
   const measureButton = () => measureDialogAnchor(button.current);
   const openConnection = () => {
