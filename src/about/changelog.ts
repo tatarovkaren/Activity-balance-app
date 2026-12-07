@@ -9,6 +9,19 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.65.0',
+    ru: [
+      'Лайт и Продвинутый одинаково подтверждают отправку отчёта за выбранную дату и показывают статус. Нижнее меню стало полупрозрачным, а диалоги открываются плавнее.',
+      'Последний приём пищи можно повторить из меню питания и поправить порции. По точкам графика веса и процента жира можно переходить стрелками.',
+      'В кабинете куратора новые отчёты остаются сверху, а просмотренные собраны в сворачиваемый архив по месяцам.',
+    ],
+    en: [
+      'Light and Advanced now confirm the report date and show its sending status. The bottom tabs are translucent, and dialogs open more smoothly.',
+      'Repeat your last meal from the nutrition menu and adjust portions. Use the arrows to move between points on the weight and body fat chart.',
+      'New reports stay at the top of the coach dashboard. Reviewed reports are grouped into a collapsible monthly archive.',
+    ],
+  },
+  {
     v: '0.64.3',
     ru: ['В Продвинутом «Отчёт за день» снова внизу вкладки «День», под комментарием и самочувствием.', 'В Лайте у тренировки теперь два поля: средний и максимальный пульс.'],
     en: ['In Advanced, the daily report is back at the bottom of Day, below comments and wellbeing.', 'In Light, workouts now have fields for both average and maximum heart rate.'],
