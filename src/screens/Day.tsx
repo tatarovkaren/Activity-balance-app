@@ -1,5 +1,5 @@
 import { DiaryModeHeading } from '../ui/DiaryModeHeading';
-import { DayVitalField } from '../ui/DayVitalField';
+import { DayStepsField, DayVitalField } from '../ui/DayVitalField';
 import { useDayReportAction } from '../ui/DayReportAction';
 import { WellbeingScale } from '../ui/WellbeingScale';
 import { DayCuratorShortcut } from '../ui/DayCuratorShortcut';
@@ -12,7 +12,7 @@ import { kcalMismatch, macroKcal } from '../core/energy';
 import { ANOMALY_REASONS, MEAL_SLOTS, type AnomalyReason } from '../core/types';
 import { useStore } from '../data/store';
 import { useDerived } from '../data/derived';
-import { Bar, Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, TextField, Fields } from '../ui/kit';
+import { Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, TextField, Fields } from '../ui/kit';
 import { useTextScale, useTheme } from '../ui/theme';
 import { foodName, useI18n } from '../i18n';
 import { FOOD_BY_ID } from '../core/photo/foods';
@@ -28,7 +28,7 @@ import { CalendarButton, DatePicker, diaryDayMarked } from '../ui/DatePicker';
 import { backupDue } from '../core/backup';
 import { dayPart, greetName } from '../core/greeting';
 import { useBackupExport } from '../ui/backup';
-import { DAY_CLOSE_HOUR, dayClosed, scoreDay, scoreSteps, type DayScore } from '../core/dayscore';
+import { DAY_CLOSE_HOUR, dayClosed, scoreDay, type DayScore } from '../core/dayscore';
 import { DayLabel, metricText, scoreColor, ScoreRow } from '../ui/score';
 import { AdviceCard } from './Advice';
 import { WeekStrip, WeekCount } from '../ui/week';
@@ -75,7 +75,6 @@ export function DayScreen({
   const tg = plan.kind === 'ok' ? plan.targets : null;
   // итог дня по цели: калории, белок и шаги (вариант B «шкала с коридором»)
   const score: DayScore | null = tg ? scoreDay(e, sel, tg, profile) : null;
-  const stepsScore = score ? score.steps : scoreSteps(e.steps, profile.stepGoal, sel === todayISO() && new Date().getHours() < DAY_CLOSE_HOUR);
   const mode = plan.kind === 'none' ? undefined : plan.setting.mode;
   const [confirmClear, setConfirmClear] = useState(false);
   const report = useDayReportAction(sel, plan);
@@ -177,9 +176,9 @@ export function DayScreen({
 
   const closeDay = () => set({ closedAt: reportTimestamp() });
   const reportButtons = (
-    <Row gap={8} style={{ marginTop: adv ? 8 : 0, marginBottom: 6 }}>
-      {report.button(D.report.send, "sendReport")}
-      {Platform.OS === 'web' ? <Btn title={D.report.image} onPress={() => makeReport()} testID="downloadReport" style={{ flexGrow: 1, flexShrink: 1, maxWidth: '100%' }} /> : null}
+    <Row gap={8} style={{ marginTop: adv ? 8 : 0, marginBottom: 6, alignItems: 'stretch' }}>
+      {report.button("sendReport")}
+      {Platform.OS === 'web' ? <Btn small title={D.report.image} onPress={() => makeReport()} testID="downloadReport" style={{ flex: 1, minWidth: 0, minHeight: 44 }} /> : null}
     </Row>
   );
   const reportNotice = <>{reportMsg?.date === sel ? <Note color={t.red}>{reportMsg.text}</Note> : null}{report.status}{report.dialog}</>;
@@ -284,14 +283,9 @@ export function DayScreen({
 
         {/* Шаги */}
         <Card title={D.steps.title} accent={t.green} style={vitalCardStyle}>
-          <DayVitalField key={sel} field="steps" big compactValue={adv} fitTextScale={Math.max(1, fontScale)} accessibilityLabel={D.steps.title} value={e.steps} onSave={steps => set({ steps })} placeholder="0" testID="steps" />
-          <Gap h={8} />
-          <Bar value={(e.steps || 0) / (profile.stepGoal || 10000)} color={e.steps ? scoreColor(t, stepsScore.tone) : t.green} />
-          <Gap h={4} />
-          <T muted size={12}>{D.steps.goal(int(profile.stepGoal))}{e.steps ? ` · ${Math.round(((e.steps || 0) / profile.stepGoal) * 100)}%` : ''}</T>
-          {e.steps ? (
-            <T size={12} bold color={scoreColor(t, stepsScore.tone)} testID="stepsStatus">{metricText(L, stepsScore, 'steps')}</T>
-          ) : null}
+          <DayStepsField key={sel} goal={profile.stepGoal} dayOpen={dayClosed(e, sel) == null} showStatus
+            big compactValue={adv} fitTextScale={Math.max(1, fontScale)} accessibilityLabel={D.steps.title}
+            value={e.steps} onSave={steps => set({ steps })} placeholder="0" testID="steps" />
         </Card>
       </View>
 
