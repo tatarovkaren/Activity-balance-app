@@ -13,13 +13,13 @@ type ShortcutResult = { owner: string; hasClients: boolean; unread?: number | 'u
 const ShortcutContext = createContext<ShortcutResult | undefined>(undefined);
 
 /** Scoped to the signed-in account by CoachReplyScope; stays mounted across both diary modes. */
-export function DayCuratorShortcutProvider({ children }: { children: ReactNode }) {
+export function DayCuratorShortcutProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
   const { session } = useStore();
   const owner = session.mode === 'cloud' && session.role === 'client' ? session.userId : undefined;
   const [result, setResult] = useState<ShortcutResult>();
 
   useEffect(() => {
-    if (!owner) return;
+    if (!owner || !enabled) return;
     const controller = new AbortController();
     let pending = false;
     const refresh = async () => {
@@ -53,7 +53,7 @@ export function DayCuratorShortcutProvider({ children }: { children: ReactNode }
     const focus = AppState.addEventListener('change', state => { if (state === 'active') void refresh(); });
     const interval = setInterval(() => { if (AppState.currentState === 'active') void refresh(); }, 60_000);
     return () => { controller.abort(); focus.remove(); clearInterval(interval); };
-  }, [owner]);
+  }, [owner, enabled]);
 
   return <ShortcutContext.Provider value={result?.owner === owner ? result : undefined}>
     {children}

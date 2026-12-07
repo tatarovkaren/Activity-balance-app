@@ -176,6 +176,7 @@ function Shell() {
   const page = legal ? 'legal' : session.mode === 'none' ? 'login' : curator ? 'curator' : onboarding ? 'onboard' :
     tab === 'day' ? 'day:' + data.profile.uiMode : tab === 'food' && foodMeal ? 'food:entry' : tab;
   return (
+    <DayCuratorShortcutProvider enabled={page.startsWith('day:')}>
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <StatusBar style={t.dark ? 'light' : 'dark'} />
       {Platform.OS === 'web' ? <style>{glassNav + webMotion}</style> : null}
@@ -292,6 +293,7 @@ function Shell() {
         </View>
       ) : null}
     </View>
+    </DayCuratorShortcutProvider>
   );
 }
 
@@ -303,7 +305,7 @@ function Themed() {
         <TextSizeProvider size={data.profile.textSize}>
           <CloudConnectionProvider>
             <CoachReplyScope key={session.mode + ':' + session.userId}>
-              <DayCuratorShortcutProvider><Shell /></DayCuratorShortcutProvider>
+              <Shell />
             </CoachReplyScope>
           </CloudConnectionProvider>
         </TextSizeProvider>
