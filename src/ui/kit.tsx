@@ -1,3 +1,4 @@
+import { motion } from './motion';
 import React, { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextStyle, type ViewStyle } from 'react-native';
 import { MONO, useFs, useTheme } from './theme';
@@ -338,6 +339,7 @@ export function Btn({
     );
   return (
     <Pressable
+      {...motion("action")}
       testID={testID}
       accessibilityLabel={accessibilityLabel}
       accessibilityRole={expanded == null ? undefined : "button"}
@@ -385,6 +387,7 @@ export function Seg<V extends string>({
         return (
           <Pressable
             key={o.v}
+            {...motion("action")}
             onPress={() => onChange(o.v)}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
@@ -402,7 +405,7 @@ export function Bar({ value, color }: { value: number; color: string }) {
   const t = useTheme();
   return (
     <View style={{ height: 6, borderRadius: 3, backgroundColor: t.line, overflow: 'hidden' }}>
-      <View style={{ width: `${Math.max(0, Math.min(100, value * 100))}%`, height: 6, backgroundColor: color }} />
+      <View {...motion("bar-fill")} style={{ width: `${Math.max(0, Math.min(100, value * 100))}%`, height: 6, backgroundColor: color }} />
     </View>
   );
 }

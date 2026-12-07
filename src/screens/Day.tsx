@@ -36,6 +36,7 @@ import { weekWorkouts } from '../core/workouts';
 import { workoutSessionPatch, workoutSessions } from '../core/workout-sessions';
 import { DayAddFood, DayFoodDialog, useDayFoodDialog } from '../ui/DayFoodDialog';
 import { WorkoutFields } from '../ui/WorkoutFields';
+import { MotionDisclosure, motion } from '../ui/motion';
 import { DisclosureTrigger, InfoCard, InfoDisclosure } from '../ui/DayDisclosure';
 
 const reportTimestamp = () => Date.now();
@@ -291,8 +292,8 @@ export function DayScreen({
         </Card>
       </View>
 
-      {adv && trendOpen ? <DiaryCharts sel={sel} profile={profile} days={days} keep={keep}
-        advanced compact bodyTrend weightEmptyHint={weighHint} free={storePlan === 'free'} /> : null}
+      {adv ? <MotionDisclosure open={trendOpen} testID="dayWeightTrendDisclosure"><DiaryCharts sel={sel} profile={profile} days={days} keep={keep}
+        advanced compact bodyTrend weightEmptyHint={weighHint} free={storePlan === 'free'} /></MotionDisclosure> : null}
 
       {/* КБЖУ */}
       <View onLayout={evt => { nutritionTop.current = evt.nativeEvent.layout.y; }}>
@@ -329,7 +330,7 @@ export function DayScreen({
               <DisclosureTrigger title={compact.manual} open={foodEdit === sel}
                 onPress={() => setFoodEdit(foodEdit === sel ? undefined : sel)} testID="dayManualEntry" />
             </Row>
-            {foodEdit === sel ? foodFields : null}
+            {foodEdit === sel ? <View {...motion("appear")}>{foodFields}</View> : null}
             {score && (score.kcal.status === 'over' || score.kcal.status === 'under' || score.protein.status === 'under') ? (
               <T size={12} testID="dayNutritionWarning">
                 {D.food.kcal}: {metricText(L, score.kcal, 'kcal')} · {D.food.p}: {metricText(L, score.protein, 'protein')}
@@ -404,7 +405,7 @@ export function DayScreen({
         {adv ? <DisclosureTrigger title={mh.kind === 'none' ? compact.measureEdit : compact.measures}
           open={measureEdit === sel} onPress={() => setMeasureEdit(measureEdit === sel ? undefined : sel)}
           testID="dayMeasurementsToggle" /> : null}
-        {!adv || measureEdit === sel ? <>
+        <MotionDisclosure open={!adv || measureEdit === sel}>
           {adv ? <InfoDisclosure label={compact.measureInfo} testID="dayMeasurementsInfo"><T size={13}>{compact.measureTips}</T></InfoDisclosure> : null}
         <Gap h={6} />
         <Fields>
@@ -459,7 +460,7 @@ export function DayScreen({
             <T mono>{age != null && norm ? `${age} · ${norm[0]}–${norm[1]}%` : '—'}</T>
           </View>
         </Row>
-        </> : null}
+        </MotionDisclosure>
       </Card>
 
       {/* Комментарий */}
@@ -471,7 +472,7 @@ export function DayScreen({
           open={commentEdit === sel} onPress={() => setCommentEdit(commentEdit === sel ? undefined : sel)}
           testID="dayCommentToggle" /> : null}
         {adv && commentEdit !== sel && e.comment ? <T muted size={12} numberOfLines={1}>{e.comment}</T> : null}
-        {!adv || commentEdit === sel ? <>
+        <MotionDisclosure open={!adv || commentEdit === sel}>
           {adv ? <TextField multiline value={e.comment} onChange={(v) => set({ comment: v })} placeholder={D.comment.placeholder} testID="comment" /> : null}
         <Gap h={10} />
         <T muted size={12}>{D.comment.unusual}</T>
@@ -487,7 +488,7 @@ export function DayScreen({
         {profile.sex === 'female' && e.anomaly === 'cycle' ? (
           <Note color={t.violet}>{D.comment.cycleNote}</Note>
         ) : null}
-        </> : null}
+        </MotionDisclosure>
       </Card>
 
       {adv ? (

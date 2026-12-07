@@ -33,6 +33,7 @@ import { coachSwitchColors } from '../ui/palette';
 import { goalShort, reasonText } from '../ui/format';
 import { errorText, useI18n, type I18n } from '../i18n';
 import { CalendarIcon, DatePicker } from '../ui/DatePicker';
+import { MotionDisclosure, MotionScreen, motion } from '../ui/motion';
 import { DisclosureTrigger, InfoDisclosure } from '../ui/DayDisclosure';
 import { DiaryCharts } from './Charts';
 import { CuratorAdvice } from './Advice';
@@ -306,14 +307,14 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
           <Btn small title={A.invite} onPress={() => setShowInvite(v => !v)} expanded={showInvite}
             testID="curatorInviteToggle" style={{ minHeight: 44, flex: 1, minWidth: 0 }} />
         </Row>
-        {showInvite ? <View testID="promoPanel">
+        <MotionDisclosure open={showInvite}><View testID="promoPanel">
           <PromoPanel acc={acc} actions={promoActions} err={promoErr} manageInClient />
-        </View> : null}
+        </View></MotionDisclosure>
         <T size={13} color={attention ? t.amber : t.green}>{C.summary(rows.length - attention, rows.length, attention)}</T>
         {err ? <Note color={t.red}>{err}</Note> : null}
         {lastAction ? <Note color={t.green}>{lastAction}</Note> : null}
         <DisclosureTrigger title={A.menu} open={showTools} onPress={() => setShowTools(v => !v)} testID="curatorToolsToggle" />
-        {showTools ? <View testID="curatorDashboardActions">
+        <MotionDisclosure open={showTools}><View testID="curatorDashboardActions">
           <Card title={A.menu}>
             <PromoSidebar acc={acc} />
             {cloud ? <>
@@ -322,7 +323,7 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
                 style={{ maxWidth: '100%' }} testID="curatorRefresh" />
             </> : null}
           </Card>
-        </View> : null}
+        </View></MotionDisclosure>
 
       </View>
       <View testID={wide ? 'curatorListDetail' : 'curatorSequential'} style={wide ? { flexDirection: 'row', gap: 16, alignItems: 'flex-start' } : undefined}>
@@ -336,7 +337,7 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
           {archived.length ? <>
             <DisclosureTrigger title={copy.reviewed + ' · ' + archived.length} open={archiveOpen}
               onPress={() => setArchiveOpen(open => !open)} testID="curatorArchiveToggle" />
-            {archiveOpen ? <View testID="curatorArchive">
+            <MotionDisclosure open={archiveOpen}><View testID="curatorArchive">
               {demoReviewed.size ? <T muted size={12}>{copy.demoArchive}</T> : null}
               {archiveMonths.slice(0, monthLimit).map(({ month, items }) => {
                 const open = activeMonth === month;
@@ -344,16 +345,16 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
                   <DisclosureTrigger title={monthText.format(new Date(month + '-01T12:00:00Z')) + ' · ' + items.length}
                     open={open} testID={'curatorArchiveMonth-' + month}
                     onPress={() => { setActiveMonth(open ? undefined : month); setReportLimit(REPORT_BATCH); }} />
-                  {open ? <View testID={'curatorArchiveRows-' + month} style={{ paddingLeft: 8 }}>
+                  <MotionDisclosure open={open}><View testID={'curatorArchiveRows-' + month} style={{ paddingLeft: 8 }}>
                     {items.slice(0, reportLimit).map(report => renderReport(report, false))}
                     {items.length > reportLimit ? <Btn small title={copy.moreReports} onPress={() => setReportLimit(n => n + REPORT_BATCH)}
                       testID="curatorArchiveMoreReports" /> : null}
-                  </View> : null}
+                  </View></MotionDisclosure>
                 </View>;
               })}
               {archiveMonths.length > monthLimit ? <Btn small title={copy.moreMonths} onPress={() => setMonthLimit(n => n + MONTH_BATCH)}
                 testID="curatorArchiveMoreMonths" /> : null}
-            </View> : null}
+            </View></MotionDisclosure>
           </> : null}
         </Card>
 
@@ -369,7 +370,7 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
           const reason = c.status.tone === 'warn' ? c.status.text : c.r?.reliability === 'low' ? A.lowReliability : c.status.text;
           return <View key={c.id} testID="curatorClientCard">
             {(idx === 0 || needsAttention(listed[idx - 1]) !== warn) ? <T muted size={12} style={{ marginBottom: 6 }}>{warn ? A.attention : A.otherClients}</T> : null}
-            <Pressable accessibilityRole="button" accessibilityLabel={A.openClient(c.name)}
+            <Pressable {...motion("action")} accessibilityRole="button" accessibilityLabel={A.openClient(c.name)}
               testID={'curatorOpenClient-' + c.id} onPress={() => openClient(c.id)}
               style={({ pressed }) => ({
                 minHeight: 48, marginBottom: 8, padding: 10, borderWidth: 1, borderRadius: 12,
@@ -386,9 +387,9 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
       </CuratorDashboardList>
 
       {detailOpen && sel ? (
-        <View testID="curatorClientDetail" style={wide ? { flex: 1, minWidth: 0 } : undefined}>
+        <View {...motion("appear")} testID="curatorClientDetail" style={wide ? { flex: 1, minWidth: 0 } : undefined}>
           {!wide ? <><Btn kind="link" title={A.back} onPress={back} testID="curatorBackToClients" /><Gap h={8} /></> : null}
-          <ClientDay key={sel.id} c={sel} today={today} cloud={cloud} reload={reload} besideList={wide}
+          <MotionScreen screen={sel.id}><ClientDay key={sel.id} c={sel} today={today} cloud={cloud} reload={reload} besideList={wide}
             reportDate={reportDates[sel.id]} drafts={drafts[sel.id]}
             setDraft={(date, text, expected) => setDrafts(cur => {
               const previous = cur[sel.id] || {};
@@ -400,7 +401,7 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
             demoComments={demoComments[sel.id] || []} onDemoComment={(entry) => {
               setDemoComments((cur) => ({ ...cur, [sel.id]: [...(cur[sel.id] || []), entry] }));
             }}
-          />
+          /></MotionScreen>
         </View>
       ) : wide ? <Card style={{ flex: 1 }}><T muted size={14}>{copy.pick}</T></Card> : null}
       </View>
