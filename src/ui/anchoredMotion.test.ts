@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { relativeDialogMotion, type DialogBox } from './anchoredMotion';
+import { belowDialogBounds, relativeDialogMotion, type DialogBox } from './anchoredMotion';
 
 const viewport: DialogBox = { x: 0, y: 0, width: 390, height: 740 };
 const panel: DialogBox = { x: 20, y: 180, width: 350, height: 380 };
@@ -26,5 +26,28 @@ describe('anchored dialog transitions', () => {
     expect(relativeDialogMotion({ ...anchor, x: viewport.width + 2 }, panel, viewport)).toBeNull();
     expect(relativeDialogMotion(anchor, panel, { ...viewport, height: 490 })).toBeNull();
     expect(relativeDialogMotion(anchor, panel, { ...viewport, x: 200, width: 190 })).toBeNull();
+  });
+});
+
+describe('status popup placement', () => {
+  it('sits 8 pixels below the icon, centered when there is room', () => {
+    const desktop = { x: 0, y: 0, width: 1280, height: 800 };
+    expect(belowDialogBounds({ x: 562, y: 16, width: 44, height: 44 }, desktop))
+      .toEqual({ x: 404, y: 68, width: 360, height: 720 });
+  });
+
+  it('fits a narrow screen and accounts for viewport offsets', () => {
+    expect(belowDialogBounds({ x: 218, y: 32, width: 44, height: 44 }, { x: 20, y: 20, width: 277, height: 550 }))
+      .toEqual({ x: 32, y: 84, width: 253, height: 474 });
+  });
+
+  it('reserves room for the message on short screens', () => {
+    expect(belowDialogBounds({ ...anchor, y: 160 }, { ...viewport, height: 200 }))
+      .toMatchObject({ y: 100, height: 88 });
+  });
+
+  it('opens near the top if there is no useful trigger', () => {
+    expect(belowDialogBounds(null, viewport)).toMatchObject({ y: 12, x: 15 });
+    expect(belowDialogBounds({ ...anchor, y: -60 }, viewport)).toMatchObject({ y: 12, x: 15 });
   });
 });

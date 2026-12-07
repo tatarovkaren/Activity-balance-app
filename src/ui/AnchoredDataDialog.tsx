@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Dimensions, Easing, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTheme } from './theme';
-import { relativeDialogMotion, validDialogBox, type DialogBox as Box, type DialogMotion as Motion } from './anchoredMotion';
+import { belowDialogBounds, relativeDialogMotion, validDialogBox, type DialogBox as Box, type DialogMotion as Motion } from './anchoredMotion';
 type ViewRef = React.ElementRef<typeof View>;
 const OPEN_MS = 260;
 const CLOSE_MS = 215;
@@ -41,7 +41,7 @@ export function measureDialogAnchor(view: ViewRef | null) {
 
 export function AnchoredDataDialog({
   anchor, measureAnchor, closing, requestClose, onClosed, children,
-  onOpened, testID = 'chillDataDialog', header, contentKey, dismissOnBackdrop,
+  onOpened, testID = 'chillDataDialog', header, contentKey, dismissOnBackdrop, dismissContentHint, placement,
 }: {
   anchor: Box | null;
   measureAnchor: () => Promise<Box | null>;
@@ -53,6 +53,8 @@ export function AnchoredDataDialog({
   header?: React.ReactNode;
   contentKey?: string;
   dismissOnBackdrop?: boolean;
+  dismissContentHint?: string;
+  placement?: 'below-anchor';
   children: React.ReactNode;
 }) {
   const t = useTheme();
@@ -158,6 +160,7 @@ export function AnchoredDataDialog({
   }, [anchor, closing, progress, reduced]);
 
   const start = reduced ? null : motion;
+  const bounds = placement === 'below-anchor' ? belowDialogBounds(anchor, visibleWindow()) : null;
   const close = () => { if (!closing) requestClose(); };
   const interpolate = (from: number, to: number) => progress.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
   return <Modal visible transparent animationType="none" onShow={() => setShown(true)} onRequestClose={close}>
@@ -168,7 +171,8 @@ export function AnchoredDataDialog({
           style={StyleSheet.absoluteFill} onPress={close} testID="anchoredDialogBackdrop" /> : null}
       </Animated.View>
       <View ref={card} collapsable={false} onLayout={() => setLaidOut(true)}
-        style={{ width: '100%', maxWidth: 480, maxHeight: '100%', flexShrink: 1 }}>
+        style={bounds ? { position: 'absolute', left: bounds.x, top: bounds.y, width: bounds.width, maxHeight: bounds.height }
+          : { width: '100%', maxWidth: 480, maxHeight: '100%', flexShrink: 1 }}>
         <Animated.View testID={testID} accessibilityViewIsModal
           pointerEvents={closing || motion === undefined ? 'none' : 'auto'}
           style={{
@@ -181,8 +185,12 @@ export function AnchoredDataDialog({
           }}>
           {header ? <View style={{ paddingHorizontal: 14, paddingTop: 14, paddingBottom: 8 }}>{header}</View> : null}
           <ScrollView key={contentKey} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, flexShrink: 1 }}
-            contentContainerStyle={header ? { paddingHorizontal: 14, paddingBottom: 14, gap: 10 } : { padding: 18 }}>
-            {children}
+            contentContainerStyle={dismissContentHint ? undefined
+              : header ? { paddingHorizontal: 14, paddingBottom: 14, gap: 10 } : { padding: 18 }}>
+            {dismissContentHint ? <Pressable accessibilityRole="button" accessibilityHint={dismissContentHint}
+              onPress={close} style={{ padding: 18 }} testID="anchoredDialogDismissContent">
+              {children}
+            </Pressable> : children}
           </ScrollView>
         </Animated.View>
       </View>

@@ -1,17 +1,30 @@
-import { useState } from 'react';
+import { useRef, useState, type ElementRef } from 'react';
 import { Pressable, View } from 'react-native';
 import { CloudConnectionButton, CloudConnectionDetail } from './CloudConnection';
 import { useStore } from '../data/store';
 import { useI18n } from '../i18n';
 import { Row, T } from './kit';
 import { DIARY_MODE_FILL } from './palette';
+import { AnchoredDataDialog, measureDialogAnchor } from './AnchoredDataDialog';
+import type { DialogBox } from './anchoredMotion';
 
 export function DiaryModeHeading({ mode }: { mode: 'chill' | 'advanced' }) {
   const { tx } = useI18n();
   const { setProfile } = useStore();
   const nextMode = mode === 'chill' ? 'advanced' : 'chill';
   const modes = tx.profile.uiMode;
-  const [showConnection, setShowConnection] = useState(false);
+  const [connection, setConnection] = useState<{ anchor: DialogBox | null; closing: boolean }>();
+  const button = useRef<ElementRef<typeof View>>(null);
+  const launching = useRef(false);
+  const measureButton = () => measureDialogAnchor(button.current);
+  const openConnection = () => {
+    if (connection || launching.current) return;
+    launching.current = true;
+    void measureButton().then(anchor => {
+      launching.current = false;
+      setConnection({ anchor, closing: false });
+    });
+  };
   return (
     <View>
       <Row gap={8} style={{ flexWrap: 'wrap', marginBottom: 6 }}>
@@ -32,10 +45,18 @@ export function DiaryModeHeading({ mode }: { mode: 'chill' | 'advanced' }) {
               <T size={14} color="#FFFFFF">⇄</T>
             </Row>
           </Pressable>
-          <CloudConnectionButton expanded={showConnection} onToggle={() => setShowConnection(value => !value)} />
+          <View ref={button} collapsable={false}>
+            <CloudConnectionButton expanded={!!connection && !connection.closing} onOpen={openConnection} />
+          </View>
         </Row>
       </Row>
-      {showConnection ? <CloudConnectionDetail /> : null}
+      {connection ? <AnchoredDataDialog anchor={connection.anchor} measureAnchor={measureButton}
+        closing={connection.closing}
+        requestClose={() => setConnection(current => current && { ...current, closing: true })}
+        onClosed={() => setConnection(undefined)}
+        testID="cloudConnectionDialog" placement="below-anchor" dismissOnBackdrop dismissContentHint={tx.connection.dismissHint}>
+        <CloudConnectionDetail />
+      </AnchoredDataDialog> : null}
     </View>
   );
 }
