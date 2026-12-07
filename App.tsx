@@ -38,6 +38,32 @@ const TABS: { id: Exclude<Tab, 'hand' | 'help' | 'wiki' | 'food' | 'foodPhoto' |
   { id: 'profile', icon: '⚙' },
 ];
 
+
+const glassNav = `
+  [data-testid^="glassTabNav-"] { isolation: isolate; }
+  @supports ((backdrop-filter: blur(8px)) or (-webkit-backdrop-filter: blur(8px))) {
+    [data-testid^="glassTabNav-"] {
+      --glass-fill: rgba(255,255,255,.88);
+      --glass-shine: rgba(255,255,255,.90);
+      background: linear-gradient(180deg, var(--glass-shine), transparent 48%), var(--glass-fill) !important;
+      -webkit-backdrop-filter: blur(10px) saturate(115%);
+      backdrop-filter: blur(10px) saturate(115%);
+    }
+    [data-testid="glassTabNav-dark"] {
+      --glass-fill: rgba(14,21,30,.88);
+      --glass-shine: rgba(52,63,80,.45);
+    }
+  }
+  @media (prefers-reduced-transparency: reduce), (forced-colors: active), (prefers-contrast: more) {
+    [data-testid^="glassTabNav-"] {
+      background: #fff !important;
+      -webkit-backdrop-filter: none !important;
+      backdrop-filter: none !important;
+    }
+    [data-testid="glassTabNav-dark"] { background: #111820 !important; }
+  }
+`;
+
 function Shell() {
   const { ready, session, data, sync, loadingCloud, retryCloud, localSaveFailed, retryLocalSave, leaving, logout, setRole } = useStore();
   const t = useTheme();
@@ -145,6 +171,7 @@ function Shell() {
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <StatusBar style={t.dark ? 'light' : 'dark'} />
+      {Platform.OS === 'web' ? <style>{glassNav}</style> : null}
       {update ? (
         <Pressable
           onPress={reloadApp}
@@ -225,7 +252,8 @@ function Shell() {
         )}
       </ScrollView>
       {session.mode !== 'none' && !curator && !onboarding ? (
-        <View style={[compactTabNav ? { flexShrink: 0 } : { position: 'absolute', left: 0, right: 0, bottom: 0 },
+        <View testID={Platform.OS === 'web' ? (t.dark ? 'glassTabNav-dark' : 'glassTabNav-light') : undefined}
+          style={[compactTabNav ? { flexShrink: 0 } : { position: 'absolute', left: 0, right: 0, bottom: 0 },
           { backgroundColor: t.card, borderTopWidth: 1, borderColor: t.line }]}>
           <View style={{ flexDirection: 'row', maxWidth: maxW, width: '100%', alignSelf: 'center' }}>
             {TABS.map((x) => {
@@ -235,6 +263,8 @@ function Shell() {
               return (
                 <Pressable
                   key={x.id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
                   onPress={() => setTab(x.id)}
                   style={{ flex: 1, alignItems: 'center', paddingTop: 8, paddingBottom: 10, borderTopWidth: 3, borderColor: on ? t.amber : 'transparent' }}
                   testID={'tab-' + x.id}

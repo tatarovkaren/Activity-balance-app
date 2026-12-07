@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PhotoMeal } from '../types';
 import { addPhotoMeal } from './meals';
-import { mealFromRepeat, recentMeals } from './repeatMeal';
+import { latestRepeatableMeal, mealFromRepeat, recentMeals } from './repeatMeal';
 
 const source: PhotoMeal = { id: 'a', meal: 'lunch', at: 1, provider: 'catalog',
   kcal: 300, p: 30, f: 10, c: 20, kcalMin: 300, kcalMax: 300, rangePct: 0,
@@ -19,6 +19,17 @@ describe('repeat a meal', () => {
       '2026-11-04': { photoMeals: [source] },
     };
     expect(recentMeals(days, '2026-11-03', 'lunch').map(x => x.meal.id)).toEqual(['new', 'a']);
+  });
+  it('quick repeat picks newest valid earlier meal across slots and skips incomplete data', () => {
+    const newer = { ...source, id: 'd', at: 5, meal: 'dinner' as const };
+    const days = {
+      '2026-11-01': { photoMeals: [source] },
+      '2026-11-02': { photoMeals: [source, newer, { ...source, id: 'broken', at: 9, items: [] }] },
+      '2026-11-03': { photoMeals: [{ ...source, provider: 'demo' }] },
+      '2026-11-04': { photoMeals: [source] },
+    };
+    expect(latestRepeatableMeal(days, '2026-11-04')).toEqual({ date: '2026-11-02', meal: newer });
+    expect(latestRepeatableMeal(days, '2026-11-01')).toBeUndefined();
   });
   it('recalculates each item by its changed portion without modifying source or other totals', () => {
     const m = mealFromRepeat(source, [50, 160], meta)!;

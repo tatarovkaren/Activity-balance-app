@@ -1,20 +1,17 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { shiftDate, todayISO, type ISODate } from '../core/dates';
 import { macroKcal } from '../core/energy';
-import { mealFromRepeat, recentMeals } from '../core/photo/repeatMeal';
+import { recentMeals } from '../core/photo/repeatMeal';
 import { FOOD_BY_ID } from '../core/photo/foods';
 import { dayPlan } from '../core/targets';
 import { MEAL_SLOTS, type MealSlot, type PhotoMeal } from '../core/types';
 import { useStore } from '../data/store';
 import { foodName, useI18n } from '../i18n';
-import { Btn, Card, Gap, NumField, Row, T } from '../ui/kit';
+import { Btn, Card, Gap, Row, T } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 
-function repeatedMealRecord(preview: PhotoMeal): PhotoMeal {
-  const at = Date.now();
-  return { ...preview, at, id: 'repeat-' + at + '-' + Math.random().toString(36).slice(2, 9) };
-}
+import { RepeatMealReview } from '../ui/RepeatMealReview';
 
 export function FoodDiary({ date, setDate, onClose, onAdd, onFatSecret }: {
   date: ISODate;
@@ -28,24 +25,15 @@ export function FoodDiary({ date, setDate, onClose, onAdd, onFatSecret }: {
   const { tx, f } = L;
   const { data: { profile, days, keep }, addMeal } = useStore();
   const [repeat, setRepeat] = useState<{ date: ISODate; slot: MealSlot }>();
-  const [draft, setDraft] = useState<{ date: ISODate; sourceDate: ISODate; meal: PhotoMeal; grams: (number | undefined)[] }>();
+  const [draft, setDraft] = useState<{ date: ISODate; source: { date: ISODate; meal: PhotoMeal } }>();
   const [saved, setSaved] = useState<{ date: ISODate; slot: MealSlot }>();
-  const savedDraft = useRef<typeof draft>(undefined);
   const slot = repeat?.date === date ? repeat.slot : undefined;
-  const active = slot && draft?.date === date && draft.meal.meal === slot ? draft : undefined;
+  const active = slot && draft?.date === date && draft.source.meal.meal === slot ? draft : undefined;
   const recent = useMemo(() => slot ? recentMeals(days, date, slot) : [], [days, date, slot]);
-  const preview = active ? mealFromRepeat(active.meal, active.grams, { id: '', meal: active.meal.meal, at: 0 }) : undefined;
   const itemName = (item: PhotoMeal['items'][number]) =>
     item.foodId && FOOD_BY_ID[item.foodId] ? foodName(L, item.foodId) : item.name;
   const closeRepeat = () => { setRepeat(undefined); setDraft(undefined); };
   const pickDate = (day: ISODate) => { closeRepeat(); setSaved(undefined); setDate(day); };
-  const saveRepeat = () => {
-    if (!active || !preview || !slot || savedDraft.current === active) return;
-    savedDraft.current = active;
-    addMeal(date, repeatedMealRecord(preview));
-    setSaved({ date, slot });
-    closeRepeat();
-  };
   const day = days[date] || {};
   const plan = useMemo(() => dayPlan(profile, days, keep, date), [profile, days, keep, date]);
   const targets = plan.kind === 'ok' ? plan.targets : null;
@@ -111,22 +99,10 @@ export function FoodDiary({ date, setDate, onClose, onAdd, onFatSecret }: {
                     title={f.dm(entry.date) + ' · ' + entry.meal.items.slice(0, 2).map(itemName).join(', ') +
                       (entry.meal.items.length > 2 ? ' +' + (entry.meal.items.length - 2) : '')}
                     testID={'foodRepeatChoice-' + i}
-                    onPress={() => setDraft({ date, sourceDate: entry.date, meal: entry.meal, grams: entry.meal.items.map(item => item.grams) })} />
-                )) : <>
-                  <T bold size={16}>{tx.catalog.repeatReview}</T>
-                  <T muted size={13}>{tx.catalog.repeatSource(f.dmy(active.sourceDate))}</T>
-                  {active.meal.items.map((item, i) => (
-                    <NumField key={i} label={itemName(item) + ', ' + tx.common.g} value={active.grams[i]} digits={1}
-                      testID={'foodRepeatGrams-' + i}
-                      onChange={value => setDraft({ ...active, grams: active.grams.map((g, j) => j === i ? value : g) })} />
-                  ))}
-                  {preview ? <T bold testID="foodRepeatTotals">{f.int(preview.kcal)} {tx.common.kcal}</T>
-                    : <T color={t.red} size={12}>{tx.catalog.repeatInvalid}</T>}
-                  <Row gap={8}>
-                    <Btn kind="solid" title={tx.catalog.repeatSave} disabled={!preview} onPress={saveRepeat} testID="foodRepeatSave" />
-                    <Btn title={tx.common.cancel} onPress={closeRepeat} testID="foodRepeatCancel" />
-                  </Row>
-                </>}
+                    onPress={() => setDraft({ date, source: entry })} />
+                )) : <RepeatMealReview key={active.source.date + active.source.meal.id} date={date} source={active.source}
+                  onCancel={closeRepeat}
+                  onSave={meal => { addMeal(date, meal); setSaved({ date, slot }); closeRepeat(); }} />}
               </View>
             ) : null}
             {saved?.date === date && saved.slot === slot ? <T color={t.green} size={13} testID="foodRepeatDone">{tx.catalog.repeatDone}</T> : null}

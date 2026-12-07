@@ -1,11 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, Dimensions, Easing, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTheme } from './theme';
-
-type Box = { x: number; y: number; width: number; height: number };
-type Motion = { x: number; y: number; sx: number; sy: number };
+import { relativeDialogMotion, validDialogBox, type DialogBox as Box, type DialogMotion as Motion } from './anchoredMotion';
 type ViewRef = React.ElementRef<typeof View>;
-const IDENTITY: Motion = { x: 0, y: 0, sx: 1, sy: 1 };
+const OPEN_MS = 260;
+const CLOSE_MS = 215;
+const FADE_MS = 140;
+
+function visibleWindow(): Box {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    const v = window.visualViewport;
+    return v ? { x: v.offsetLeft, y: v.offsetTop, width: v.width, height: v.height }
+      : { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight };
+  }
+  const { width, height } = Dimensions.get('window');
+  return { x: 0, y: 0, width, height };
+}
+
 
 function boxOf(view: ViewRef) {
   return new Promise<Box>(resolve => {
@@ -20,19 +31,12 @@ export function measureDialogAnchor(view: ViewRef | null) {
     const timeout = setTimeout(() => resolve(null), 100);
     void boxOf(view).then(box => {
       clearTimeout(timeout);
-      resolve(Object.values(box).every(Number.isFinite) && box.width > 0 && box.height > 0 ? box : null);
+      resolve(validDialogBox(box) ? box : null);
+    }, () => {
+      clearTimeout(timeout);
+      resolve(null);
     });
   });
-}
-
-function relativeMotion(anchor: Box | null, panel: Box | null): Motion {
-  if (!anchor || !panel) return IDENTITY;
-  return {
-    x: anchor.x + anchor.width / 2 - panel.x - panel.width / 2,
-    y: anchor.y + anchor.height / 2 - panel.y - panel.height / 2,
-    sx: Math.min(1, anchor.width / panel.width),
-    sy: Math.min(1, anchor.height / panel.height),
-  };
 }
 
 export function AnchoredDataDialog({
@@ -57,7 +61,21 @@ export function AnchoredDataDialog({
   const [shown, setShown] = useState(false);
   const [laidOut, setLaidOut] = useState(false);
   const [reduced, setReduced] = useState<boolean>(() => Platform.OS === 'web' && !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-  const [motion, setMotion] = useState<Motion>();
+  // undefined means still preparing; null is an intentional, opacity-only transition.
+  const [motion, setMotion] = useState<Motion | null>();
+  const opened = useRef(false);
+  const closed = useRef(false);
+  const [returnFocus] = useState(() => Platform.OS === 'web' && typeof document !== 'undefined'
+    && document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null);
+  // RN Web Modal already handles Escape and traps focus. Capture before its portal
+  // mounts, and restore after unmount if the next screen hasn't focused another control.
+  useEffect(() => () => {
+    if (returnFocus) requestAnimationFrame(() => {
+      if (returnFocus.isConnected && (document.activeElement == null || document.activeElement === document.body)) {
+        returnFocus.focus({ preventScroll: true });
+      }
+    });
+  }, [returnFocus]);
   const callbacks = useRef({ measureAnchor, onClosed, onOpened });
   useEffect(() => { callbacks.current = { measureAnchor, onClosed, onOpened }; }, [measureAnchor, onClosed, onOpened]);
   useEffect(() => {
@@ -76,22 +94,29 @@ export function AnchoredDataDialog({
   useEffect(() => {
     if (closing || !shown || !laidOut) return;
     let live = true;
-    void measureDialogAnchor(card.current).then(panel => {
-      if (live) setMotion(relativeMotion(anchor, panel));
+    const measure = reduced || !anchor ? Promise.resolve(null) : measureDialogAnchor(card.current);
+    void measure.then(panel => {
+      if (live) setMotion(relativeDialogMotion(anchor, panel, visibleWindow()));
     });
     return () => { live = false; };
-  }, [anchor, closing, shown, laidOut]);
+  }, [anchor, closing, shown, laidOut, reduced]);
 
   useEffect(() => {
     if (closing) return;
-    if (!motion) return;
+    if (motion === undefined) return;
+    const didOpen = () => {
+      if (opened.current) return;
+      opened.current = true;
+      callbacks.current.onOpened?.();
+    };
     if (reduced) {
       progress.setValue(1);
-      callbacks.current.onOpened?.();
+      didOpen();
       return;
     }
-    const animation = Animated.timing(progress, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' });
-    animation.start(({ finished }) => { if (finished) callbacks.current.onOpened?.(); });
+    const animation = Animated.timing(progress, { toValue: 1, duration: motion ? OPEN_MS : FADE_MS,
+      easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' });
+    animation.start(({ finished }) => { if (finished) didOpen(); });
     return () => animation.stop();
   }, [closing, motion, progress, reduced]);
 
@@ -100,22 +125,29 @@ export function AnchoredDataDialog({
     let live = true;
     let frame: number | undefined;
     let animation: Animated.CompositeAnimation | undefined;
-    if (reduced) {
+    const didClose = () => {
+      if (closed.current) return;
+      closed.current = true;
       Keyboard.dismiss();
       callbacks.current.onClosed();
+    };
+    if (reduced) {
+      didClose();
       return;
     }
-    void Promise.all([callbacks.current.measureAnchor(), measureDialogAnchor(card.current)]).then(([button, panel]) => {
+    const anchorNow = async () => {
+      try { return await callbacks.current.measureAnchor(); } catch { return null; }
+    };
+    void Promise.all(anchor ? [anchorNow(), measureDialogAnchor(card.current)] : [null, null]).then(([button, panel]) => {
       if (!live) return;
-      setMotion(relativeMotion(button ?? anchor, panel));
+      const target = relativeDialogMotion(button, panel, visibleWindow());
+      // Never shrink to the stale opening rectangle if its trigger became hidden.
+      setMotion(target);
       // Commit the remeasured target before starting the return animation.
       frame = requestAnimationFrame(() => {
-        animation = Animated.timing(progress, { toValue: 0, duration: 215, easing: Easing.inOut(Easing.cubic), useNativeDriver: Platform.OS !== 'web' });
-        animation.start(({ finished }) => {
-          if (!live || !finished) return;
-          Keyboard.dismiss();
-          callbacks.current.onClosed();
-        });
+        animation = Animated.timing(progress, { toValue: 0, duration: target ? CLOSE_MS : FADE_MS,
+          easing: Easing.inOut(Easing.cubic), useNativeDriver: Platform.OS !== 'web' });
+        animation.start(({ finished }) => { if (live && finished) didClose(); });
       });
     });
     return () => {
@@ -125,26 +157,27 @@ export function AnchoredDataDialog({
     };
   }, [anchor, closing, progress, reduced]);
 
-  const start = motion ?? IDENTITY;
+  const start = reduced ? null : motion;
+  const close = () => { if (!closing) requestClose(); };
   const interpolate = (from: number, to: number) => progress.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
-  return <Modal visible transparent animationType="none" onShow={() => setShown(true)} onRequestClose={requestClose}>
+  return <Modal visible transparent animationType="none" onShow={() => setShown(true)} onRequestClose={close}>
     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 20 }}>
-      <Animated.View pointerEvents={dismissOnBackdrop ? 'auto' : 'none'}
+      <Animated.View pointerEvents={dismissOnBackdrop && !closing ? 'auto' : 'none'}
         style={[StyleSheet.absoluteFill, { backgroundColor: dismissOnBackdrop ? '#00000099' : '#000000AA', opacity: progress }]}>
         {dismissOnBackdrop ? <Pressable accessible={false} importantForAccessibility="no-hide-descendants"
-          style={StyleSheet.absoluteFill} onPress={requestClose} testID="anchoredDialogBackdrop" /> : null}
+          style={StyleSheet.absoluteFill} onPress={close} testID="anchoredDialogBackdrop" /> : null}
       </Animated.View>
       <View ref={card} collapsable={false} onLayout={() => setLaidOut(true)}
         style={{ width: '100%', maxWidth: 480, maxHeight: '100%', flexShrink: 1 }}>
         <Animated.View testID={testID} accessibilityViewIsModal
-          pointerEvents={closing || !motion ? 'none' : 'auto'}
+          pointerEvents={closing || motion === undefined ? 'none' : 'auto'}
           style={{
             flexShrink: 1, borderRadius: 20, backgroundColor: t.card, borderWidth: 1, borderColor: t.line,
-            overflow: 'hidden', opacity: progress.interpolate({ inputRange: [0, 0.82, 1], outputRange: [0, 1, 1] }),
-            transform: [
+            overflow: 'hidden', opacity: start ? progress.interpolate({ inputRange: [0, 0.82, 1], outputRange: [0, 1, 1] }) : progress,
+            transform: start ? [
               { translateX: interpolate(start.x, 0) }, { translateY: interpolate(start.y, 0) },
               { scaleX: interpolate(start.sx, 1) }, { scaleY: interpolate(start.sy, 1) },
-            ],
+            ] : undefined,
           }}>
           {header ? <View style={{ paddingHorizontal: 14, paddingTop: 14, paddingBottom: 8 }}>{header}</View> : null}
           <ScrollView key={contentKey} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, flexShrink: 1 }}

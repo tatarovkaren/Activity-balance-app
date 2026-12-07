@@ -6,6 +6,7 @@ import type { DayEntry, DayMap, Profile, Sex } from './types';
 import { DEFAULT_PROFILE } from './types';
 import { dayPlan, type GoalSetting } from './targets';
 import { reportNutritionPatch } from './reportNutrition';
+import { CATALOG_PROVIDER } from './photo/custom';
 import { makeCode, type CuratorAccount } from './promo';
 
 function rng(seed: number) {
@@ -165,10 +166,24 @@ export function demoClients(today: ISODate, labels?: DemoLabels): DemoClient[] {
 
 /** Демо-дневник самого пользователя: 70 дней, поездка, пропуск 4 дня. */
 export function demoDays(today: ISODate, labels?: DemoLabels): DayMap {
-  return generateDemo(
+  const days = generateDemo(
     { seed: 7, sex: 'male', startWeight: 81.5, trueTdee: 2480, intake: 1850, days: 70, tripAt: 40, gap: [52, 4], labels },
     today,
   );
+  // A synthetic catalogue lunch lets the preview demonstrate repeat immediately.
+  // The generated day's totals already include this meal.
+  const date = shiftDate(today, -2);
+  const day = days[date];
+  if (day) {
+    const items = [
+      { name: labels?.strength === 'Strength' ? 'Cooked rice' : 'Рис варёный', grams: 180, kcal: 234, p: 4.9, f: 0.5, c: 50.4 },
+    ];
+    day.photoMeals = [{
+      id: 'demo-catalog-lunch', at: Date.parse(date + 'T12:00:00Z'), meal: 'lunch',
+      provider: CATALOG_PROVIDER, items, kcal: 234, p: 4.9, f: 0.5, c: 50.4, kcalMin: 234, kcalMax: 234, rangePct: 0,
+    }];
+  }
+  return days;
 }
 
 /** Сквозной номер кода демо-куратора: не 0001, чтобы было видно, что номер общий по системе. */

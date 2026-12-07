@@ -16,6 +16,18 @@ export function recentMeals(days: DayMap, date: ISODate, slot: MealSlot) {
       .sort((a, b) => b.at - a.at).map(meal => ({ date: day, meal }))).slice(0, 5);
 }
 
+/** The shortcut only offers a previously logged (not future or same-day) catalogue meal. */
+export function latestRepeatableMeal(days: DayMap, date: ISODate) {
+  const priorDates = Object.keys(days).filter(day => isISODate(day) && day < date).sort().reverse();
+  for (const prior of priorDates) {
+    const latest = (days[prior].photoMeals ?? []).reduce<PhotoMeal | undefined>(
+      (best, meal) => repeatable(meal) && (!best || meal.at > best.at) ? meal : best, undefined,
+    );
+    if (latest) return { date: prior, meal: latest };
+  }
+  return undefined;
+}
+
 /** Copy only the confirmed nutrition snapshot; no recalibration or external lookups. */
 export function mealFromRepeat(source: PhotoMeal, grams: (number | undefined)[],
   meta: Pick<PhotoMeal, 'id' | 'meal' | 'at'>): PhotoMeal | undefined {

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, View, type GestureResponderEvent } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { chartSvg, fmtValue, nearestDate, valuesAt, type ChartSpec } from './chartsvg';
@@ -16,6 +16,7 @@ export function Chart({
   exportName,
   compact = false,
   unit,
+  measuredDateControls = false,
 }: {
   spec: Omit<ChartSpec, 'width' | 'height' | 'fmt' | 'cursor'>;
   height?: number;
@@ -23,10 +24,12 @@ export function Chart({
   exportName?: string;
   compact?: boolean;
   unit?: string;
+  /** The body chart exposes measured dates to keyboard and touch without requiring a drag. */
+  measuredDateControls?: boolean;
 }) {
   const t = useTheme();
   const k = useTextScale();
-  const { tx, f } = useI18n();
+  const { tx, f, lang } = useI18n();
   const [exportFailed, setExportFailed] = useState(false);
   const [w, setW] = useState(0);
   const [cursor, setCursor] = useState<ISODate | null>(null);
@@ -74,6 +77,14 @@ export function Chart({
       setExportFailed(true);
     }
   };
+  const measuredDates = useMemo(() => measuredDateControls ? [...new Set(
+    spec.series.flatMap(series => series.points.map(point => point.d)),
+  )].sort() : [], [measuredDateControls, spec.series]);
+  const previous = cur ? [...measuredDates].reverse().find(date => date < cur) : measuredDates[measuredDates.length - 1];
+  const next = cur ? measuredDates.find(date => date > cur) : undefined;
+  const wording = lang === 'ru'
+    ? { pick: 'Последний замер', previous: 'Предыдущий замер', next: 'Следующий замер', empty: 'Нет замеров на эту дату' }
+    : { pick: 'Latest measurement', previous: 'Previous measurement', next: 'Next measurement', empty: 'No measurements for this date' };
   const vals = cur ? valuesAt(spec, cur) : [];
   const unusual = cur && spec.marks?.includes(cur);
   const caption = (
@@ -86,6 +97,7 @@ export function Chart({
                 {unusual ? <T size={12} color={spec.markColor || t.red}>{'  · ' + tx.charts.unusualDay}</T> : null}
               </T>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 2, marginTop: 2 }}>
+                {measuredDateControls && vals.length === 0 ? <T muted size={12}>{wording.empty}</T> : null}
                 {vals.map((v) => (
                   <View key={v.label} style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', maxWidth: '100%' }}>
                     <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: v.color, marginRight: 5 }} />
@@ -124,6 +136,14 @@ export function Chart({
           </View>
         ) : null}
       </View>
+      {measuredDateControls && measuredDates.length ? (
+        <Row gap={6} style={{ marginTop: 4 }}>
+          <Btn small title={cur ? '‹' : wording.pick} accessibilityLabel={cur ? wording.previous : wording.pick}
+            disabled={!previous} onPress={() => { if (previous) setCursor(previous); }} testID="chartPreviousMeasurement" />
+          {cur ? <Btn small title="›" accessibilityLabel={wording.next}
+            disabled={!next} onPress={() => { if (next) setCursor(next); }} testID="chartNextMeasurement" /> : null}
+        </Row>
+      ) : null}
       {compact && cur ? caption : null}
       {exportName && Platform.OS === 'web' ? (
         <Row style={{ marginTop: 6, flexWrap: 'nowrap' }}>
