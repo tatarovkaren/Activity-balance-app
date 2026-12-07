@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.66.2',
+    ru: ['Обновили «Помощь и ЧаВо» в Профиле. Инструкции для Лайта и Продвинутого теперь учитывают общий фудтрекер, отчёты и ответы куратора, работу без связи и уведомления.'],
+    en: ['Updated Help and FAQ in Profile. The guides for Light and Advanced now cover the shared food tracker, coach reports and replies, offline logging and notifications.'],
+  },
+  {
     v: '0.66.1',
     ru: ['На вкладке «День» нажмите на иконку связи: статус откроется прямо под ней. Чтобы закрыть окно, нажмите в любом месте. Работает в Лайте и Продвинутом.'],
     en: ['On Day, tap the connection icon to see the status just below it. Tap anywhere to dismiss. Available in Light and Advanced.'],
