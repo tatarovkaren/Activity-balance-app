@@ -81,6 +81,7 @@ export const ru = {
 
   update: { text: 'Вышла новая версия приложения', btn: 'Обновить' },
   connection: {
+    dismissHint: 'Нажми в любом месте, чтобы закрыть',
     connected: 'Есть связь с сервером',
     offline: 'Нет связи с сервером',
     checking: 'Проверка связи',

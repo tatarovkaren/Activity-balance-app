@@ -41,7 +41,7 @@ export function measureDialogAnchor(view: ViewRef | null) {
 
 export function AnchoredDataDialog({
   anchor, measureAnchor, closing, requestClose, onClosed, children,
-  onOpened, testID = 'chillDataDialog', header, contentKey, dismissOnBackdrop,
+  onOpened, testID = 'chillDataDialog', header, contentKey, dismissOnBackdrop, dismissContentHint,
 }: {
   anchor: Box | null;
   measureAnchor: () => Promise<Box | null>;
@@ -53,6 +53,7 @@ export function AnchoredDataDialog({
   header?: React.ReactNode;
   contentKey?: string;
   dismissOnBackdrop?: boolean;
+  dismissContentHint?: string;
   children: React.ReactNode;
 }) {
   const t = useTheme();
@@ -181,8 +182,12 @@ export function AnchoredDataDialog({
           }}>
           {header ? <View style={{ paddingHorizontal: 14, paddingTop: 14, paddingBottom: 8 }}>{header}</View> : null}
           <ScrollView key={contentKey} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, flexShrink: 1 }}
-            contentContainerStyle={header ? { paddingHorizontal: 14, paddingBottom: 14, gap: 10 } : { padding: 18 }}>
-            {children}
+            contentContainerStyle={dismissContentHint ? undefined
+              : header ? { paddingHorizontal: 14, paddingBottom: 14, gap: 10 } : { padding: 18 }}>
+            {dismissContentHint ? <Pressable accessibilityRole="button" accessibilityHint={dismissContentHint}
+              onPress={close} style={{ padding: 18 }} testID="anchoredDialogDismissContent">
+              {children}
+            </Pressable> : children}
           </ScrollView>
         </Animated.View>
       </View>

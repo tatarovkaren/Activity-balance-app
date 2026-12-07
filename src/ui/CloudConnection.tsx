@@ -6,7 +6,6 @@ import { useStore } from '../data/store';
 import { useI18n } from '../i18n';
 import { T } from './kit';
 import { DIARY_MODE_FILL } from './palette';
-import { useTheme } from './theme';
 
 type State = 'connected' | 'offline' | 'checking' | 'local';
 const Context = createContext<State>('local');
@@ -76,14 +75,14 @@ export function CloudConnectionProvider({ children }: { children: React.ReactNod
 
 const arrow = 'M7.8 29.2C5.8 20.9 12.3 13 20.5 13H30.8V9.7Q30.8 8.1 32.2 9.1L41.1 16.4Q42.2 17.3 41.1 18.2L32.2 25.4Q30.8 26.4 30.8 24.8V21H20.5C16.4 21 13.4 23.8 13.1 26.2Z';
 
-export function CloudConnectionButton({ expanded, onToggle }: { expanded: boolean; onToggle: () => void }) {
+export function CloudConnectionButton({ expanded, onOpen }: { expanded: boolean; onOpen: () => void }) {
   const state = useContext(Context);
   const { tx } = useI18n();
   const linked = state === 'connected';
   const color = linked ? '#A8F681' : '#FF827A';
   const outline = linked ? '#1A6042' : '#8F2A40';
   return <Pressable accessibilityRole="button" accessibilityLabel={tx.connection[state]} accessibilityState={{ expanded }}
-    testID="cloudConnection" onPress={onToggle} style={({ pressed }) => ({
+    testID="cloudConnection" onPress={onOpen} style={({ pressed }) => ({
       width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1,
     })}>
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={'cloudConnection-' + state}>
@@ -98,11 +97,10 @@ export function CloudConnectionButton({ expanded, onToggle }: { expanded: boolea
 
 export function CloudConnectionDetail() {
   const state = useContext(Context);
-  const t = useTheme();
   const { tx } = useI18n();
   const { localSaveFailed } = useStore();
-  return <View testID="cloudConnectionDetail" style={{ borderWidth: 1, borderColor: t.line, backgroundColor: t.card, borderRadius: 12, padding: 10, marginBottom: 8 }}>
-    <T bold size={13}>{tx.connection[state]}</T>
+  return <View testID="cloudConnectionDetail" style={{ gap: 4 }}>
+    <T bold size={16}>{localSaveFailed ? tx.connection.saveWarningTitle : tx.connection[state]}</T>
     <T muted size={12}>{localSaveFailed ? tx.connection.saveWarning : tx.connection[`${state}Hint` as const]}</T>
   </View>;
 }
