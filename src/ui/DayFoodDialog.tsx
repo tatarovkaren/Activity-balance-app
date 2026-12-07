@@ -1,8 +1,10 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import type { ISODate } from '../core/dates';
 import type { DayEntry } from '../core/types';
 import { applyFoodDays } from '../core/importers';
+import { latestRepeatableMeal } from '../core/photo/repeatMeal';
+import { RepeatMealReview } from './RepeatMealReview';
 import { useStore } from '../data/store';
 import { errorText, useI18n } from '../i18n';
 import { AnchoredDataDialog, measureDialogAnchor } from './AnchoredDataDialog';
@@ -52,11 +54,13 @@ export function DayFoodDialog({ date, setDate, openFood, openFatSecret, anchor, 
   onDismiss: () => void;
 }) {
   const L = useI18n();
-  const { tx } = L;
+  const { tx, lang } = L;
   const t = useTheme();
-  const { data, session, replaceDays, setDay } = useStore();
+  const { data, session, replaceDays, setDay, addMeal } = useStore();
   const entry = data.days[date] ?? {};
   const [draft, setDraft] = useState(() => foodDraft(entry));
+  const recent = useMemo(() => latestRepeatableMeal(data.days, date), [data.days, date]);
+  const [repeat, setRepeat] = useState<typeof recent>();
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [error, setError] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -111,6 +115,10 @@ export function DayFoodDialog({ date, setDate, openFood, openFatSecret, anchor, 
         onDismiss();
         afterClose.current?.();
       }}>
+      {repeat ? <RepeatMealReview key={date + repeat.date + repeat.meal.id} date={date} source={repeat}
+        onCancel={() => setRepeat(undefined)}
+        onSave={meal => { if (!isClosing.current && !isImporting.current) { addMeal(date, meal); close(); } }} />
+        : <>
       <T size={21} bold>{tx.chill.food}</T>
       <Gap h={12} />
       <Btn kind="solid" title={F.ownTracker} onPress={() => close(openFood)} disabled={importing} testID="openOwnFoodTracker" />
@@ -122,6 +130,11 @@ export function DayFoodDialog({ date, setDate, openFood, openFatSecret, anchor, 
         }} testID="fatsecretToday" />
         <Btn small style={importButtonStyle} title="FS CSV" accessibilityLabel={F.csvImport} onPress={importCsv} disabled={importing} testID="importCsv" />
       </Row>
+      {recent ? <>
+        <Gap h={6} />
+        <Btn small title={lang === 'ru' ? 'Повторить недавний приём' : 'Repeat recent meal'}
+          onPress={() => setRepeat(recent)} disabled={importing} testID="quickRepeatMeal" />
+      </> : null}
       {message ? <Note color={message.ok ? t.green : t.red}>{message.text}</Note> : null}
       <Gap h={10} />
       <NumField label={F.kcal} value={draft.kcal} digits={0} onChange={kcal => setDraft(old => ({ ...old, kcal }))} testID="foodManualKcal" />
@@ -138,6 +151,7 @@ export function DayFoodDialog({ date, setDate, openFood, openFatSecret, anchor, 
         <Btn kind="solid" title={tx.chill.save} onPress={save} disabled={importing} testID="foodManualSave" />
         <Btn title={tx.chill.cancel} onPress={() => close()} disabled={importing} testID="foodDialogCancel" />
       </Row>
+      </>}
     </AnchoredDataDialog>
   );
 }

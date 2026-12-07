@@ -1,6 +1,6 @@
 import { DiaryModeHeading } from '../ui/DiaryModeHeading';
 import { DayVitalField } from '../ui/DayVitalField';
-import { reportNutritionPatch } from '../core/reportNutrition';
+import { useDayReportAction } from '../ui/DayReportAction';
 import { WellbeingScale } from '../ui/WellbeingScale';
 import { DayCuratorShortcut } from '../ui/DayCuratorShortcut';
 import { CoachReplyBanner, CoachReplyPanel } from '../ui/CoachReplies';
@@ -78,6 +78,7 @@ export function DayScreen({
   const stepsScore = score ? score.steps : scoreSteps(e.steps, profile.stepGoal, sel === todayISO() && new Date().getHours() < DAY_CLOSE_HOUR);
   const mode = plan.kind === 'none' ? undefined : plan.setting.mode;
   const [confirmClear, setConfirmClear] = useState(false);
+  const report = useDayReportAction(sel, plan);
   const [reportMsg, setReportMsg] = useState<{ date: ISODate; text: string; ok: boolean }>();
   const nutritionTop = useRef(0);
   const { topAnchor, nutritionAnchor, open: openFoodMenu, dialog: foodDialog } = useDayFoodDialog();
@@ -166,33 +167,22 @@ export function DayScreen({
     ...ANOMALY_REASONS.filter((k) => k !== 'cycle' || profile.sex === 'female').map((k) => ({ v: k, label: tx.common.reason[k] })),
   ];
 
-  const makeReport = async (action: 'send' | 'download' = 'download') => {
+  const makeReport = async () => {
+    if (Platform.OS !== 'web') return;
     const rep = reportSvg(L, { date: sel, name: profile.name || D.report.clientFallback, profile, e, energy: en, adaptive: r, prevWeight: prevW, plan, score, days, colorblind: profile.palette === 'colorblind' });
-    if (Platform.OS === 'web' && action === 'download') {
-      const b = await svgToPng(rep.svg, rep.w, rep.h).catch(() => null);
-      if (b) downloadBlob(`${tx.report.file}-${sel}.png`, b);
-      else setReportMsg({ date: sel, text: compact.pngError, ok: false });
-    }
-    if (action === 'send') {
-      // День закрывается отчётом только при наличии куратора.
-      if (adv && !data.curator) {
-        setReportMsg({ date: sel, text: D.report.noCurator, ok: false });
-        return;
-      }
-      set(reportNutritionPatch(reportTimestamp(), plan));
-      setReportMsg({ date: sel, text: data.curator ? D.report.sent(dm(sel), data.curator.name) : D.report.noCurator, ok: !!data.curator });
-    }
+    const b = await svgToPng(rep.svg, rep.w, rep.h).catch(() => null);
+    if (b) downloadBlob(`${tx.report.file}-${sel}.png`, b);
+    else setReportMsg({ date: sel, text: compact.pngError, ok: false });
   };
 
-  const sendReport = () => makeReport('send');
   const closeDay = () => set({ closedAt: reportTimestamp() });
   const reportButtons = (
     <Row gap={8} style={{ marginTop: adv ? 8 : 0, marginBottom: 6 }}>
-      <Btn kind="solid" title={D.report.send} onPress={sendReport} style={{ flexGrow: 1, flexShrink: 1, maxWidth: '100%' }} testID="sendReport" />
+      {report.button(D.report.send, "sendReport")}
       {Platform.OS === 'web' ? <Btn title={D.report.image} onPress={() => makeReport()} testID="downloadReport" style={{ flexGrow: 1, flexShrink: 1, maxWidth: '100%' }} /> : null}
     </Row>
   );
-  const reportNotice = reportMsg?.date === sel ? <Note color={reportMsg.ok ? t.green : t.red}>{reportMsg.text}</Note> : null;
+  const reportNotice = <>{reportMsg?.date === sel ? <Note color={t.red}>{reportMsg.text}</Note> : null}{report.status}{report.dialog}</>;
   const foodFields = (
     <>
       <NumField big={!adv} label={D.food.kcal} value={kcalShown} onChange={(v) => set({ kcal: v == null ? undefined : Math.round(v), kcalManual: v != null })} placeholder="0" autoFocus={adv} testID="kcal" />
@@ -241,7 +231,6 @@ export function DayScreen({
           <T size={22} bold>
             {D.title(sel === today ? tx.common.today : sel === shiftDate(today, -1) ? tx.common.yesterday : dateLabel, weekday, sel >= shiftDate(today, -1))}
           </T>
-          {!adv && e.reportSentAt ? <T muted size={12}>{D.reportSent}</T> : null}
         </View>
         <Row gap={6} style={adv ? { marginLeft: 'auto', justifyContent: 'flex-end', maxWidth: '100%' } : compactDate ? { flexShrink: 0, flexWrap: 'nowrap' } : { marginLeft: 'auto', justifyContent: 'flex-end' }}>
           <Btn small title="‹" onPress={() => setSel(shiftDate(sel, -1))} testID="prevDay" />
@@ -510,7 +499,7 @@ export function DayScreen({
           <Card title={compact.report} accent={t.blue}>
             <T bold>{f.dmy(sel)}</T>
             <T muted size={12}>
-              {e.reportSentAt ? compact.sent : compact.notSent}{closeStatus ? ' · ' + compact.closed : ''}
+              {!e.reportSentAt ? compact.notSent : ''}{closeStatus ? (e.reportSentAt ? '' : ' · ') + compact.closed : ''}
             </T>
             {kcalShown == null ? <DisclosureTrigger title={compact.noFood + ': ' + compact.manual}
               open={foodEdit === sel} onPress={() => {

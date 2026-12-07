@@ -162,6 +162,7 @@ export interface SyncStatus {
 }
 
 interface StoreApi {
+  reportState: (date: ISODate, stamp: number) => { pending: boolean; locallySaved: boolean; serverKnown: boolean };
   ready: boolean;
   session: Session;
   data: AppData;
@@ -279,13 +280,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const dataRef = useRef(data);
   const [localSaveFailed, setLocalSaveFailed] = useState(false);
   const saveAttempt = useRef(0);
+  const [savedReports, setSavedReports] = useState<{ scope: string; stamps: Record<string, number> }>({ scope: '', stamps: {} });
+  const [acceptedReports, setAcceptedReports] = useState<{ scope: string; stamps: Record<string, number> }>({ scope: '', stamps: {} });
   const readPending = useCallback((): PendingSync => ({
     days: [...pendingDays.current.keys()], profile: pendingProfile.current !== 0,
   }), []);
   const writeCache = useCallback(async (snapshot: AppData, scope: string, pending: PendingSync) => {
     const attempt = ++saveAttempt.current;
     const ok = await save('data', diaryCheckpoint(snapshot, scope, pending));
-    if (attempt === saveAttempt.current) setLocalSaveFailed(!ok);
+    if (attempt === saveAttempt.current) {
+      setLocalSaveFailed(!ok);
+      if (ok) {
+        const stamps: Record<string, number> = {};
+        for (const [date, entry] of Object.entries(snapshot.days)) {
+          if (entry.reportSentAt != null) stamps[date] = entry.reportSentAt;
+        }
+        setSavedReports(prev => prev.scope === scope && Object.keys(prev.stamps).length === Object.keys(stamps).length
+          && Object.entries(stamps).every(([date, stamp]) => prev.stamps[date] === stamp) ? prev : { scope, stamps });
+      }
+    }
     return ok;
   }, []);
   const scope = cacheScope(session);
@@ -442,7 +455,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               for (const [date, sentRevision] of days) {
                 if (pendingDays.current.get(date) === sentRevision) pendingDays.current.delete(date);
               }
-              if (owner) void writeCache(dataRef.current, 'cloud:' + owner, readPending());
+              if (owner) {
+                const scope = 'cloud:' + owner;
+                const stamps: Record<string, number> = {};
+                for (const [date, revision] of days) {
+                  const stamp = changes[date]?.reportSentAt;
+                  if (stamp != null && (!pendingDays.current.has(date) || pendingDays.current.get(date) === revision)) stamps[date] = stamp;
+                }
+                if (Object.keys(stamps).length) setAcceptedReports(prev => ({
+                  scope, stamps: { ...(prev.scope === scope ? prev.stamps : {}), ...stamps },
+                }));
+                void writeCache(dataRef.current, scope, readPending());
+              }
             }));
           }
           if (profileRevision) {
@@ -639,6 +663,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   };
 
   const api: StoreApi = {
+    reportState: (date, stamp) => ({
+      pending: pendingDays.current.has(date),
+      locallySaved: savedReports.scope === scope && savedReports.stamps[date] === stamp,
+      serverKnown: (acceptedReports.scope === scope && acceptedReports.stamps[date] === stamp)
+        || (sync.kind === 'ok' && session.mode === 'cloud' && !pendingDays.current.has(date)),
+    }),
     ready,
     localSaveFailed,
     retryLocalSave: () => { if (session.mode !== 'none') void writeCache(dataRef.current, scope, readPending()); },
@@ -1013,7 +1043,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
   };
 
-  const value = useMemo(() => api, [ready, session, data, sync, loadingCloud, leaving, localSaveFailed]); // eslint-disable-line react-hooks/exhaustive-deps
+  const value = useMemo(() => api, [ready, session, data, sync, loadingCloud, leaving, localSaveFailed, savedReports, acceptedReports]); // eslint-disable-line react-hooks/exhaustive-deps
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

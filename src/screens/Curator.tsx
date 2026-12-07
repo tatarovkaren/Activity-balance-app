@@ -3,7 +3,7 @@
 
 import { clampWorkoutGoal } from '../core/workouts';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AppState, Platform, Pressable, useWindowDimensions, View } from 'react-native';
+import { AppState, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { dayDiff, isISODate, shiftDate, todayISO, type ISODate } from '../core/dates';
 import { adaptiveTDEE, goalForecast, type AdaptiveResult } from '../core/adaptive';
 import { demoClients } from '../core/demo';
@@ -20,7 +20,9 @@ import {
   myCuratorAccount,
   proposeGoal,
 } from '../data/cloud';
-import { markCuratorReportViewed } from '../data/curatorReportViews';
+import { curatorReportVersion, markCuratorReportViewed, viewedCuratorReportVersions, type CuratorReportVersion } from '../data/curatorReportViews';
+import { curatorReportMonths } from '../core/curatorReportArchive';
+import { reportNutritionPatch } from '../core/reportNutrition';
 import { REFERRAL, type CuratorAccount } from '../core/promo';
 import { PromoPanel, PromoSidebar, type PromoActions } from './Promo';
 import { dayPlan, GOAL_MODES, validateSetting, type DayPlan, type GoalMode } from '../core/targets';
@@ -37,6 +39,17 @@ import { CuratorAdvice } from './Advice';
 import { CuratorDailyReport } from './CuratorDailyReport';
 
 const NO_OVERRIDES = {};
+const MONTH_BATCH = 6;
+const REPORT_BATCH = 12;
+const FIXTURE_REPORT_AGES = [9, 38] as const;
+const ARCHIVE_COPY = {
+  ru: { fresh: 'Новые', none: 'Новых отчётов нет', reviewed: 'Просмотренные', moreMonths: 'Показать ещё месяцы', moreReports: 'Показать ещё отчёты',
+    all: 'Все клиенты', unreadOnly: 'С новыми отчётами', noFiltered: 'У клиентов нет новых отчётов', pick: 'Выберите клиента или отчёт', demoArchive: 'Архив на демо-данных' },
+  en: { fresh: 'New', none: 'No new reports', reviewed: 'Reviewed', moreMonths: 'Show more months', moreReports: 'Show more reports',
+    all: 'All clients', unreadOnly: 'With new reports', noFiltered: 'No clients with new reports', pick: 'Choose a client or report', demoArchive: 'Archive with demo data' },
+};
+
+type ReportRow = CuratorReportVersion & { date: ISODate; name: string };
 
 interface ClientRow {
   id: string;
@@ -81,13 +94,23 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
   const { tx, f } = L;
   const C = tx.curator;
   const A = C.compact;
+  const copy = ARCHIVE_COPY[L.lang];
+  const { width, height, fontScale } = useWindowDimensions();
+  const wide = Platform.OS === 'web' && width >= 1024 && fontScale <= 1.25;
   const { session, data, createCuratorAccount, setCuratorPlan, endReferral } = useStore();
   const cloud = session.mode === 'cloud';
   const today = todayISO();
   const [raw, setRaw] = useState<{ id: string; name: string; profile: Profile; days: DayMap }[]>([]);
   const [err, setErr] = useState('');
-  const [reportDate, setReportDate] = useState<{ id: string; date: ISODate }>();
-  const [showAllReports, setShowAllReports] = useState(false);
+  const [reportDates, setReportDates] = useState<Record<string, ISODate>>({});
+  const [drafts, setDrafts] = useState<Record<string, Record<ISODate, string>>>({});
+  const [viewed, setViewed] = useState<ReadonlySet<string>>(() => new Set());
+  const [checkedReports, setCheckedReports] = useState(false);
+  const [onlyUnreadClients, setOnlyUnreadClients] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [activeMonth, setActiveMonth] = useState<string>();
+  const [monthLimit, setMonthLimit] = useState(MONTH_BATCH);
+  const [reportLimit, setReportLimit] = useState(REPORT_BATCH);
   const [selId, setSelId] = useState<string>();
   const [detailOpen, setDetailOpen] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
@@ -134,7 +157,16 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
   const localRaw = useMemo(() => {
     if (cloud) return null;
     const active = new Set((acc?.referrals || []).filter((r) => r.status === 'active').map((r) => r.id));
-    const list = session.mode === 'demo' ? demoClients(today, tx.demo).filter((c) => active.has(c.id)) : [];
+    const list = session.mode === 'demo' ? demoClients(today, tx.demo).filter((c) => active.has(c.id)).map(c => {
+      if (c.id !== 'c1') return c;
+      const days = { ...c.days };
+      for (const age of FIXTURE_REPORT_AGES) {
+        const date = shiftDate(today, -age);
+        if (days[date]) days[date] = { ...days[date], ...reportNutritionPatch(Date.parse(date + 'T12:00:00Z'),
+          dayPlan(c.profile, c.days, {}, date)) };
+      }
+      return { ...c, days };
+    }) : [];
     if (self && active.has(SELF_ID)) {
       const name = acc!.referrals.find((r) => r.id === SELF_ID)?.name || tx.curatorPromo.selfName;
       const from = data.curator!.diaryFrom ?? data.curator!.linkedAt;
@@ -181,20 +213,54 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
   const sel = rows.find(r => r.id === selId);
   const canEndCoaching = !!sel && (cloud || !!acc?.referrals.some(r => r.id === sel.id && r.status === 'active'));
 
-  const reports = useMemo(() => clientData.flatMap(client => Object.entries(client.days)
-    .flatMap(([date, day]) => isISODate(date) && day.reportSentAt && Number.isFinite(day.reportSentAt)
+  const reports: ReportRow[] = useMemo(() => clientData.flatMap(client => Object.entries(client.days)
+    .flatMap(([date, day]) => isISODate(date) && day.reportSentAt && day.reportSentAt > 0 && Number.isFinite(day.reportSentAt)
       ? [{ id: client.id, name: client.name, date, sentAt: day.reportSentAt }] : []))
     .sort((a, b) => b.sentAt - a.sentAt), [clientData]);
+  const demoReviewed = useMemo(() => new Set(session.mode === 'demo'
+    ? reports.filter(r => r.id === 'c1' && FIXTURE_REPORT_AGES.some(age => r.date === shiftDate(today, -age))).map(curatorReportVersion)
+    : []), [reports, session.mode, today]);
+  useEffect(() => {
+    if (session.mode !== 'cloud' && session.mode !== 'demo') return;
+    let current = true;
+    void viewedCuratorReportVersions(session.userId, reports).then(found => {
+      if (current && found.size) setViewed(known => new Set([...known, ...found]));
+    }).catch(() => {}).finally(() => {
+      if (current) setCheckedReports(true);
+    });
+    return () => { current = false; };
+  }, [reports, session.mode, session.userId]);
+  const markViewed = useCallback((id: string, date: ISODate, sentAt: number) => {
+    const version = curatorReportVersion({ id, date, sentAt });
+    void markCuratorReportViewed(session.userId, id, date, sentAt).then(() => {
+      setViewed(known => known.has(version) ? known : new Set([...known, version]));
+    }).catch(() => {});
+  }, [session.userId]);
+  const [newReports, archived] = useMemo(() => {
+    const fresh: ReportRow[] = [];
+    const reviewed: ReportRow[] = [];
+    for (const report of reports) {
+      const version = curatorReportVersion(report);
+      (viewed.has(version) || demoReviewed.has(version) ? reviewed : fresh).push(report);
+    }
+    return [fresh, reviewed];
+  }, [reports, viewed, demoReviewed]);
+  const archiveMonths = useMemo(() => curatorReportMonths(archived), [archived]);
+  const unreadClients = new Set(newReports.map(r => r.id));
+  const listed = onlyUnreadClients ? ordered.filter(c => unreadClients.has(c.id)) : ordered;
+  const monthText = useMemo(() => new Intl.DateTimeFormat(L.lang === 'ru' ? 'ru-RU' : 'en-GB', {
+    month: 'long', year: 'numeric', timeZone: 'UTC',
+  }), [L.lang]);
   const sentTime = useMemo(() => new Intl.DateTimeFormat(L.lang === 'ru' ? 'ru-RU' : 'en-GB', {
     day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
   }), [L.lang]);
   const openClient = useCallback((id: string, date?: ISODate) => {
-    onViewChange(true);
+    if (!detailOpen || !wide) onViewChange(true);
     setLastAction('');
     setSelId(id);
-    setReportDate(date ? { id, date } : undefined);
+    if (date) setReportDates(dates => dates[id] === date ? dates : { ...dates, [id]: date });
     setDetailOpen(true);
-  }, [onViewChange]);
+  }, [detailOpen, onViewChange, wide]);
   useEffect(() => {
     if (!cloud || !noticeReport || !reports.some(r => r.id === noticeReport.clientId && r.date === noticeReport.date)) return;
     const frame = requestAnimationFrame(() => {
@@ -205,7 +271,7 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
   }, [cloud, noticeReport, reports, openClient, onNoticeOpened]);
   const back = () => {
     setDetailOpen(false);
-    onViewChange(false);
+    if (!wide) onViewChange(false);
   };
   const end = async (how: 'ended' | 'removed') => {
     if (!sel || !canEndCoaching) return;
@@ -214,9 +280,21 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
     back();
   };
 
+  const renderReport = (report: ReportRow, fresh: boolean) => (
+    <Pressable key={curatorReportVersion(report)} accessibilityRole="button"
+      accessibilityLabel={C.receivedReport(report.name, f.dmy(report.date)) + (fresh ? '. ' + copy.fresh : '')}
+      testID={'curatorReceived-' + report.date}
+      onPress={() => openClient(report.id, report.date)}
+      style={({ pressed }) => ({ minHeight: 44, paddingVertical: 8, borderBottomWidth: 1, borderColor: t.line, opacity: pressed ? .7 : 1 })}>
+      <T bold size={14}>{report.name}</T>
+      <T size={13}>{A.reportFor(f.dmy(report.date))}</T>
+      <T muted size={12}>{A.sentAt(sentTime.format(new Date(report.sentAt)))}</T>
+    </Pressable>
+  );
+
   return (
     <View testID="curatorWorkspace">
-      <View testID="curatorDashboard" style={{ display: detailOpen && sel ? 'none' : 'flex' }}>
+      <View testID="curatorDashboardTop" style={{ display: !wide && detailOpen && sel ? 'none' : 'flex' }}>
         <T size={22} bold>{C.title}</T>
         <T muted size={13}>
           {tx.day.title(f.dmy(today), f.weekday(today))}
@@ -246,31 +324,52 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
           </Card>
         </View> : null}
 
+      </View>
+      <View testID={wide ? 'curatorListDetail' : 'curatorSequential'} style={wide ? { flexDirection: 'row', gap: 16, alignItems: 'flex-start' } : undefined}>
+      <ScrollView testID="curatorDashboard" keyboardShouldPersistTaps="handled" scrollEnabled={wide}
+        style={{ display: !wide && detailOpen && sel ? 'none' : 'flex', ...(wide ? { width: 296, maxHeight: Math.max(260, height - 205), flexGrow: 0 } : {}) }}>
         <Card title={C.receivedReports} accent={t.teal}>
-          {!reports.length ? <T muted size={13}>{A.emptyReports}</T> : null}
-          {(showAllReports ? reports : reports.slice(0, 5)).map(report => (
-            <Pressable key={report.id + ':' + report.date} accessibilityRole="button"
-              accessibilityLabel={C.receivedReport(report.name, f.dmy(report.date))}
-              testID={'curatorReceived-' + report.date}
-              onPress={() => openClient(report.id, report.date)}
-              style={({ pressed }) => ({ paddingVertical: 8, borderBottomWidth: 1, borderColor: t.line, opacity: pressed ? .7 : 1 })}>
-              <T bold size={14}>{report.name}</T>
-              <T size={13}>{A.reportFor(f.dmy(report.date))}</T>
-              <T muted size={12}>{A.sentAt(sentTime.format(new Date(report.sentAt)))}</T>
-            </Pressable>
-          ))}
-          {reports.length > 5 ? <Btn small title={showAllReports ? C.fewerReports : C.allReports}
-            onPress={() => setShowAllReports(open => !open)} style={{ maxWidth: '100%' }} /> : null}
+          <View testID="curatorNewReports">
+            <T bold size={13} color={t.teal}>{copy.fresh} · {newReports.length}</T>
+            {newReports.length ? newReports.map(report => renderReport(report, true)) :
+              checkedReports || !reports.length ? <T muted size={13}>{copy.none}</T> : null}
+          </View>
+          {archived.length ? <>
+            <DisclosureTrigger title={copy.reviewed + ' · ' + archived.length} open={archiveOpen}
+              onPress={() => setArchiveOpen(open => !open)} testID="curatorArchiveToggle" />
+            {archiveOpen ? <View testID="curatorArchive">
+              {demoReviewed.size ? <T muted size={12}>{copy.demoArchive}</T> : null}
+              {archiveMonths.slice(0, monthLimit).map(({ month, items }) => {
+                const open = activeMonth === month;
+                return <View key={month}>
+                  <DisclosureTrigger title={monthText.format(new Date(month + '-01T12:00:00Z')) + ' · ' + items.length}
+                    open={open} testID={'curatorArchiveMonth-' + month}
+                    onPress={() => { setActiveMonth(open ? undefined : month); setReportLimit(REPORT_BATCH); }} />
+                  {open ? <View testID={'curatorArchiveRows-' + month} style={{ paddingLeft: 8 }}>
+                    {items.slice(0, reportLimit).map(report => renderReport(report, false))}
+                    {items.length > reportLimit ? <Btn small title={copy.moreReports} onPress={() => setReportLimit(n => n + REPORT_BATCH)}
+                      testID="curatorArchiveMoreReports" /> : null}
+                  </View> : null}
+                </View>;
+              })}
+              {archiveMonths.length > monthLimit ? <Btn small title={copy.moreMonths} onPress={() => setMonthLimit(n => n + MONTH_BATCH)}
+                testID="curatorArchiveMoreMonths" /> : null}
+            </View> : null}
+          </> : null}
         </Card>
 
         <T bold size={15} style={{ marginBottom: 6 }}>{A.clientList}</T>
-        {!ordered.length ? <Card><T muted size={13}>{A.emptyClients}</T></Card> : null}
-        {ordered.map((c, idx) => {
+        {ordered.length ? <View style={{ marginBottom: 8 }}>
+          <Btn small title={onlyUnreadClients ? copy.all : copy.unreadOnly} onPress={() => setOnlyUnreadClients(v => !v)}
+            testID="curatorNewClientsFilter" />
+        </View> : null}
+        {!listed.length ? <Card><T muted size={13}>{onlyUnreadClients ? copy.noFiltered : A.emptyClients}</T></Card> : null}
+        {listed.map((c, idx) => {
           const warn = needsAttention(c);
           const on = selId === c.id;
           const reason = c.status.tone === 'warn' ? c.status.text : c.r?.reliability === 'low' ? A.lowReliability : c.status.text;
           return <View key={c.id} testID="curatorClientCard">
-            {(idx === 0 || needsAttention(ordered[idx - 1]) !== warn) ? <T muted size={12} style={{ marginBottom: 6 }}>{warn ? A.attention : A.otherClients}</T> : null}
+            {(idx === 0 || needsAttention(listed[idx - 1]) !== warn) ? <T muted size={12} style={{ marginBottom: 6 }}>{warn ? A.attention : A.otherClients}</T> : null}
             <Pressable accessibilityRole="button" accessibilityLabel={A.openClient(c.name)}
               testID={'curatorOpenClient-' + c.id} onPress={() => openClient(c.id)}
               style={({ pressed }) => ({
@@ -280,35 +379,44 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
               })}>
               <T bold size={15}>{c.name}</T>
               <T size={13} color={warn ? t.amber : t.muted}>{reason}</T>
+              {unreadClients.has(c.id) ? <T bold size={12} color={t.teal}>{copy.fresh}</T> : null}
               {c.weight != null && c.weightDate ? <T muted size={12}>{A.lastWeighIn(f.num(c.weight, 2), f.dm(c.weightDate))}</T> : null}
             </Pressable>
           </View>;
         })}
-      </View>
+      </ScrollView>
 
       {detailOpen && sel ? (
-        <View testID="curatorClientDetail">
-          <Btn kind="link" title={A.back} onPress={back} testID="curatorBackToClients" />
-          <Gap h={8} />
-          <ClientDay key={sel.id} c={sel} today={today} cloud={cloud} curatorId={session.userId} reload={reload}
-            reportDate={reportDate?.id === sel.id ? reportDate.date : undefined}
+        <View testID="curatorClientDetail" style={wide ? { flex: 1, minWidth: 0 } : undefined}>
+          {!wide ? <><Btn kind="link" title={A.back} onPress={back} testID="curatorBackToClients" /><Gap h={8} /></> : null}
+          <ClientDay key={sel.id} c={sel} today={today} cloud={cloud} reload={reload} besideList={wide}
+            reportDate={reportDates[sel.id]} drafts={drafts[sel.id]}
+            setDraft={(date, text, expected) => setDrafts(cur => {
+              const previous = cur[sel.id] || {};
+              return expected !== undefined && previous[date] !== expected ? cur : { ...cur, [sel.id]: { ...previous, [date]: text } };
+            })}
+            onReportViewed={markViewed}
             formatSentAt={ms => sentTime.format(new Date(ms))} onEnd={canEndCoaching ? end : undefined}
-            onDate={(date) => setReportDate({ id: sel.id, date })}
+            onDate={(date) => setReportDates(cur => ({ ...cur, [sel.id]: date }))}
             demoComments={demoComments[sel.id] || []} onDemoComment={(entry) => {
               setDemoComments((cur) => ({ ...cur, [sel.id]: [...(cur[sel.id] || []), entry] }));
             }}
           />
         </View>
-      ) : null}
+      ) : wide ? <Card style={{ flex: 1 }}><T muted size={14}>{copy.pick}</T></Card> : null}
+      </View>
     </View>
   );
 }
 
-function ClientDay({ c, today, cloud, curatorId, reload, reportDate, onDate, demoComments, onDemoComment, formatSentAt, onEnd }: {
+function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, onDemoComment, formatSentAt, onEnd, drafts, setDraft, onReportViewed, besideList }: {
   c: ClientRow;
   today: ISODate;
   cloud: boolean;
-  curatorId: string;
+  besideList: boolean;
+  drafts?: Record<ISODate, string>;
+  setDraft: (date: ISODate, value: string, expected?: string) => void;
+  onReportViewed: (id: string, date: ISODate, sentAt: number) => void;
   reload: number;
   reportDate?: ISODate;
   onDate: (date: ISODate) => void;
@@ -326,7 +434,7 @@ function ClientDay({ c, today, cloud, curatorId, reload, reportDate, onDate, dem
   const [calendarOpen, setCalendarOpen] = useState(false);
   const { width } = useWindowDimensions();
   const roomy = Platform.OS === 'web' && width >= 760;
-  const twoColumns = roomy && width >= 1024;
+  const twoColumns = roomy && width >= (besideList ? 1180 : 1024);
   const [dynamicsOverride, setDynamicsOverride] = useState<boolean>();
   const showDynamics = dynamicsOverride ?? roomy;
   const [showManagement, setShowManagement] = useState(false);
@@ -334,7 +442,6 @@ function ClientDay({ c, today, cloud, curatorId, reload, reportDate, onDate, dem
   const [ending, setEnding] = useState(false);
   const [endError, setEndError] = useState<string>();
   const [showProposal, setShowProposal] = useState(false);
-  const [drafts, setDrafts] = useState<Record<ISODate, string>>({});
   const [loaded, setLoaded] = useState<Record<ISODate, DayComment[]>>({});
   const [saving, setSaving] = useState(false);
   const [sendError, setSendError] = useState<{ date: ISODate; text: string }>();
@@ -345,11 +452,11 @@ function ClientDay({ c, today, cloud, curatorId, reload, reportDate, onDate, dem
   const e = c.days[d];
   const sentAt = e?.reportSentAt;
   useEffect(() => {
-    if (cloud) void markCuratorReportViewed(curatorId, c.id, d, sentAt).catch(() => {});
-  }, [cloud, curatorId, c.id, d, sentAt]);
+    if (sentAt != null && Number.isFinite(sentAt) && sentAt > 0) onReportViewed(c.id, d, sentAt);
+  }, [onReportViewed, c.id, d, sentAt]);
   const historyPlan = showDynamics && e && d !== today ? dayPlan(c.profile, c.days, {}, d) : c.plan;
   const comments = cloud ? loaded[d] || [] : demoComments.filter((x) => x.date === d);
-  const comment = drafts[d] || '';
+  const comment = drafts?.[d] || '';
 
   useEffect(() => {
     if (!cloud || !e) return;
@@ -377,7 +484,7 @@ function ClientDay({ c, today, cloud, curatorId, reload, reportDate, onDate, dem
         const createdAt = new Date().toISOString();
         onDemoComment({ id: createdAt, date: d, text: value, createdAt });
       }
-      setDrafts((cur) => cur[d] === comment ? { ...cur, [d]: '' } : cur);
+      setDraft(d, '', comment);
     } catch (err) {
       setSendError({ date: d, text: errorText(L, err) });
     } finally {
@@ -435,7 +542,7 @@ function ClientDay({ c, today, cloud, curatorId, reload, reportDate, onDate, dem
       {e ? (
           <>
             <T muted size={12}>{R.commentDestination(f.dmy(d))}</T>
-            <TextField value={comment} onChange={(value) => setDrafts(cur => ({ ...cur, [d]: value }))}
+            <TextField value={comment} onChange={(value) => setDraft(d, value)}
               placeholder={C.commentPh} testID="curatorCommentInput" multiline />
             <Btn small style={roomy ? { alignSelf: 'flex-start', minHeight: 44 } : undefined} title={C.send} disabled={saving || !comment.trim()} onPress={sendComment} testID="curatorCommentSend" />
             {sendError?.date === d ? <Note color={t.red}>{sendError.text}</Note> : null}

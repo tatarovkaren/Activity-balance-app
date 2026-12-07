@@ -1,5 +1,5 @@
 import { DayVitalField } from '../ui/DayVitalField';
-import { reportNutritionPatch } from '../core/reportNutrition';
+import { useDayReportAction } from '../ui/DayReportAction';
 import { WellbeingScale } from '../ui/WellbeingScale';
 import { DayCuratorShortcut } from '../ui/DayCuratorShortcut';
 import { CoachReplyBanner, CoachReplyPanel } from '../ui/CoachReplies';
@@ -7,7 +7,7 @@ import { CalendarButton, DatePicker, diaryDayMarked } from '../ui/DatePicker';
 // Простой режим: данные общие с обычным дневником, но ввод в коротких диалогах.
 // При отмене ничего не записываем. Не создаём отдельный источник данных.
 import React, { useMemo, useRef, useState } from 'react';
-import { Modal, Platform, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { shiftDate, todayISO, type ISODate } from '../core/dates';
 import type { DayEntry } from '../core/types';
 import { kcalMismatch, macroKcal } from '../core/energy';
@@ -58,7 +58,7 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
   const today = todayISO();
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [showMeasures, setShowMeasures] = useState(false);
-  const [confirmReportDay, setConfirmReportDay] = useState<ISODate | null>(null);
+  const report = useDayReportAction(sel, plan);
   const [reportMsg, setReportMsg] = useState({ day: '', text: '' });
   const [active, setActive] = useState<DataSection | null>(null);
   const anchors = useRef<Partial<Record<DataSection, React.ElementRef<typeof View> | null>>>({});
@@ -94,21 +94,6 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
     } catch {
       setReportMsg({ day: sel, text: C.reportError });
     }
-  };
-
-  const sendReport = () => {
-    if (!data.curator) {
-      setReportMsg({ day: sel, text: C.noCurator });
-      return;
-    }
-    setConfirmReportDay(sel);
-  };
-
-  const confirmReport = () => {
-    if (confirmReportDay !== sel || !data.curator) return;
-    setConfirmReportDay(null);
-    setDay(sel, reportNutritionPatch(Date.now(), plan));
-    setReportMsg({ day: sel, text: tx.day.report.sent(f.dm(sel), data.curator.name) });
   };
 
   const open = async (section: Section) => {
@@ -194,11 +179,11 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
         ))}
       </Card>
       <Row gap={8} style={{ marginTop: 8 }}>
-        <Btn kind="solid" title={C.curatorReport} onPress={sendReport} style={{ flex: 1, minWidth: 0 }} testID="chillSendReport" />
+        {report.button(C.curatorReport, "chillSendReport")}
         {Platform.OS === 'web' ? <Btn title={C.downloadReport} onPress={downloadReport} style={{ flex: 1, minWidth: 0 }} testID="chillDownloadReport" /> : null}
       </Row>
       {reportMsg.day === sel ? <T muted size={12}>{reportMsg.text}</T> : null}
-      {e.reportSentAt ? <T muted size={12}>{tx.day.reportSent}</T> : null}
+      {report.status}
       <CoachReplyPanel date={sel} onScroll={scrollToReply} />
       {savedMismatch ? (
         <Card title={C.mismatchTitle} accent={t.amber}>
@@ -208,15 +193,7 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
         </Card>
       ) : null}
       {openCharts ? <Btn small kind="link" title={C.allCharts} onPress={openCharts} testID="chillAllCharts" /> : null}
-      <Modal visible={confirmReportDay === sel} transparent animationType="fade" onRequestClose={() => setConfirmReportDay(null)}>
-        <View style={{ flex: 1, justifyContent: 'center', backgroundColor: '#000000AA', paddingHorizontal: 16 }}>
-          <Card title={C.curatorReport}>
-            <Btn kind="solid" title={tx.day.report.send} onPress={confirmReport} testID="chillConfirmReport" />
-            <Gap h={6} />
-            <Btn title={C.cancel} onPress={() => setConfirmReportDay(null)} />
-          </Card>
-        </View>
-      </Modal>
+      {report.dialog}
       {active ? <AnchoredDataDialog anchor={anchor} measureAnchor={() => measureDialogAnchor(anchors.current[active] ?? null)}
         closing={closing} requestClose={() => close()} onClosed={onClosed}>
               <T size={21} bold>{sections.find((s) => s.id === active)?.title}</T>
