@@ -12,6 +12,7 @@ import { useTheme } from '../ui/theme';
 import { Chart } from '../ui/Chart';
 import { useI18n } from '../i18n';
 import { useAdvanced } from '../ui/mode';
+import { MotionDisclosure } from '../ui/motion';
 import { DisclosureTrigger, InfoCard } from '../ui/DayDisclosure';
 
 type Scale = 'week' | 'month' | '3m' | 'all' | 'custom';
@@ -131,12 +132,12 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
             onPress={() => setPeriodMenu(!periodMenu)} testID="chartsPeriodToggle" />
         </>
       ) : null}
-      {!compact || periodMenu ? <Seg<Scale>
+      <MotionDisclosure open={!compact || periodMenu}><Seg<Scale>
         value={scale}
         onChange={value => { setScale(value); if (value !== 'custom') setPeriodMenu(false); }}
         options={(['week', 'month', '3m', 'all', 'custom'] as Scale[]).map((v) => ({ v, label: C.scale[v] }))}
         fit={compact} testID="chartsPeriodSelect"
-      /> : null}
+      /></MotionDisclosure>
       {scale === 'custom' ? (
         <Fields>
           <DateField value={cFrom} onChange={setCFrom} placeholder={C.from(f.dateInputPlaceholder)} />
@@ -280,9 +281,9 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
               <>
                 <DisclosureTrigger title={B.lines + ': ' + (activeVolume === 'all' ? B.allLines : C.volume[activeVolume])}
                   open={volumeMenu} onPress={() => setVolumeMenu(!volumeMenu)} testID="chartsVolumeToggle" />
-                {volumeMenu ? <Seg<typeof volume> value={activeVolume}
+                <MotionDisclosure open={volumeMenu}><Seg<typeof volume> value={activeVolume}
                   options={[{ v: 'all', label: B.allLines }, ...series.volumes.map(v => ({ v: v.k, label: C.volume[v.k] }))]}
-                  onChange={v => { setVolume(v); setVolumeMenu(false); }} testID="chartsVolumeSelect" /> : null}
+                  onChange={v => { setVolume(v); setVolumeMenu(false); }} testID="chartsVolumeSelect" /></MotionDisclosure>
               </>
             ) : null}
             <Chart

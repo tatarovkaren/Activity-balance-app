@@ -6,6 +6,7 @@ import type { MealSlot } from './src/core/types';
 import { StoreProvider, useStore } from './src/data/store';
 import { TextSizeProvider, ThemeProvider, useFs, useTheme } from './src/ui/theme';
 import { Btn, T } from './src/ui/kit';
+import { MotionScreen, motion, webMotion } from './src/ui/motion';
 import { I18nProvider, useI18n } from './src/i18n';
 import { LoginScreen } from './src/screens/Login';
 import { DayScreen } from './src/screens/Day';
@@ -168,10 +169,15 @@ function Shell() {
     setTab('food');
   };
 
+  const shownTab = tab === 'food' || tab === 'foodPhoto' || (tab === 'fatsecret' && fatSecretReturn !== 'profile') ? 'day' :
+    tab === 'hand' || tab === 'help' || tab === 'wiki' || tab === 'fatsecret' ? 'profile' : tab;
+  const activeTabIndex = Math.max(0, TABS.findIndex(item => item.id === shownTab));
+  const page = legal ? 'legal' : session.mode === 'none' ? 'login' : curator ? 'curator' : onboarding ? 'onboard' :
+    tab === 'day' ? 'day:' + data.profile.uiMode : tab === 'food' && foodMeal ? 'food:entry' : tab;
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <StatusBar style={t.dark ? 'light' : 'dark'} />
-      {Platform.OS === 'web' ? <style>{glassNav}</style> : null}
+      {Platform.OS === 'web' ? <style>{glassNav + webMotion}</style> : null}
       {update ? (
         <Pressable
           onPress={reloadApp}
@@ -190,6 +196,7 @@ function Shell() {
         <Btn small title={tx.day.replyInbox.close} onPress={notice.dismiss} />
       </View> : null}
       <ScrollView ref={scroll} onScroll={e => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={16} contentContainerStyle={{ padding: 16, paddingBottom: compactTabNav ? 16 : 112, width: '100%', maxWidth: maxW, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
+        <MotionScreen screen={page}>
         {legal ? (
           <LegalView doc={legal} onClose={closeLegal} />
         ) : session.mode === 'none' ? (
@@ -250,23 +257,26 @@ function Shell() {
             </Text>
           </>
         )}
+        </MotionScreen>
       </ScrollView>
       {session.mode !== 'none' && !curator && !onboarding ? (
         <View testID={Platform.OS === 'web' ? (t.dark ? 'glassTabNav-dark' : 'glassTabNav-light') : undefined}
           style={[compactTabNav ? { flexShrink: 0 } : { position: 'absolute', left: 0, right: 0, bottom: 0 },
           { backgroundColor: t.card, borderTopWidth: 1, borderColor: t.line }]}>
           <View style={{ flexDirection: 'row', maxWidth: maxW, width: '100%', alignSelf: 'center' }}>
+            {Platform.OS === 'web' ? <View {...motion('tab-indicator')} pointerEvents="none" aria-hidden
+              style={{ position: 'absolute', height: 3, top: 0, left: 0, width: '25%', backgroundColor: t.amber,
+                transform: [{ translateX: `${activeTabIndex * 100}%` }] }} /> : null}
             {TABS.map((x) => {
-              const on = tab === x.id || (x.id === 'day' && (tab === 'food' || tab === 'foodPhoto' ||
-                (tab === 'fatsecret' && fatSecretReturn !== 'profile'))) || (x.id === 'profile' &&
-                (tab === 'hand' || tab === 'help' || tab === 'wiki' || (tab === 'fatsecret' && fatSecretReturn === 'profile')));
+              const on = shownTab === x.id;
               return (
                 <Pressable
                   key={x.id}
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
+                  {...(Platform.OS === "web" ? { "aria-current": on ? "page" : undefined } : {})}
                   onPress={() => setTab(x.id)}
-                  style={{ flex: 1, alignItems: 'center', paddingTop: 8, paddingBottom: 10, borderTopWidth: 3, borderColor: on ? t.amber : 'transparent' }}
+                  style={{ flex: 1, alignItems: 'center', paddingTop: 8, paddingBottom: 10, borderTopWidth: 3, borderColor: Platform.OS !== 'web' && on ? t.amber : 'transparent' }}
                   testID={'tab-' + x.id}
                 >
                   <T size={22} color={on ? t.amber : t.muted}>{x.icon}</T>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Card, T } from './kit';
+import { MotionDisclosure, motion } from './motion';
 import { useTheme } from './theme';
 
 /** Accessible row toggle: its content stays adjacent instead of moving focus to a modal. */
@@ -14,7 +15,7 @@ export function DisclosureTrigger({ title, label, open, onPress, testID, info = 
 }) {
   const t = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label || title} accessibilityState={{ expanded: open }} aria-expanded={open}
+    <Pressable {...motion("action")} accessibilityRole="button" accessibilityLabel={label || title} accessibilityState={{ expanded: open }} aria-expanded={open}
       onPress={onPress} testID={testID}
       style={({ pressed }) => ({
         alignSelf: 'flex-start', maxWidth: '100%', minHeight: 44, minWidth: 44,
@@ -36,9 +37,9 @@ export function InfoDisclosure({ label, children, testID }: {
   return (
     <View>
       <DisclosureTrigger title="i" label={label} open={open} onPress={() => setOpen(!open)} testID={testID} info />
-      {open ? <View style={{ borderLeftWidth: 2, borderColor: t.line, paddingLeft: 10, marginBottom: 8 }}>
+      <MotionDisclosure open={open}><View style={{ borderLeftWidth: 2, borderColor: t.line, paddingLeft: 10, marginBottom: 8 }}>
         {children}
-      </View> : null}
+      </View></MotionDisclosure>
     </View>
   );
 }
@@ -54,11 +55,11 @@ export function InfoCard({ help, label, infoID, children, ...props }: React.Comp
   return <Card {...props} titleAction={help == null ? undefined : (
     <DisclosureTrigger title="i" label={label} open={open} onPress={() => setOpen(v => !v)} testID={infoID} info />
   )}>
-    {open && help != null ? (
+    {help != null ? <MotionDisclosure open={open}>
       <View style={{ borderLeftWidth: 2, borderColor: t.line, paddingLeft: 10, marginBottom: 8, minWidth: 0 }}>
         {help}
       </View>
-    ) : null}
+    </MotionDisclosure> : null}
     {children}
   </Card>;
 }
