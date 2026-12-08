@@ -569,7 +569,7 @@ export const en: Dict = {
   photo: {
     title: 'Meal photo',
     beta: 'beta',
-    subtitle: "The photo suggests foods. You enter the weight.",
+    subtitle: "The photo suggests foods and weights. You check them.",
     consentTitle: 'Before the first photo',
     consentText: "Photos are sent to the processing server for recognition. Only confirmed foods and weights are saved in your diary, without the photos.",
     consentBtn: 'I consent to photo processing',
@@ -609,7 +609,7 @@ export const en: Dict = {
     weightHint: 'Weights marked ≈ are estimates for the food as served. Check and edit them as needed.',
     noWeightHint: 'No weight estimate is available for this photo. Enter weights manually.',
     approximateWeight: '≈ Approximate weight, please check',
-    confirmHint: 'Select a food from the catalog and enter its weight. Choose the matching raw, dry, or cooked entry. Add any oil and sauces as separate items.',
+    confirmHint: 'Select a food from the catalog and check its weight. Choose the matching raw, dry, or cooked entry. Add any oil and sauces as separate items.',
     photoSuggestion: 'Suggestion, not confirmed',
     chooseCatalog: (name: string) => `Use: ${name}`,
     noCatalogMatch: 'No matches. Try a different name or add a custom food in the food tracker.',
