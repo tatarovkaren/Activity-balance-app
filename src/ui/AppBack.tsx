@@ -67,7 +67,7 @@ function createBackController() {
 const AppBackContext = createContext<ReturnType<typeof createBackController> | null>(null);
 
 export function AppBackProvider({ children }: { children: ReactNode }) {
-  const controller = useMemo(createBackController, []);
+  const controller = useMemo(() => createBackController(), []);
   useEffect(() => { if (Platform.OS === 'web') return controller.start(); }, [controller]);
   return <AppBackContext.Provider value={controller}>{children}</AppBackContext.Provider>;
 }
