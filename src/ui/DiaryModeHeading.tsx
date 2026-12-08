@@ -8,7 +8,7 @@ import { DIARY_MODE_FILL } from './palette';
 import { AnchoredDataDialog, measureDialogAnchor } from './AnchoredDataDialog';
 import type { DialogBox } from './anchoredMotion';
 
-export function DiaryModeHeading({ mode, stacked = false }: { mode: 'chill' | 'advanced'; stacked?: boolean }) {
+export function DiaryModeHeading({ mode, tight = false }: { mode: 'chill' | 'advanced'; tight?: boolean }) {
   const { tx } = useI18n();
   const { setProfile } = useStore();
   const nextMode = mode === 'chill' ? 'advanced' : 'chill';
@@ -26,10 +26,10 @@ export function DiaryModeHeading({ mode, stacked = false }: { mode: 'chill' | 'a
     });
   };
   return (
-    <View>
-      <Row gap={8} style={{ flexWrap: 'wrap', marginBottom: 4, ...(stacked ? { gap: 1, alignItems: 'flex-start', flexDirection: 'column' as const } : {}) }}>
-        <T bold size={16} numberOfLines={1}>Activity Balance</T>
-        <Row gap={6} style={{ flexWrap: 'nowrap' }}>
+    <View style={{flexShrink:1,minWidth:0}}>
+      <Row gap={tight ? 3 : 7} style={{ flexWrap:'nowrap', minWidth:0 }}>
+        <T bold size={tight ? 13 : 16} numberOfLines={1} style={{flexShrink:1,minWidth:0}}>Activity Balance</T>
+        <Row gap={2} style={{ flexWrap: 'nowrap', flexShrink:0 }}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={modes.switchTo(modes[mode], modes[nextMode])}
@@ -39,12 +39,12 @@ export function DiaryModeHeading({ mode, stacked = false }: { mode: 'chill' | 'a
               minHeight: 36, justifyContent: 'center', opacity: pressed ? 0.84 : 1,
             })}
           >
-            <View style={{backgroundColor: DIARY_MODE_FILL, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2}}>
-              <T bold size={12} color="#FFFFFF">{mode === 'chill' ? 'Light' : 'Advanced'}</T>
+            <View style={{backgroundColor: DIARY_MODE_FILL, borderRadius: 6, width:tight ? 57 : 70, alignItems:'center', paddingVertical: 2}}>
+              <T bold size={tight ? 10 : 12} numberOfLines={1} color="#FFFFFF">{mode === 'chill' ? 'Light' : 'Advanced'}</T>
             </View>
           </Pressable>
           <View ref={button} collapsable={false}>
-            <CloudConnectionButton expanded={!!connection && !connection.closing} onOpen={openConnection} />
+            <CloudConnectionButton compact={tight} expanded={!!connection && !connection.closing} onOpen={openConnection} />
           </View>
         </Row>
       </Row>

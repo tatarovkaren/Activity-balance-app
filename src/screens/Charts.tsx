@@ -29,7 +29,7 @@ export function ChartsScreen({ sel }: { sel: ISODate }) {
     advanced={adv} compact={adv} free={plan === 'free'} />;
 }
 
-export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact = false, bodyTrend = false, weightEmptyHint, free = false }: {
+export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact = false, bodyTrend = false, bodyTrendFooter, weightEmptyHint, free = false }: {
   sel: ISODate;
   profile: Profile;
   days: DayMap;
@@ -39,6 +39,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   compact?: boolean;
   /** Weight and body-fat charts embedded on the Advanced Day screen. */
   bodyTrend?: boolean;
+  bodyTrendFooter?: React.ReactNode;
   weightEmptyHint?: string;
   free?: boolean;
 }) {
@@ -153,10 +154,13 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
         </Row>
       </> : null}
       {freeCut && !bodyTrend ? <T muted size={12} style={{ marginTop: 6 }}>{C.freeCut}</T> : null}
-      <Gap h={12} />
+      <Gap h={bodyTrend ? 0 : 12} />
 
       {bodyTrend ? (
-        <Card>
+        <Card style={{marginTop:5}}>
+          <T bold size={14} testID="bodyTrendHeading" style={{marginBottom:5}}>
+            {lang === 'ru' ? 'Изменение веса и процента жира' : 'Weight and body fat changes'}
+          </T>
           {!enoughWeight ? <T muted size={12} testID="dayTrendWeightEmpty">
             {B.needWeightTrend}{weightEmptyHint ? ' ' + weightEmptyHint : ''}
           </T> : null}
@@ -195,6 +199,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
             <DateField value={cFrom} onChange={setCFrom} placeholder={C.from(f.dateInputPlaceholder)} />
             <DateField value={cTo} onChange={setCTo} placeholder={C.to(f.dateInputPlaceholder)} />
           </Fields> : null}
+          {bodyTrendFooter}
         </Card>
       ) : null}
 

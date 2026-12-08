@@ -1,5 +1,4 @@
 import { DiaryDayHeader } from '../ui/DiaryDayHeader';
-import { DiaryTrendSummary } from '../ui/DiaryTrendSummary';
 import { DayStepsField, DayVitalField } from '../ui/DayVitalField';
 import { useDayReportAction } from '../ui/DayReportAction';
 import { WellbeingScale } from '../ui/WellbeingScale';
@@ -242,7 +241,7 @@ export function DayScreen({
         </Row>
       </Row>
       </>}
-      <CoachReplyBanner />
+      {!adv ? <CoachReplyBanner /> : null}
       {!adv ? <DayCuratorShortcut /> : null}
       <View ref={topAnchor} collapsable={false} style={{ alignSelf: 'flex-start', marginBottom: 8 }}>
         <DayAddFood onPress={() => { void openFoodMenu('top'); }} />
@@ -291,8 +290,8 @@ export function DayScreen({
         </Card>
       </View>
 
-      {adv ? <DiaryTrendSummary date={sel} days={days}><DiaryCharts sel={sel} profile={profile} days={days} keep={keep}
-        advanced compact bodyTrend weightEmptyHint={weighHint} free={storePlan === 'free'} /></DiaryTrendSummary> : null}
+      {adv ? <DiaryCharts sel={sel} profile={profile} days={days} keep={keep}
+        advanced compact bodyTrend weightEmptyHint={weighHint} free={storePlan === 'free'} /> : null}
 
       {/* КБЖУ */}
       <View onLayout={evt => { nutritionTop.current = evt.nativeEvent.layout.y; }}>

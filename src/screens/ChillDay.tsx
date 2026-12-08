@@ -1,6 +1,6 @@
 import { useDayReportAction } from '../ui/DayReportAction';
 import { WellbeingScale } from '../ui/WellbeingScale';
-import { CoachReplyBanner, CoachReplyPanel } from '../ui/CoachReplies';
+import { CoachReplyPanel } from '../ui/CoachReplies';
 // Простой режим: данные общие с обычным дневником, но ввод в коротких диалогах.
 // При отмене ничего не записываем. Не создаём отдельный источник данных.
 import React, { useMemo, useRef, useState } from 'react';
@@ -28,7 +28,6 @@ import { useTheme } from '../ui/theme';
 import { AnchoredDataDialog, measureDialogAnchor } from '../ui/AnchoredDataDialog';
 
 import { DiaryDayHeader } from '../ui/DiaryDayHeader';
-import { DiaryTrendSummary } from '../ui/DiaryTrendSummary';
 import { DiaryProgress } from '../ui/DiaryProgress';
 
 type Section = 'weight' | 'food' | 'activity' | 'feeling';
@@ -137,10 +136,10 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
   const kcal = e.kcal ?? macroKcal(e.protein, e.fat, e.carbs);
   const activity = [
     e.steps == null ? null : f.int(e.steps) + (L.lang === 'ru' ? ' шагов' : ' steps'),
-    workoutCount ? workoutCount + (L.lang === 'ru' ? ' трен.' : ' workouts') : null,
+    workoutCount ? workoutCount + (L.lang === 'ru' ? ' трен.' : workoutCount === 1 ? ' workout' : ' workouts') : null,
   ].filter(Boolean).join(' · ');
   const sections: { id: Section; title: string; value: string }[] = [
-    { id: 'weight', title: tx.charts.weight, value: e.weight == null ? empty : f.num(e.weight, 2) + ' ' + tx.common.kg },
+    { id: 'weight', title: L.lang === 'ru' ? 'Вес' : 'Weight', value: e.weight == null ? empty : f.num(e.weight, 2) + ' ' + tx.common.kg },
     { id: 'activity', title: L.lang === 'ru' ? 'Активность' : 'Activity', value: activity || empty },
     { id: 'food', title: L.lang === 'ru' ? 'Еда' : 'Food', value: kcal == null ? empty : f.int(Math.round(kcal)) + ' ' + tx.common.kcal },
     { id: 'feeling', title: C.feeling, value: e.wellbeing == null ? empty : e.wellbeing + '/10' },
@@ -148,13 +147,10 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
   return (
     <View testID="chillDay">
       <DiaryDayHeader mode="chill" date={sel} onPick={setSel} />
-      <CoachReplyBanner />
       <DiaryProgress date={sel} />
-      <DiaryTrendSummary date={sel} days={days}>
-        <DiaryCharts sel={sel} profile={profile} days={days} keep={keep} advanced compact bodyTrend free={storePlan === 'free'} />
-        {profile.goalWeightKg != null ? <T muted size={12}>{goalText(L, goalForecast(derived.adaptive, sel,
-          profile.goalWeightKg, e.weight ?? derived.weight))}</T> : null}
-      </DiaryTrendSummary>
+      <DiaryCharts sel={sel} profile={profile} days={days} keep={keep} advanced compact bodyTrend free={storePlan === 'free'}
+        bodyTrendFooter={profile.goalWeightKg != null ? <T muted size={12} style={{marginTop:6}}>{goalText(L,
+          goalForecast(derived.adaptive, sel, profile.goalWeightKg, e.weight ?? derived.weight))}</T> : null} />
       {foodDialog ? <DayFoodDialog {...foodDialog} date={sel} setDate={setSel} openFood={openFood} openFatSecret={openFatSecret} /> : null}
       <Gap h={8} />
       <Card title={L.lang === 'ru' ? 'Дневной отчёт' : 'Daily report'}>

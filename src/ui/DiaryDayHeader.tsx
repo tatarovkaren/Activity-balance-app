@@ -1,11 +1,12 @@
 import { useRef, useState, type ElementRef } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import { parseISO, shiftDate, todayISO, type ISODate } from '../core/dates';
 import { useStore } from '../data/store';
 import { useI18n } from '../i18n';
 import { AnchoredDataDialog, measureDialogAnchor } from './AnchoredDataDialog';
 import type { DialogBox } from './anchoredMotion';
 import { CalendarButton, DatePicker, diaryDayMarked } from './DatePicker';
+import { CoachReplyBanner } from './CoachReplies';
 import { DayCuratorShortcut } from './DayCuratorShortcut';
 import { DiaryModeHeading } from './DiaryModeHeading';
 import { Row, T } from './kit';
@@ -16,6 +17,8 @@ export function DiaryDayHeader({mode, date, onPick}: {
 }) {
   const t = useTheme();
   const {lang, tx} = useI18n();
+  const {width} = useWindowDimensions();
+  const tight = width < 340;
   const {data: {profile, days, keep}} = useStore();
   const today = todayISO();
   const selected = parseISO(date);
@@ -40,24 +43,29 @@ export function DiaryDayHeader({mode, date, onPick}: {
     style={{minWidth: 30, minHeight: 40, opacity: delta > 0 && date >= today ? 0.4 : 1, justifyContent:'center', alignItems:'center'}}>
     <T size={24}>{delta < 0 ? '‹' : '›'}</T>
   </Pressable>;
-  return <View style={{flexDirection:'row', alignItems:'flex-start', gap:4, marginBottom: 8}} testID="sharedDiaryHeader">
-    <View style={{flex:1,minWidth:0}}>
-      <DiaryModeHeading mode={mode} stacked />
-      <DayCuratorShortcut />
+  const dateText = <T bold size={tight ? 14 : 18} color={date === today ? t.amber : t.text}
+    testID={mode === 'chill' ? 'chillSelectedDate' : 'advancedSelectedDate'}>
+    {selected.getDate() + ' ' + month}{year ? <T size={tight ? 10 : 13} muted>{' ' + year}</T> : null}
+  </T>;
+  return <View style={{marginBottom: 8}} testID="sharedDiaryHeader">
+    <View style={{flexDirection:'row', alignItems:'center', justifyContent:'space-between', gap:tight ? 2 : 8}}
+      testID="diaryTopLine">
+      <DiaryModeHeading mode={mode} tight={tight} />
+      <Pressable accessibilityRole={date === today ? undefined : 'button'} disabled={date === today}
+        testID="diaryDateButton"
+        accessibilityLabel={date === today ? label + ', ' + tx.common.today
+          : label + (lang === 'ru' ? ', вернуться на сегодня' : ', back to today')}
+        onPress={() => onPick(today)} style={{minHeight:34, justifyContent:'center', alignItems:'flex-end',flexShrink:0}}>
+        {dateText}
+      </Pressable>
     </View>
-    <View style={{alignItems:'flex-end', flexShrink:0}}>
-      <View accessible accessibilityLabel={date === today ? label + ', ' + tx.common.today : label}>
-        <T bold size={18} color={date === today ? t.amber : t.text}
-          testID={mode === 'chill' ? 'chillSelectedDate' : 'advancedSelectedDate'}>{label}</T>
-      </View>
-      <Row gap={2} style={{flexWrap:'nowrap', justifyContent:'flex-end'}}>
-        {nav(-1)}{nav(1)}
-        <View ref={cal} collapsable={false}><CalendarButton onPress={() => { void open(); }} /></View>
-      </Row>
-      {date !== today ? <Pressable accessibilityRole="button" testID="diaryJumpToday" onPress={() => onPick(today)}
-          style={{minHeight:28, justifyContent:'center'}}>
-        <T size={12} bold color={t.amber}>{lang === 'ru' ? 'К сегодня' : 'Back to today'}</T>
-      </Pressable> : null}
+    <Row gap={2} style={{flexWrap:'nowrap', justifyContent:'flex-end'}}>
+      {nav(-1)}{nav(1)}
+      <View ref={cal} collapsable={false}><CalendarButton onPress={() => { void open(); }} /></View>
+    </Row>
+    <View testID="diaryCoachActions" style={{flexDirection:'row', gap:6, alignItems:'stretch'}}>
+      <DayCuratorShortcut compact />
+      <CoachReplyBanner compact />
     </View>
     {dialog ? <AnchoredDataDialog anchor={dialog.anchor} measureAnchor={measure} closing={dialog.closing}
       requestClose={close} onClosed={() => setDialog(undefined)} testID="diaryCalendarDialog" dismissOnBackdrop>

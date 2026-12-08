@@ -75,7 +75,7 @@ export function CloudConnectionProvider({ children }: { children: React.ReactNod
 
 const arrow = 'M7.8 29.2C5.8 20.9 12.3 13 20.5 13H30.8V9.7Q30.8 8.1 32.2 9.1L41.1 16.4Q42.2 17.3 41.1 18.2L32.2 25.4Q30.8 26.4 30.8 24.8V21H20.5C16.4 21 13.4 23.8 13.1 26.2Z';
 
-export function CloudConnectionButton({ expanded, onOpen }: { expanded: boolean; onOpen: () => void }) {
+export function CloudConnectionButton({ expanded, onOpen, compact = false }: { expanded: boolean; onOpen: () => void; compact?: boolean }) {
   const state = useContext(Context);
   const { tx } = useI18n();
   const linked = state === 'connected';
@@ -83,7 +83,7 @@ export function CloudConnectionButton({ expanded, onOpen }: { expanded: boolean;
   const outline = linked ? '#1A6042' : '#8F2A40';
   return <Pressable accessibilityRole="button" accessibilityLabel={tx.connection[state]} accessibilityState={{ expanded }}
     testID="cloudConnection" onPress={onOpen} style={({ pressed }) => ({
-      width: 36, height: 36, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1,
+      width: compact ? 28 : 36, height: 36, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1,
     })}>
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={'cloudConnection-' + state}>
       <Svg width={22} height={22} viewBox="0 0 48 48">
