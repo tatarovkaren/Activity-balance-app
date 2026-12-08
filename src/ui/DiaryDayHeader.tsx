@@ -45,7 +45,7 @@ export function DiaryDayHeader({mode, date, onPick}: {
   </Pressable>;
   const dateText = <T bold size={tight ? 14 : 18} color={date === today ? t.amber : t.text}
     testID={mode === 'chill' ? 'chillSelectedDate' : 'advancedSelectedDate'}>
-    {selected.getDate() + ' ' + month}{year ? <T size={tight ? 10 : 13} muted>{' ' + year}</T> : null}
+    {selected.getDate() + ' ' + month}{year && !tight ? <T size={13} muted>{' ' + year}</T> : null}
   </T>;
   return <View style={{marginBottom: 8}} testID="sharedDiaryHeader">
     <View style={{flexDirection:'row', alignItems:'center', justifyContent:'space-between', gap:tight ? 2 : 8}}
@@ -57,6 +57,7 @@ export function DiaryDayHeader({mode, date, onPick}: {
           : label + (lang === 'ru' ? ', вернуться на сегодня' : ', back to today')}
         onPress={() => onPick(today)} style={{minHeight:34, justifyContent:'center', alignItems:'flex-end',flexShrink:0}}>
         {dateText}
+        {year && tight ? <T size={10} muted>{year}</T> : null}
       </Pressable>
     </View>
     <Row gap={2} style={{flexWrap:'nowrap', justifyContent:'flex-end'}}>
