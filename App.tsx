@@ -28,6 +28,7 @@ import { CloudConnectionProvider } from './src/ui/CloudConnection';
 import { BasicModeNotice } from './src/ui/BasicModeNotice';
 import { DayCuratorShortcutProvider } from './src/ui/DayCuratorShortcut';
 import { CoachReplyScope, useOpenCoachReply } from './src/ui/CoachReplies';
+import { AppBackProvider, useAppBackAction } from './src/ui/AppBack';
 import { useCoachNotice, type ResolvedCoachNotice } from './src/ui/useCoachNotice';
 import { reloadApp, useUpdateAvailable } from './src/ui/update';
 
@@ -133,6 +134,18 @@ function Shell() {
   useEffect(() => {
     if (Platform.OS === 'web') document.body.style.backgroundColor = t.bg;
   }, [t.bg]);
+
+  const canGoBack = ready && !loadingCloud && !leaving && (Boolean(legal) ||
+    (session.mode !== 'none' && (session.role === 'curator' || (Boolean(data.profile.onboarded) && tab !== 'day'))));
+  useAppBackAction(canGoBack, () => {
+    if (legal) { closeLegal(); return; }
+    if (session.role === 'curator') { setRole('client'); setTab('day'); return; }
+    if (tab === 'foodPhoto') { setTab(photoEntry.from); return; }
+    if (tab === 'food' && foodMeal) { setFoodMeal(null); return; }
+    if (tab === 'fatsecret') { setFatSecretCallback(null); setTab(fatSecretReturn); return; }
+    if (tab === 'hand' || tab === 'help' || tab === 'wiki') { setTab('profile'); return; }
+    setTab('day');
+  });
 
   if (!ready && sync.kind !== 'offline') return <View style={{ flex: 1, backgroundColor: t.bg }} />;
 
@@ -252,10 +265,7 @@ function Shell() {
             {tab === 'fact' ? <FactScreen sel={sel} setSel={setSel} /> : null}
             {tab === 'charts' ? <ChartsScreen sel={sel} /> : null}
             {tab === 'foodPhoto' ? (
-              <>
-                <Btn small kind="link" title={'‹ ' + photoBackLabel} onPress={closePhoto} testID="photoBackToFood" />
-                <PhotoScreen key={photoEntry.from === 'food' ? photoEntry.meal : 'day'} sel={sel} meal={photoEntry.from === 'food' ? photoEntry.meal : undefined} onBack={closePhoto} backLabel={photoBackLabel} />
-              </>
+              <PhotoScreen key={photoEntry.from === 'food' ? photoEntry.meal : 'day'} sel={sel} meal={photoEntry.from === 'food' ? photoEntry.meal : undefined} onBack={closePhoto} backLabel={photoBackLabel} />
             ) : null}
             {tab === 'profile' ? <ProfileScreen openHand={() => setTab('hand')} openHelp={() => setTab('help')} openWiki={() => setTab('wiki')}
               openFatSecret={hasFatSecret ? () => openFatSecret(undefined, 'profile') : undefined} /> : null}
@@ -313,7 +323,7 @@ function Themed() {
         <TextSizeProvider size={data.profile.textSize}>
           <CloudConnectionProvider>
             <CoachReplyScope key={session.mode + ':' + session.userId}>
-              <Shell />
+              <AppBackProvider><Shell /></AppBackProvider>
             </CoachReplyScope>
           </CloudConnectionProvider>
         </TextSizeProvider>

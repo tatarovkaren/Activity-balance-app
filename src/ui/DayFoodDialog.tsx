@@ -1,3 +1,4 @@
+import { leaveWithConfirmation } from './AppBack';
 import { useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import type { ISODate } from '../core/dates';
@@ -112,7 +113,11 @@ export function DayFoodDialog({ date, setDate, openFood, openPhoto, openFatSecre
 
   return (
     <AnchoredDataDialog testID="dayFoodDialog" anchor={anchor} measureAnchor={measureAnchor}
-      closing={closing} requestClose={() => close()} onClosed={() => {
+      closing={closing} requestClose={() => close()} requestSystemClose={() => {
+        if (isImporting.current) return;
+        const dirty = !!repeat || (['kcal', 'protein', 'fat', 'carbs'] as const).some((key) => draft[key] !== entry[key]);
+        leaveWithConfirmation(dirty, lang === 'ru', () => close());
+      }} onClosed={() => {
         onDismiss();
         afterClose.current?.();
       }}>
