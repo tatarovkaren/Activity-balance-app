@@ -457,6 +457,7 @@ export const en: Dict = {
       noFood: 'Log nutrition for this day to see the balance.',
       week: '7-day average', coverage: (n) => `${n} of 7 days logged`,
       weekPace: (pace) => `Weekly balance equivalent: ${pace} kg/wk.`,
+      weightEstimate: 'Weight-based expenditure, kcal/day', forecastBasis: 'The planned date uses your goal and planned pace. The trend date uses observed weight changes.', estimateInfo: 'How the weight-based estimate is calculated',
       estimateMeaning: 'This estimate uses nutrition and weight changes over time. It may differ from the selected day’s expenditure.',
       details: 'Details', breakdown: 'Plan and expenditure breakdown', chart: 'Expenditure estimate history',
       chartEmpty: 'Not enough days with an expenditure estimate to plot yet.',
@@ -1507,3 +1508,4 @@ export const en: Dict = {
   /** English food names come from the food list itself (nameEn in src/core/photo/foods.ts). */
   foods: Object.fromEntries(FOODS.map((f) => [f.id, f.nameEn || f.name])) as Record<string, string>,
 };
+
