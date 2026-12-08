@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.67.1',
+    ru: ['На графике веса и процента жира нажмите на дату справа вверху, чтобы снять выделение точки. Период графика и день дневника не меняются.'],
+    en: ['On the weight and body fat chart, tap the selected date in the top right to clear the selection. The chart period and diary day stay the same.'],
+  },
+  {
     v: '0.67.0',
     ru: [
       'Обновили вкладку «День» в Light и Advanced: компактная шапка, возврат на сегодня по нажатию на дату, кнопки куратора в одном ряду.',
