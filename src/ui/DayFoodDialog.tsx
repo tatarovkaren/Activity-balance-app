@@ -124,7 +124,7 @@ export function DayFoodDialog({ date, setDate, openFood, openPhoto, openFatSecre
       <Gap h={12} />
       <Row gap={6} style={{ alignItems: 'stretch' }}>
         <Btn kind="solid" title={F.ownTracker} style={{ flexGrow: 1, flexBasis: 144 }} onPress={() => close(openFood)} disabled={importing} testID="openOwnFoodTracker" />
-        <Btn title={tx.photo.title} style={{ flexGrow: 1, flexBasis: 104 }} onPress={() => close(openPhoto)} disabled={importing} testID="openPhotoLab" />
+        <Btn title={tx.photo.title + ' · BETA'} style={{ flexGrow: 1, flexBasis: 104 }} onPress={() => close(openPhoto)} disabled={importing} testID="openPhotoLab" />
       </Row>
       <Gap h={6} />
       <Row gap={6} style={{ flexWrap: 'nowrap', alignItems: 'stretch' }}>
