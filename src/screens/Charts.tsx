@@ -176,7 +176,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
             }}
           /> : null}
           {!enoughFat ? <T muted size={12} testID="dayTrendFatEmpty">{B.needFatTrend}</T> : null}
-          <Row gap={4} style={{justifyContent:'flex-end', marginTop:6}} testID="dayTrendPeriods">
+          <View style={{flexDirection:'row', flexWrap:'wrap', gap:4, justifyContent:'flex-end', marginTop:6}} testID="dayTrendPeriods">
             {(['week','month','3m','all','custom'] as Scale[]).map(v => {
               const short = v === 'week' ? (lang === 'ru' ? '7 дн' : '7d')
                 : v === 'month' ? (lang === 'ru' ? '30 дн' : '30d')
@@ -190,7 +190,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
                 <T size={11} bold={scale === v} color={scale === v ? t.amber : t.text}>{short}</T>
               </Pressable>;
             })}
-          </Row>
+          </View>
           {scale === 'custom' ? <Fields>
             <DateField value={cFrom} onChange={setCFrom} placeholder={C.from(f.dateInputPlaceholder)} />
             <DateField value={cTo} onChange={setCTo} placeholder={C.to(f.dateInputPlaceholder)} />
