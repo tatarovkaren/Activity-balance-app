@@ -1,18 +1,20 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState, Platform, Pressable, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { supabase } from '../data/cloud';
 import { useStore } from '../data/store';
 import { useI18n } from '../i18n';
-import { T } from './kit';
+import { Btn, T } from './kit';
 import { DIARY_MODE_FILL } from './palette';
 
 type State = 'connected' | 'offline' | 'checking' | 'local';
-const Context = createContext<State>('local');
+const Context = createContext<{ state: State; check: () => Promise<void> }>({ state: 'local', check: async () => {} });
 
 export function CloudConnectionProvider({ children }: { children: React.ReactNode }) {
   const { session, ready } = useStore();
   const userId = ready && session.mode === 'cloud' && session.role === 'client' ? session.userId : '';
+  const probeRef = useRef<(() => Promise<void>) | null>(null);
+  const check = useCallback(async () => { await probeRef.current?.(); }, []);
   const [status, setStatus] = useState<{ userId: string; state: State }>();
   useEffect(() => {
     const client = userId && supabase();
@@ -48,6 +50,7 @@ export function CloudConnectionProvider({ children }: { children: React.ReactNod
         if (flight === request) flight = undefined;
       }
     };
+    probeRef.current = () => probe(true);
     const resume = () => { void probe(true); };
     const app = AppState.addEventListener('change', state => { if (state === 'active') resume(); });
     if (isWeb) {
@@ -59,6 +62,7 @@ export function CloudConnectionProvider({ children }: { children: React.ReactNod
     void probe(true);
     return () => {
       active = false;
+      probeRef.current = null;
       flight?.abort();
       clearInterval(timer);
       app.remove();
@@ -70,13 +74,13 @@ export function CloudConnectionProvider({ children }: { children: React.ReactNod
     };
   }, [userId]);
   const value = !userId ? 'local' : status?.userId === userId ? status.state : 'checking';
-  return <Context.Provider value={value}>{children}</Context.Provider>;
+  return <Context.Provider value={{ state: value, check }}>{children}</Context.Provider>;
 }
 
 const arrow = 'M7.8 29.2C5.8 20.9 12.3 13 20.5 13H30.8V9.7Q30.8 8.1 32.2 9.1L41.1 16.4Q42.2 17.3 41.1 18.2L32.2 25.4Q30.8 26.4 30.8 24.8V21H20.5C16.4 21 13.4 23.8 13.1 26.2Z';
 
 export function CloudConnectionButton({ expanded, onOpen, compact = false }: { expanded: boolean; onOpen: () => void; compact?: boolean }) {
-  const state = useContext(Context);
+  const { state } = useContext(Context);
   const { tx } = useI18n();
   const linked = state === 'connected';
   const color = linked ? '#A8F681' : '#FF827A';
@@ -95,12 +99,41 @@ export function CloudConnectionButton({ expanded, onOpen, compact = false }: { e
   </Pressable>;
 }
 
-export function CloudConnectionDetail() {
-  const state = useContext(Context);
+export function CloudConnectionDetail({ onDismiss }: { onDismiss: () => void }) {
+  const { state, check } = useContext(Context);
   const { tx } = useI18n();
-  const { localSaveFailed } = useStore();
-  return <View testID="cloudConnectionDetail" style={{ gap: 4 }}>
-    <T bold size={16}>{localSaveFailed ? tx.connection.saveWarningTitle : tx.connection[state]}</T>
-    <T muted size={12}>{localSaveFailed ? tx.connection.saveWarning : tx.connection[`${state}Hint` as const]}</T>
+  const { localSaveFailed, retryCloud, session, sync } = useStore();
+  const [retrying, setRetrying] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  const inFlight = useRef(false);
+  const showRetry = session.mode === 'cloud' && (retrying || state === 'offline' || sync.kind === 'offline');
+  const retry = async () => {
+    if (inFlight.current || sync.kind === 'busy') return;
+    inFlight.current = true;
+    setRetrying(true);
+    setAttempted(true);
+    try {
+      await Promise.all([retryCloud(), check()]);
+    } finally {
+      inFlight.current = false;
+      setRetrying(false);
+    }
+  };
+  const hint = localSaveFailed ? tx.connection.saveWarning
+    : state === 'connected' && sync.kind === 'offline'
+      ? sync.code === 'offlineSaved' ? tx.sync.offlineSaved : tx.sync.offlinePull
+      : tx.connection[`${state}Hint` as const];
+  const result = attempted && !retrying && sync.kind === 'ok' && sync.at
+    ? sync.code === 'saved' ? tx.sync.saved(sync.at) : tx.sync.synced(sync.at) : undefined;
+  return <View testID="cloudConnectionDetail" style={{ gap: 8 }}>
+    <Pressable accessibilityRole="button" accessibilityHint={tx.connection.dismissHint} onPress={onDismiss}
+      testID="anchoredDialogDismissContent" style={{ gap: 4 }}>
+      <T bold size={16}>{localSaveFailed ? tx.connection.saveWarningTitle : tx.connection[state]}</T>
+      <T muted size={12}>{hint}</T>
+    </Pressable>
+    {showRetry ? <Btn small title={retrying || sync.kind === 'busy' ? tx.connection.retrying : tx.connection.retrySync}
+      disabled={retrying || sync.kind === 'busy'} onPress={() => void retry()} testID="retryCloudConnection"
+      style={{ minHeight: 44 }} /> : null}
+    {result ? <View accessibilityLiveRegion="polite" testID="cloudConnectionRetryResult"><T muted size={12}>{result}</T></View> : null}
   </View>;
 }
