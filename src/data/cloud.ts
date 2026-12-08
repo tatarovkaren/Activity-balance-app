@@ -6,6 +6,7 @@ import { coachNoticeTarget, isCoachNoticeId } from "../core/coachNotice";
 import { createClient, isAuthRetryableFetchError, type SupabaseClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 import type { ISODate } from '../core/dates';
+import { COMMENT_REPLY_MAX, type ClientCommentReply } from '../core/coachConversation';
 import { AppError } from '../core/errors';
 import { keepBotWrites } from '../core/merge';
 import type { DayEntry, DayMap, KeepMap, PhotoMeal, Profile } from '../core/types';
@@ -516,4 +517,44 @@ export async function resolveCoachNotice(id: string) {
   const { data, error } = await sb.rpc('resolve_coach_push_notice', { notice_id: id }).maybeSingle();
   if (error) throw error;
   return coachNoticeTarget(data);
+}
+
+/** Enabled only after the comment reply migration and access checks for this environment. */
+export const coachCommentReplyAvailable = () => process.env.EXPO_PUBLIC_CLIENT_COMMENT_REPLY_ENABLED === '1';
+
+type ClientCommentReplyRow = { id: string; comment_id: number | string; text: string; created_at: string };
+const clientReplyColumns = 'id, comment_id, text, created_at';
+const mapClientReply = (r: ClientCommentReplyRow): ClientCommentReply => ({
+  id: r.id, commentId: String(r.comment_id), text: r.text, createdAt: r.created_at,
+});
+
+export async function clientCommentRepliesFor(commentIds: string[]): Promise<ClientCommentReply[]> {
+  const sb = supabase();
+  if (!sb || !coachCommentReplyAvailable() || !commentIds.length) return [];
+  const ids = [...new Set(commentIds)].filter(id => /^[1-9][0-9]*$/.test(id));
+  const all: ClientCommentReply[] = [];
+  for (let offset = 0; offset < ids.length; offset += 100) {
+    for (let start = 0; ; start += 500) {
+      const { data, error } = await sb.from('client_comment_replies').select(clientReplyColumns)
+        .in('comment_id', ids.slice(offset, offset + 100)).order('created_at').order('id').range(start, start + 499);
+      if (error) throw error;
+      const rows = (data ?? []) as ClientCommentReplyRow[];
+      all.push(...rows.map(mapClientReply));
+      if (rows.length < 500) break;
+    }
+  }
+  return all;
+}
+
+export async function sendClientCommentReply(commentId: string, text: string): Promise<ClientCommentReply> {
+  const sb = supabase();
+  if (!sb || !coachCommentReplyAvailable()) throw new AppError('serverNotConnected');
+  const value = text.trim();
+  if (!/^[1-9][0-9]*$/.test(commentId) || !value || Array.from(value).length > COMMENT_REPLY_MAX) {
+    throw new Error('Invalid comment reply');
+  }
+  const { data, error } = await sb.from('client_comment_replies').insert({ comment_id: commentId, text: value })
+    .select(clientReplyColumns).single();
+  if (error) throw error;
+  return mapClientReply(data as ClientCommentReplyRow);
 }

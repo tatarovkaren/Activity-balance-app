@@ -7,10 +7,13 @@ import { AppState, Platform, Pressable, ScrollView, useWindowDimensions, View } 
 import { dayDiff, isISODate, shiftDate, todayISO, type ISODate } from '../core/dates';
 import { adaptiveTDEE, goalForecast, type AdaptiveResult } from '../core/adaptive';
 import { demoClients } from '../core/demo';
+import { DEMO_REPLY_KEY, demoCoachComments, type ClientCommentReply } from '../core/coachConversation';
 import type { DayMap, Profile } from '../core/types';
 import { SELF_ID, useStore } from '../data/store';
 import {
   addCuratorComment,
+  clientCommentRepliesFor,
+  coachCommentReplyAvailable,
   createCuratorCode,
   curatorClients,
   curatorCommentsFor,
@@ -20,6 +23,7 @@ import {
   myCuratorAccount,
   proposeGoal,
 } from '../data/cloud';
+import { load } from '../data/storage';
 import { curatorReportVersion, markCuratorReportViewed, viewedCuratorReportVersions, type CuratorReportVersion } from '../data/curatorReportViews';
 import { curatorReportMonths } from '../core/curatorReportArchive';
 import { reportNutritionPatch } from '../core/reportNutrition';
@@ -473,7 +477,27 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
     if (sentAt != null && Number.isFinite(sentAt) && sentAt > 0) onReportViewed(c.id, d, sentAt);
   }, [onReportViewed, c.id, d, sentAt]);
   const historyPlan = showDynamics && e && d !== today ? dayPlan(c.profile, c.days, {}, d) : c.plan;
-  const comments = cloud ? loaded[d] || [] : demoComments.filter((x) => x.date === d);
+  const demoThread = useMemo(() => !cloud && c.id === 'c1' ? demoCoachComments(today, L.lang === 'ru') : [], [cloud, c.id, today, L.lang]);
+  const comments = useMemo(() => cloud ? loaded[d] || [] : [...demoThread, ...demoComments].filter((x) => x.date === d), [cloud, loaded, d, demoThread, demoComments]);
+  const parentIds = comments.map(comment => comment.id).join(',');
+  const [child, setChild] = useState<{ parents: string; entries: ClientCommentReply[]; failed?: boolean }>();
+  useEffect(() => {
+    if (!parentIds || (cloud && !coachCommentReplyAvailable())) return;
+    let live = true;
+    const ids = parentIds.split(',');
+    const refresh = () => {
+      if (Platform.OS === 'web' && document.visibilityState === 'hidden') return;
+      const request = cloud ? clientCommentRepliesFor(ids)
+        : load<ClientCommentReply[]>(DEMO_REPLY_KEY, []).then(all => all.filter(r => ids.includes(r.commentId)));
+      request.then(entries => {
+        if (live) setChild({ parents: parentIds, entries });
+      }).catch(() => { if (live) setChild({ parents: parentIds, entries: [], failed: true }); });
+    };
+    refresh();
+    const timer = cloud ? setInterval(refresh, 20000) : undefined;
+    return () => { live = false; clearInterval(timer); };
+  }, [cloud, parentIds, reload]);
+  const childEntries = child?.parents === parentIds ? child.entries : [];
   const comment = drafts?.[d] || '';
 
   useEffect(() => {
@@ -571,7 +595,15 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
             <Divider />
             <T size={13} bold>{R.coachComments}</T>
             {readError === d ? <Note color={t.amber}>{R.commentReadError}</Note> : null}
-            {comments.map(x => <T key={x.id} size={13} color={t.violet}>{C.you(x.text)}</T>)}
+            {child?.parents === parentIds && child.failed ? <Note>{tx.day.replyInbox.responseLoadFailed}</Note> : null}
+            {comments.map(x => <View key={x.id} style={{ gap: 3, paddingVertical: 3 }}>
+              <T size={13} color={t.violet}>{C.you(x.text)}</T>
+              {childEntries.filter(reply => reply.commentId === x.id).map(reply => <View key={reply.id}
+                style={{ marginLeft: 8, paddingLeft: 8, borderLeftWidth: 2, borderColor: t.line }}>
+                <T size={12} muted>{tx.day.replyInbox.clientResponse}</T>
+                <T size={14} testID="curatorClientReply">{reply.text}</T>
+              </View>)}
+            </View>)}
           </View>
         ) : null}
     </>

@@ -1,12 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
-import { shiftDate, todayISO, type ISODate } from '../core/dates';
+import { todayISO, type ISODate } from '../core/dates';
 import { load, save } from '../data/storage';
 import { useStore } from '../data/store';
 import { seenReplyIds, unreadReplyGroups } from '../data/coachReplyInbox';
-import type { DayComment } from '../data/cloud';
+import { clientCommentRepliesFor, coachCommentReplyAvailable, sendClientCommentReply, type DayComment } from '../data/cloud';
+import { COMMENT_REPLY_MAX, DEMO_REPLY_KEY, demoCoachComments, type ClientCommentReply } from '../core/coachConversation';
+import { useAppBackAction } from './AppBack';
 import { useI18n } from '../i18n';
-import { Btn, Card, Row, T } from './kit';
+import { Btn, Card, Note, Row, T, TextField } from './kit';
 import { coachSwitchColors } from './palette';
 import { useTheme } from './theme';
 import { AnchoredDataDialog, measureDialogAnchor } from './AnchoredDataDialog';
@@ -19,6 +21,10 @@ const Ctx = createContext<{
   selectTarget: (date: ISODate) => void;
   clearTarget: () => void;
   markRead: (ids: string[]) => boolean;
+  canReply: boolean;
+  demoMode: boolean;
+  drafts: Record<string, string>;
+  setDraft: (id: string, value: string) => void;
 } | null>(null);
 
 export function CoachReplyScope({ children }: { children: React.ReactNode }) {
@@ -29,14 +35,10 @@ export function CoachReplyScope({ children }: { children: React.ReactNode }) {
   const seenRef = useRef<Set<string> | undefined>(undefined);
   const [target, setTarget] = useState<ISODate>();
   const today = todayISO();
-  const demo = useMemo(() => [-1, -8].map((offset) => {
-    const date = shiftDate(today, offset);
-    return {
-      id: 'demo-' + date, date, createdAt: date + 'T17:00:00Z',
-      curatorName: lang === 'ru' ? 'Демо-куратор' : 'Demo coach',
-      text: lang === 'ru' ? 'Спасибо за отчёт! Продолжай отмечать тренировки в дневнике.' : 'Thanks for the report! Keep logging your workouts in the diary.',
-    };
-  }), [today, lang]);
+  const demo = useMemo(() => demoCoachComments(today, lang === 'ru'), [today, lang]);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const setDraft = (id: string, value: string) => setDrafts((current) => ({ ...current, [id]: value }));
+  const canReply = session.mode === 'demo' || (session.mode === 'cloud' && coachCommentReplyAvailable());
   const replies = session.mode === 'demo' ? demo : session.mode === 'cloud' ? data.curatorComments ?? NONE : NONE;
   const groups = useMemo(() => seen ? unreadReplyGroups(replies, seen) : [], [replies, seen]);
 
@@ -61,7 +63,7 @@ export function CoachReplyScope({ children }: { children: React.ReactNode }) {
     void save(key, [...next]);
     return true;
   }, [key]);
-  return <Ctx.Provider value={{ replies, groups, target, selectTarget: setTarget, clearTarget: () => setTarget(undefined), markRead }}>
+  return <Ctx.Provider value={{ replies, groups, target, selectTarget: setTarget, clearTarget: () => setTarget(undefined), markRead, canReply, demoMode: session.mode === 'demo', drafts, setDraft }}>
     {children}
   </Ctx.Provider>;
 }
@@ -149,6 +151,7 @@ function CoachReplyDialog({ opened, measureBanner, onPick, onClose }: {
     {replies.map(reply => <View key={reply.id} style={{ gap: 4 }}>
       {reply.curatorName ? <T bold size={13}>{reply.curatorName}</T> : null}
       <T size={15} testID="coachReplyDialogBody">{reply.text}</T>
+      <ClientReplyThread comment={reply} />
     </View>)}
     {replies.length === 0 ? <T muted size={14}>{copy.unavailable}</T> : null}
     {opened.dates.length > 1 ? <View style={{ gap: 5, marginTop: 4 }}>
@@ -201,11 +204,81 @@ export function CoachReplyPanel({ date, onScroll }: { date: ISODate; onScroll?: 
         {replies.map(r => <View key={r.id} style={{ paddingTop: 8 }}>
           {r.curatorName ? <T size={12} bold>{r.curatorName}</T> : null}
           <T size={14} testID="coachReplyBody">{r.text}</T>
+          <ClientReplyThread comment={r} />
         </View>)}
       </> : <Pressable testID="coachReplyRead" accessibilityRole="button" onPress={() => ctx?.selectTarget(date)}
         style={{ minHeight: 44, justifyContent: 'center' }}>
         <T size={14} bold>{copy.read} ›</T>
       </Pressable>}
     </Card>
+  </View>;
+}
+
+function ClientReplyThread({ comment }: { comment: DayComment }) {
+  const ctx = useContext(Ctx);
+  const t = useTheme();
+  const { tx } = useI18n();
+  const C = tx.day.replyInbox;
+  const enabled = ctx?.canReply ?? false;
+  const demo = ctx?.demoMode ?? false;
+  const [open, setOpen] = useState(false);
+  const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false);
+  const [failed, setFailed] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [replies, setReplies] = useState<ClientCommentReply[]>([]);
+  const text = ctx?.drafts[comment.id] ?? '';
+  useAppBackAction(open, () => { if (!sendingRef.current) setOpen(false); }, 30);
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    const rows = demo ? load<ClientCommentReply[]>(DEMO_REPLY_KEY, []).then((all) => all.filter(r => r.commentId === comment.id))
+      : clientCommentRepliesFor([comment.id]);
+    rows.then((list) => {
+      if (live) setReplies((current) => [...new Map([...list, ...current].map(r => [r.id, r])).values()]);
+    }).catch(() => { if (live) setLoadFailed(true); });
+    return () => { live = false; };
+  }, [comment.id, enabled, demo]);
+  if (!enabled || !ctx) return null;
+  const send = async () => {
+    const value = text.trim();
+    if (!value || sendingRef.current) return;
+    sendingRef.current = true;
+    setSending(true);
+    setFailed(false);
+    try {
+      let entry: ClientCommentReply;
+      if (demo) {
+        const now = new Date().toISOString();
+        entry = { id: now, commentId: comment.id, text: value, createdAt: now };
+        const all = await load<ClientCommentReply[]>(DEMO_REPLY_KEY, []);
+        if (!(await save(DEMO_REPLY_KEY, [...all, entry]))) throw new Error('Demo could not save');
+      } else entry = await sendClientCommentReply(comment.id, value);
+      setReplies((current) => [...current, entry]);
+      ctx.setDraft(comment.id, '');
+      setOpen(false);
+    } catch {
+      setFailed(true);
+    } finally {
+      sendingRef.current = false;
+      setSending(false);
+    }
+  };
+  return <View style={{ gap: 5, paddingLeft: 10, borderLeftWidth: 2, borderColor: t.line }}>
+    {replies.map(reply => <View key={reply.id} style={{ gap: 2 }}>
+      <T size={12} muted>{C.yourResponse}</T>
+      <T size={14} testID="clientReplySent">{reply.text}</T>
+    </View>)}
+    {loadFailed ? <Note>{C.responseLoadFailed}</Note> : null}
+    {open ? <>
+      <TextField multiline value={text} onChange={(v) => { if (!sendingRef.current) ctx.setDraft(comment.id, Array.from(v).slice(0, COMMENT_REPLY_MAX).join('')); }}
+        placeholder={C.responsePlaceholder} testID="clientReplyInput" />
+      <Row gap={6}>
+        <Btn small kind="solid" title={sending ? C.responseSending : C.sendResponse} disabled={sending || !text.trim()} onPress={send} testID="clientReplySend" />
+        <Btn small title={C.hideDraft} disabled={sending} onPress={() => setOpen(false)} />
+      </Row>
+      {failed ? <Note color={t.red}>{C.responseFailed}</Note> : null}
+    </> : <Btn small kind="link" title={text.trim() ? C.continueResponse : C.replyToCoach} onPress={() => setOpen(true)} testID="clientReplyOpen" />}
+    {demo ? <T size={11} muted>{C.responseDemo}</T> : null}
   </View>;
 }
