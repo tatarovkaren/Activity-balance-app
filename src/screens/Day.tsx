@@ -45,6 +45,7 @@ export function DayScreen({
   sel,
   setSel,
   openFood,
+  openPhoto,
   openFatSecret,
   scrollToNutrition,
   scrollToReply,
@@ -52,6 +53,7 @@ export function DayScreen({
   sel: ISODate;
   setSel: (d: ISODate) => void;
   openFood: () => void;
+  openPhoto: () => void;
   openFatSecret?: () => void;
   scrollToReply?: (y: number) => void;
   scrollToNutrition?: (y: number) => void;
@@ -246,7 +248,7 @@ export function DayScreen({
       <View ref={topAnchor} collapsable={false} style={{ alignSelf: 'flex-start', marginBottom: 8 }}>
         <DayAddFood onPress={() => { void openFoodMenu('top'); }} />
       </View>
-      {foodDialog ? <DayFoodDialog {...foodDialog} date={sel} setDate={setSel} openFood={openFood} openFatSecret={openFatSecret} /> : null}
+      {foodDialog ? <DayFoodDialog {...foodDialog} date={sel} setDate={setSel} openFood={openFood} openPhoto={openPhoto} openFatSecret={openFatSecret} /> : null}
       {!adv ? <DatePicker visible={calOpen} value={sel} max={today} marked={date => diaryDayMarked(days[date])} scores={{ profile, days, keep }} onPick={setSel} onClose={() => setCalOpen(false)} /> : null}
 
       {due ? (

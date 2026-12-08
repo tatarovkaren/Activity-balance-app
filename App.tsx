@@ -80,7 +80,7 @@ function Shell() {
   }, [fatSecretCallback]);
   const [sel, setSel] = useState<ISODate>(() => fatSecretCallback?.date ?? todayISO());
   const [foodMeal, setFoodMeal] = useState<MealSlot | null>(null);
-  const [photoMeal, setPhotoMeal] = useState<MealSlot>();
+  const [photoEntry, setPhotoEntry] = useState<{ from: 'day' } | { from: 'food'; meal: MealSlot }>({ from: 'day' });
   const [legal, closeLegal] = useLegalRoute();
   const openCoachReply = useOpenCoachReply();
   const notice = useCoachNotice(ready && !loadingCloud && !leaving && !legal && session.mode === 'cloud', session.userId);
@@ -170,6 +170,14 @@ function Shell() {
     setTab('food');
   };
 
+  const openPhotoFromDay = () => {
+    setFoodMeal(null);
+    setPhotoEntry({ from: 'day' });
+    setTab('foodPhoto');
+  };
+  const closePhoto = () => setTab(photoEntry.from);
+  const photoBackLabel = photoEntry.from === 'day' ? tx.tabs.day : tx.catalog.title;
+
   const shownTab = tab === 'food' || tab === 'foodPhoto' || (tab === 'fatsecret' && fatSecretReturn !== 'profile') ? 'day' :
     tab === 'hand' || tab === 'help' || tab === 'wiki' || tab === 'fatsecret' ? 'profile' : tab;
   const activeTabIndex = Math.max(0, TABS.findIndex(item => item.id === shownTab));
@@ -220,8 +228,8 @@ function Shell() {
               <>
                 {data.basicModeMigrated && data.profile.uiMode === 'chill' ? <BasicModeNotice /> : null}
                 {data.profile.uiMode === 'chill'
-                  ? <ChillDay sel={sel} setSel={setSel} openCharts={() => setTab('charts')} openFood={openFood} openFatSecret={openFatSecretDay} scrollToReply={scrollToReply} />
-                  : <DayScreen sel={sel} setSel={setSel} openFood={openFood} openFatSecret={openFatSecretDay} scrollToReply={scrollToReply}
+                  ? <ChillDay sel={sel} setSel={setSel} openCharts={() => setTab('charts')} openFood={openFood} openPhoto={openPhotoFromDay} openFatSecret={openFatSecretDay} scrollToReply={scrollToReply} />
+                  : <DayScreen sel={sel} setSel={setSel} openFood={openFood} openPhoto={openPhotoFromDay} openFatSecret={openFatSecretDay} scrollToReply={scrollToReply}
                     scrollToNutrition={y => scroll.current?.scrollTo({ y: y + 16, animated: true })} />}
               </>
             ) : null}
@@ -232,7 +240,7 @@ function Shell() {
                   setSel={setSel}
                   meal={foodMeal}
                   onBack={() => setFoodMeal(null)}
-                  openPhoto={(meal) => { setPhotoMeal(meal); setTab('foodPhoto'); }}
+                  openPhoto={(meal) => { setPhotoEntry({ from: 'food', meal }); setTab('foodPhoto'); }}
                 />
               </View>
             ) : null}
@@ -245,8 +253,8 @@ function Shell() {
             {tab === 'charts' ? <ChartsScreen sel={sel} /> : null}
             {tab === 'foodPhoto' ? (
               <>
-                <Btn small kind="link" title={'‹ ' + tx.catalog.title} onPress={() => setTab('food')} testID="photoBackToFood" />
-                <PhotoScreen key={photoMeal} sel={sel} meal={photoMeal} onBack={() => setTab('food')} backLabel={tx.catalog.title} />
+                <Btn small kind="link" title={'‹ ' + photoBackLabel} onPress={closePhoto} testID="photoBackToFood" />
+                <PhotoScreen key={photoEntry.from === 'food' ? photoEntry.meal : 'day'} sel={sel} meal={photoEntry.from === 'food' ? photoEntry.meal : undefined} onBack={closePhoto} backLabel={photoBackLabel} />
               </>
             ) : null}
             {tab === 'profile' ? <ProfileScreen openHand={() => setTab('hand')} openHelp={() => setTab('help')} openWiki={() => setTab('wiki')}
