@@ -34,6 +34,7 @@ export interface HandIn {
 }
 
 export interface EstimateRequest {
+  mode?: 'recognize';
   photos: { top: string; side?: string };
   hand: HandIn;
   note?: string;
@@ -165,5 +166,33 @@ export function toAppResponse(raw: unknown) {
     oilyGuess: !!r.oilyGuess,
     ...(retake.length ? { retake } : {}),
     ...(typeof r.comment === 'string' && r.comment.trim() ? { comment: r.comment.trim().slice(0, 300) } : {}),
+  };
+}
+
+/** New clients request recognition only. Keep the legacy protocol for released builds. */
+export const RECOGNIZE_PROMPT = `Назови только видимые продукты на основной тарелке. Первое фото основное, второе — другой ракурс той же порции, не дублируй компоненты. Не включай еду на заднем плане, если пользователь не подтвердил, что это часть порции. Не угадывай невидимое масло, соусы или состав. Если вид мяса неясен, пиши «мясо», не придумывай способ приготовления. Не оценивай размеры, вес, калории или БЖУ. Для точного совпадения со справочником укажи foodId, иначе null. Названия на языке запроса. Доступные foodId: ${FOOD_IDS.join(', ')}.`;
+
+export const RECOGNIZE_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['components'],
+  properties: { components: { type: 'array', items: {
+    type: 'object', additionalProperties: false, required: ['name', 'foodId'],
+    properties: { name: { type: 'string' }, foodId: { type: ['string', 'null'] } },
+  } } },
+} as const;
+
+export function recognitionText(req: EstimateRequest) {
+  return [`locale: ${req.locale === 'en' ? 'en' : 'ru'}`, req.note ? `Подсказка пользователя: ${req.note.slice(0, 300)}` : ''].filter(Boolean).join('\n');
+}
+
+export function recognitionResponse(raw: unknown) {
+  const r = (raw || {}) as { components?: { name?: unknown; foodId?: unknown }[] };
+  return {
+    components: (Array.isArray(r.components) ? r.components : []).slice(0, 20).flatMap((item) => {
+      if (typeof item?.name !== 'string' || !item.name.trim()) return [];
+      const foodId = typeof item.foodId === 'string' && (FOOD_IDS as readonly string[]).includes(item.foodId) ? item.foodId : undefined;
+      return [{ name: item.name.trim().slice(0, 80), ...(foodId ? { foodId } : {}) }];
+    }),
   };
 }
