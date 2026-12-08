@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { recognitionResponse } from '../../../supabase/functions/photo-estimate/logic';
 import { FOOD_BY_ID } from './foods';
-import { photoReviewDraft, photoReviewLines, photoReviewReady, applyPhotoWeightHint } from './review';
+import { photoReviewDraft, photoReviewLines, photoReviewReady, choosePhotoReviewFood } from './review';
 
 describe('photo recognition with user-confirmed portions', () => {
   it('drops model weights and nutrition from both legacy and new responses', () => {
@@ -30,19 +30,19 @@ describe('photo recognition with user-confirmed portions', () => {
 });
 
 describe('optional ready-to-eat weight estimates', () => {
-  it('ignores unsolicited hints and does not prefill explicitly requested hints', () => {
+  it('ignores unsolicited hints and prefills requested hints without confirming food', () => {
     const input = [{ name: 'Рис', foodId: 'rice', amount: { kind: 'grams' as const, grams: 60 }, estimatedGrams: 80 }];
     expect(photoReviewLines(input)[0]).not.toHaveProperty('estimatedGrams');
     const line = photoReviewLines(input, true)[0];
     expect(line.estimatedGrams).toBe(80);
-    expect(line.grams).toBeUndefined();
-    expect(photoReviewReady([{ ...line, food: FOOD_BY_ID.rice }])).toBe(false);
+    expect(line).toMatchObject({ grams: 80, approximate: true });
+    expect(photoReviewReady([line])).toBe(false);
   });
-  it('only accepts the approximate as-served weight for the selected suggested entry', () => {
-    const line = { id: 0, suggestedId: 'rice', estimatedGrams: 80 };
-    expect(applyPhotoWeightHint(line)).toBe(line);
-    expect(applyPhotoWeightHint({ ...line, food: FOOD_BY_ID.beef }).grams).toBeUndefined();
-    expect(applyPhotoWeightHint({ ...line, food: FOOD_BY_ID.rice })).toMatchObject({ grams: 80, approximate: true });
+  it('keeps a prefilled estimate on confirmation but clears it for another entry', () => {
+    const line = { id: 0, suggestedId: 'rice', estimatedGrams: 80, grams: 80, approximate: true };
+    expect(choosePhotoReviewFood(line, FOOD_BY_ID.beef).grams).toBeUndefined();
+    expect(choosePhotoReviewFood({ ...line, suggestedId: undefined }, FOOD_BY_ID.rice).grams).toBeUndefined();
+    expect(choosePhotoReviewFood(line, FOOD_BY_ID.rice)).toMatchObject({ grams: 80, approximate: true });
   });
   it('server strips unsolicited, unavailable and invalid weights', () => {
     const input = { components: [{ name: 'Рис', foodId: 'rice', estimatedGrams: 81 }, { name: 'Мясо', estimatedGrams: null }, { name: 'Огурец', estimatedGrams: -5 }] };

@@ -10,14 +10,14 @@ export function photoReviewLines(components: ComponentInput[], includeWeightEsti
     const suggestion = typeof part?.name === 'string' ? part.name.trim().slice(0, 80) : undefined;
     const hint = part?.estimatedGrams;
     const estimatedGrams = includeWeightEstimate && typeof hint === 'number' && Number.isInteger(hint) && hint >= 1 && hint <= 5000 ? hint : undefined;
-    return suggestedId || suggestion ? [{ id, suggestion, suggestedId, ...(estimatedGrams !== undefined ? { estimatedGrams } : {}) }] : [];
+    return suggestedId || suggestion ? [{ id, suggestion, suggestedId, ...(estimatedGrams !== undefined ? { estimatedGrams, grams: estimatedGrams, approximate: true } : {}) }] : [];
   });
 }
 
-// A visual estimate is as served. Do not transfer it to a different, possibly raw/dry, catalog entry.
-export function applyPhotoWeightHint(line: PhotoReviewLine): PhotoReviewLine {
-  if (!line.food || line.food.id !== line.suggestedId || !line.estimatedGrams) return line;
-  return { ...line, grams: line.estimatedGrams, approximate: true };
+// A visual estimate is as served. Clear it when selecting a different or unverified catalog entry.
+export function choosePhotoReviewFood(line: PhotoReviewLine, food: Food): PhotoReviewLine {
+  const changed = (!!line.food && line.food.id !== food.id) || (line.approximate && line.suggestedId !== food.id);
+  return { ...line, food, ...(changed ? { grams: undefined, approximate: undefined } : {}) };
 }
 
 export function photoReviewReady(lines: PhotoReviewLine[]): boolean {
