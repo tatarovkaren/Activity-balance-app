@@ -9,6 +9,19 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.68.0',
+    ru: [
+      '«Фото блюда · BETA» открывается прямо из окна питания в Light и Advanced.',
+      'Проверьте продукты и граммы перед сохранением. Примерный вес отмечен знаком ≈; КБЖУ рассчитывается по справочнику.',
+      'Фотолаб доступен в ручном и демонстрационном режимах. Демо не распознаёт фото.',
+    ],
+    en: [
+      'Open Meal photo · BETA directly from the food dialog in Light and Advanced.',
+      'Review foods and weights before saving. Estimated weights are marked ≈, and nutrition comes from the food catalog.',
+      'PhotoLab offers manual entry and a demo. The demo does not recognize photos.',
+    ],
+  },
+  {
     v: '0.67.1',
     ru: ['На графике веса и процента жира нажмите на дату справа вверху, чтобы снять выделение точки. Период графика и день дневника не меняются.'],
     en: ['On the weight and body fat chart, tap the selected date in the top right to clear the selection. The chart period and diary day stay the same.'],
