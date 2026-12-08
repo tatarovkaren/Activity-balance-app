@@ -9,6 +9,7 @@ import { useI18n } from '../i18n';
 import { AnchoredDataDialog, measureDialogAnchor } from './AnchoredDataDialog';
 import { Btn, Note, Row, T } from './kit';
 import { useTheme } from './theme';
+import { DIARY_MODE_FILL } from './palette';
 
 export function useDayReportAction(date: ISODate, plan: DayPlan) {
   const { data, session, setDay, reportState, sync, localSaveFailed } = useStore();
@@ -26,13 +27,17 @@ export function useDayReportAction(date: ISODate, plan: DayPlan) {
   const state = dayStamp == null ? undefined : reportState(date, dayStamp);
   const progress = state ? reportDelivery({ ...state, cloud: session.mode === 'cloud', offline: sync.kind === 'offline', localSaveFailed }) : undefined;
   const isRu = lang === 'ru';
+  const sent = progress === 'server';
+  // Keep the visible label in one line; expose the status to screen readers.
+  const reportLabelColor = sent ? '#B4FFCC' : '#FFDDE3';
+  const sentLabel = sent ? (isRu ? 'Отправлен' : 'Sent') : (isRu ? 'Не отправлен' : 'Not sent');
   const statusText = progress && ({
-    local: isRu ? 'Сохранено на этом устройстве · демо, не отправлено' : 'Saved on this device · demo, not sent',
+    local: isRu ? 'Демо-отчёт сохранён на этом устройстве' : 'Demo report saved on this device',
     waiting: state?.locallySaved
       ? (isRu ? 'Сохранено на устройстве · ожидает связи' : 'Saved on this device · waiting for connection')
       : (isRu ? 'Ожидает связи' : 'Waiting for connection'),
     sending: isRu ? 'Готовится к отправке…' : 'Preparing report…',
-    server: isRu ? 'Отправлено на сервер' : 'Sent to server',
+    server: undefined,
     failed: isRu ? 'Не удалось сохранить на устройстве' : 'Could not save on this device',
     unconfirmed: isRu ? 'Отправка не подтверждена' : 'Delivery not confirmed',
   }[progress]);
@@ -57,14 +62,15 @@ export function useDayReportAction(date: ISODate, plan: DayPlan) {
   };
   const button = (testID: string) => (
     <View ref={trigger} collapsable={false} style={{ flex: 1, minWidth: 0 }}>
-      <Btn small kind="solid" title={tx.chill.curatorReport} accessibilityLabel={tx.day.report.send}
-        testID={testID} onPress={() => void open()} style={{ flex: 1, minHeight: 44 }}
+      <Btn small kind="solid" color={DIARY_MODE_FILL} textColor={reportLabelColor} title={tx.chill.curatorReport}
+        accessibilityLabel={tx.day.report.send + '. ' + sentLabel}
+        testID={testID} onPress={() => void open()} style={{ flex: 1, minHeight: 44, paddingHorizontal: 4, paddingVertical: 4 }}
         disabled={!!state?.pending && progress !== 'failed'} />
     </View>
   );
   const status = noCurator === date && !canSend ? <Note color={t.red}>{tx.day.report.noCurator}</Note> :
     statusText ? <View accessibilityLiveRegion="polite" testID="reportDeliveryStatus">
-      <Note color={progress === 'failed' ? t.red : progress === 'server' ? t.green : progress === 'waiting' ? t.amber : t.muted}>{statusText}</Note>
+      <Note color={progress === 'failed' ? t.red : progress === 'waiting' ? t.amber : t.muted}>{statusText}</Note>
     </View> : null;
   const dialog = confirm ? <AnchoredDataDialog testID="reportConfirmDialog" anchor={confirm.anchor}
     measureAnchor={() => measureDialogAnchor(trigger.current)} closing={closing} onClosed={finish}

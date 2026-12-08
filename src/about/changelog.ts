@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.69.1',
+    ru: ['В Light и Advanced текст на фиолетовой кнопке «Отчёт куратору» красный до отправки и зелёный после подтверждения за выбранный день.'],
+    en: ['In Light and Advanced, the purple Report to coach button has red text before sending and green text once the selected day’s report is confirmed.'],
+  },
+  {
     v: '0.69.0',
     ru: [
       'В веб-приложении системное «Назад» сначала закрывает окно, затем возвращает на предыдущий экран. Выбранный день не сбрасывается.',
