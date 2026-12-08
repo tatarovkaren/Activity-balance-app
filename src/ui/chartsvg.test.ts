@@ -53,6 +53,15 @@ describe('динамика веса и жира', () => {
     expect(nearestDate(chart, coords[0][1][0])).toBe('2026-11-05');
   });
 
+  it('подписывает значения внутри графика и отличает пропущенный замер от нуля', () => {
+    const both = chartSvg({ ...chart, inlineCursor: true, cursor: '2026-11-05' }, LIGHT);
+    expect(both).toMatch(/paint-order="stroke"[^>]*>71\.6 кг<\/text>/);
+    expect(both).toMatch(/paint-order="stroke"[^>]*>18\.6 %<\/text>/);
+    const missing = chartSvg({ ...chart, inlineCursor: true, cursor: '2026-11-05',
+      series: [weights, { ...fat, points: fat.points.slice(0, 1) }] }, LIGHT);
+    expect(missing).toMatch(/paint-order="stroke"[^>]*>—<\/text>/);
+  });
+
   it('сохраняет исходные значения и не подставляет замеры', () => {
     expect(valuesAt(chart, '2026-11-05').map(v => v.v)).toEqual([71.6, 18.6]);
     expect(valuesAt(chart, '2026-11-03')).toEqual([]);

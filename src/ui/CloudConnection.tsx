@@ -83,10 +83,10 @@ export function CloudConnectionButton({ expanded, onOpen }: { expanded: boolean;
   const outline = linked ? '#1A6042' : '#8F2A40';
   return <Pressable accessibilityRole="button" accessibilityLabel={tx.connection[state]} accessibilityState={{ expanded }}
     testID="cloudConnection" onPress={onOpen} style={({ pressed }) => ({
-      width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1,
+      width: 36, height: 36, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1,
     })}>
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={'cloudConnection-' + state}>
-      <Svg width={40} height={40} viewBox="0 0 48 48">
+      <Svg width={22} height={22} viewBox="0 0 48 48">
         <Rect width={48} height={48} rx={5.2} fill={DIARY_MODE_FILL} />
         <Path d={arrow} fill={color} stroke={outline} strokeWidth={0.55} />
         <Path d={arrow} fill={color} stroke={outline} strokeWidth={0.55} transform="rotate(180 24 24)" />

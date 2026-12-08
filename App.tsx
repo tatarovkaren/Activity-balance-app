@@ -6,7 +6,7 @@ import type { MealSlot } from './src/core/types';
 import { StoreProvider, useStore } from './src/data/store';
 import { TextSizeProvider, ThemeProvider, useFs, useTheme } from './src/ui/theme';
 import { Btn, T } from './src/ui/kit';
-import { MotionScreen, motion, webMotion } from './src/ui/motion';
+import { MotionScreen, motion, openWorkspaceFrom, webMotion } from './src/ui/motion';
 import { I18nProvider, useI18n } from './src/i18n';
 import { LoginScreen } from './src/screens/Login';
 import { DayScreen } from './src/screens/Day';
@@ -206,7 +206,7 @@ function Shell() {
         ) : curator ? (
           <CuratorScreen key={session.userId} onViewChange={curatorViewChange} noticeReport={reportNotice}
             onNoticeOpened={onNoticeOpened}
-            onOpenDiary={() => { setTab('day'); setRole('client'); }} />
+            onOpenDiary={() => openWorkspaceFrom('curatorMyDiary', () => { setTab('day'); setRole('client'); })} />
         ) : onboarding ? (
           <OnboardingScreen />
         ) : (

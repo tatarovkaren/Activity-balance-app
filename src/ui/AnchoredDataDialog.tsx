@@ -176,7 +176,10 @@ export function AnchoredDataDialog({
         <Animated.View testID={testID} accessibilityViewIsModal
           pointerEvents={closing || motion === undefined ? 'none' : 'auto'}
           style={{
-            flexShrink: 1, borderRadius: 20, backgroundColor: t.card, borderWidth: 1, borderColor: t.line,
+            flexShrink: 1, borderRadius: 20,
+            backgroundColor: t.dark ? '#242039ed' : '#f9f5ffef',
+            borderWidth: 1, borderColor: t.dark ? '#a58de077' : '#8b6ec077',
+            ...(Platform.OS === 'web' ? { backdropFilter: 'blur(10px)', boxShadow: t.dark ? '0 12px 35px #09051699' : '0 12px 35px #2b175633' } as object : {}),
             overflow: 'hidden', opacity: start ? progress.interpolate({ inputRange: [0, 0.82, 1], outputRange: [0, 1, 1] }) : progress,
             transform: start ? [
               { translateX: interpolate(start.x, 0) }, { translateY: interpolate(start.y, 0) },

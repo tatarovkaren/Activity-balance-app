@@ -1,4 +1,5 @@
-import { DiaryModeHeading } from '../ui/DiaryModeHeading';
+import { DiaryDayHeader } from '../ui/DiaryDayHeader';
+import { DiaryTrendSummary } from '../ui/DiaryTrendSummary';
 import { DayStepsField, DayVitalField } from '../ui/DayVitalField';
 import { useDayReportAction } from '../ui/DayReportAction';
 import { WellbeingScale } from '../ui/WellbeingScale';
@@ -87,7 +88,6 @@ export function DayScreen({
   const [commentEdit, setCommentEdit] = useState<ISODate>();
   const [photoDetails, setPhotoDetails] = useState<ISODate>();
   const [calOpen, setCalOpen] = useState(false);
-  const [trendOpen, setTrendOpen] = useState(false);
   const saveBackup = useBackupExport();
   // в облаке данные и так сохраняются на сервере — напоминание только без входа и в демо
   const due = session.mode === 'cloud' ? null : backupDue(data.lastBackupAt, Object.keys(days), profile.backupReminder);
@@ -220,7 +220,7 @@ export function DayScreen({
 
   return (
     <View>
-      {adv ? <DiaryModeHeading mode="advanced" /> : null}
+      {adv ? <DiaryDayHeader mode="advanced" date={sel} onPick={setSel} /> : <>
       {/* шапка с датой */}
       <Row style={adv ? { alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 12 } : compactDate ? { alignItems: 'flex-start', flexWrap: 'nowrap', marginBottom: 12 } : { justifyContent: 'space-between', marginBottom: 12 }}>
         <View style={adv ? { flexGrow: 1, flexBasis: 124, minWidth: 0 } : compactDate ? { flex: 1, minWidth: 0 } : { flexShrink: 1 }}>
@@ -241,13 +241,14 @@ export function DayScreen({
           <CalendarButton onPress={() => setCalOpen(true)} />
         </Row>
       </Row>
+      </>}
       <CoachReplyBanner />
-      <DayCuratorShortcut />
+      {!adv ? <DayCuratorShortcut /> : null}
       <View ref={topAnchor} collapsable={false} style={{ alignSelf: 'flex-start', marginBottom: 8 }}>
         <DayAddFood onPress={() => { void openFoodMenu('top'); }} />
       </View>
       {foodDialog ? <DayFoodDialog {...foodDialog} date={sel} setDate={setSel} openFood={openFood} openFatSecret={openFatSecret} /> : null}
-      <DatePicker visible={calOpen} value={sel} max={today} marked={date => diaryDayMarked(days[date])} scores={{ profile, days, keep }} onPick={setSel} onClose={() => setCalOpen(false)} />
+      {!adv ? <DatePicker visible={calOpen} value={sel} max={today} marked={date => diaryDayMarked(days[date])} scores={{ profile, days, keep }} onPick={setSel} onClose={() => setCalOpen(false)} /> : null}
 
       {due ? (
         <View testID="backupReminder">
@@ -279,8 +280,6 @@ export function DayScreen({
           {averageLabel ? <T muted size={12} testID="dayWeightAverage"
             numberOfLines={adv ? 1 : undefined} style={adv && averageTight ? { width: averageWidth, maxWidth: averageWidth, marginLeft: -8,
               fontSize: averageSize, lineHeight: Math.round(averageSize * 1.4) } : undefined}>{averageLabel}</T> : null}
-          {adv ? <DisclosureTrigger title={D.weight.trend} open={trendOpen}
-            onPress={() => setTrendOpen(open => !open)} testID="dayWeightTrendToggle" /> : null}
           {!adv && weighHint ? <Note>{weighHint}</Note> : null}
         </Card>
 
@@ -292,8 +291,8 @@ export function DayScreen({
         </Card>
       </View>
 
-      {adv ? <MotionDisclosure open={trendOpen} testID="dayWeightTrendDisclosure"><DiaryCharts sel={sel} profile={profile} days={days} keep={keep}
-        advanced compact bodyTrend weightEmptyHint={weighHint} free={storePlan === 'free'} /></MotionDisclosure> : null}
+      {adv ? <DiaryTrendSummary date={sel} days={days}><DiaryCharts sel={sel} profile={profile} days={days} keep={keep}
+        advanced compact bodyTrend weightEmptyHint={weighHint} free={storePlan === 'free'} /></DiaryTrendSummary> : null}
 
       {/* КБЖУ */}
       <View onLayout={evt => { nutritionTop.current = evt.nativeEvent.layout.y; }}>

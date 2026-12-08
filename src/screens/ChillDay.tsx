@@ -1,39 +1,37 @@
-import { DayStepsField, DayVitalField } from '../ui/DayVitalField';
 import { useDayReportAction } from '../ui/DayReportAction';
 import { WellbeingScale } from '../ui/WellbeingScale';
-import { DayCuratorShortcut } from '../ui/DayCuratorShortcut';
 import { CoachReplyBanner, CoachReplyPanel } from '../ui/CoachReplies';
-import { CalendarButton, DatePicker, diaryDayMarked } from '../ui/DatePicker';
 // Простой режим: данные общие с обычным дневником, но ввод в коротких диалогах.
 // При отмене ничего не записываем. Не создаём отдельный источник данных.
 import React, { useMemo, useRef, useState } from 'react';
-import { Platform, View } from 'react-native';
-import { shiftDate, todayISO, type ISODate } from '../core/dates';
+import { Platform, Pressable, View } from 'react-native';
+import { shiftDate, type ISODate } from '../core/dates';
 import type { DayEntry } from '../core/types';
+import { parseDayVital, type DayVital } from '../core/day-vitals';
 import { kcalMismatch, macroKcal } from '../core/energy';
-import { chillProgress } from '../core/chill-progress';
 import { DiaryCharts } from './Charts';
-import { DiaryModeHeading } from '../ui/DiaryModeHeading';
 import { DisclosureTrigger } from '../ui/DayDisclosure';
-import { goalForecast } from '../core/adaptive';
 import { dayPlan } from '../core/targets';
-import { dayClosed, scoreDay } from '../core/dayscore';
+import { scoreDay } from '../core/dayscore';
 import { useDerived } from '../data/derived';
 import { downloadBlob, svgToPng } from '../ui/files';
 import { reportSvg } from '../ui/reportsvg';
-import { goalText } from '../ui/format';
 import { useI18n } from '../i18n';
 import { useStore } from '../data/store';
-import { Btn, Card, Gap, NumField, Row, T, TextField } from '../ui/kit';
+import { Bar, Btn, Card, Gap, NumField, Row, T, TextField } from '../ui/kit';
 import { completedWorkouts, workoutSessionPatch, workoutSessions } from '../core/workout-sessions';
-import { DayAddFood, DayFoodDialog, useDayFoodDialog } from '../ui/DayFoodDialog';
+import { DayFoodDialog, useDayFoodDialog } from '../ui/DayFoodDialog';
 import { WorkoutFields } from '../ui/WorkoutFields';
 import { useTheme } from '../ui/theme';
 import { AnchoredDataDialog, measureDialogAnchor } from '../ui/AnchoredDataDialog';
 
-type Section = 'food' | 'activity' | 'feeling';
+import { DiaryDayHeader } from '../ui/DiaryDayHeader';
+import { DiaryTrendSummary } from '../ui/DiaryTrendSummary';
+import { DiaryProgress } from '../ui/DiaryProgress';
+
+type Section = 'weight' | 'food' | 'activity' | 'feeling';
 type DataSection = Exclude<Section, 'food'>;
-type Draft = Pick<DayEntry, 'wellbeing' | 'comment' | 'neck' | 'waist' | 'hips' | 'chest' | 'biceps'>;
+type Draft = Pick<DayEntry, 'weight' | 'steps' | 'wellbeing' | 'comment' | 'neck' | 'waist' | 'hips' | 'chest' | 'biceps'>;
 
 export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scrollToReply }: {
   sel: ISODate;
@@ -50,13 +48,9 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
   const { data, setDay, plan: storePlan } = useStore();
   const e = data.days[sel] || {};
   const savedMismatch = kcalMismatch(e);
-  const { weightPoints } = chillProgress(data.days, sel);
   const { profile, days, keep } = data;
   const derived = useDerived(profile, days, keep, sel);
   const plan = useMemo(() => dayPlan(profile, days, keep, sel), [profile, days, keep, sel]);
-  const latestWeight = weightPoints.at(-1)?.v ?? derived.weight;
-  const today = todayISO();
-  const [calendarOpen, setCalendarOpen] = useState(false);
   const [showMeasures, setShowMeasures] = useState(false);
   const report = useDayReportAction(sel, plan);
   const [reportMsg, setReportMsg] = useState({ day: '', text: '' });
@@ -65,7 +59,7 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
   const [anchor, setAnchor] = useState<Awaited<ReturnType<typeof measureDialogAnchor>>>(null);
   const [closing, setClosing] = useState(false);
   const opening = useRef(false);
-  const { topAnchor, nutritionAnchor, open: openFoodMenu, dialog: foodDialog } = useDayFoodDialog();
+  const { nutritionAnchor, open: openFoodMenu, dialog: foodDialog } = useDayFoodDialog();
   const closingRef = useRef(false);
   const close = () => {
     if (!active || closingRef.current) return;
@@ -77,6 +71,8 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
     setClosing(false);
     closingRef.current = false;
   };
+  const vitalText = useRef<Partial<Record<DayVital, string>>>({});
+  const [typedSteps, setTypedSteps] = useState<number>();
   const [draft, setDraft] = useState<Draft>({});
   const [error, setError] = useState('');
   const [workoutDraft, setWorkoutDraft] = useState<Partial<DayEntry>>({});
@@ -103,8 +99,10 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
     setAnchor(await measureDialogAnchor(anchors.current[section] ?? null));
     opening.current = false;
     setShowMeasures(false);
+    vitalText.current = {};
+    setTypedSteps(e.steps);
     setDraft({
-      wellbeing: e.wellbeing, comment: e.comment,
+      weight: e.weight, steps: e.steps, wellbeing: e.wellbeing, comment: e.comment,
       neck: e.neck, waist: e.waist, hips: e.hips, chest: e.chest, biceps: e.biceps,
     });
     setWorkoutDraft({});
@@ -115,10 +113,14 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
   const save = () => {
     if (!active || closingRef.current) return;
     let patch: Partial<DayEntry>;
-    if (active === 'activity') {
-      if (workoutSessions({ ...e, ...workoutDraft }).some(({ workoutMin }) =>
+    if (active === 'activity' || active === 'weight') {
+      const field: DayVital = active === 'activity' ? 'steps' : 'weight';
+      const raw = vitalText.current[field];
+      const parsed = raw === undefined ? {ok: true as const, value: draft[field]} : parseDayVital(field, raw, f.decimal);
+      if (!parsed.ok) return setError(field === 'steps' ? C.invalidSteps : C.invalidWeight);
+      if (active === 'activity' && workoutSessions({ ...e, ...workoutDraft }).some(({ workoutMin }) =>
         workoutMin != null && (workoutMin < 0 || workoutMin > 1440))) return setError(C.invalidValue);
-      patch = workoutDraft;
+      patch = active === 'activity' ? { ...workoutDraft, steps: parsed.value } : { weight: parsed.value };
     } else {
       if ([draft.neck, draft.waist, draft.hips, draft.chest, draft.biceps].some((v) => v != null && (!Number.isFinite(v) || v <= 0 || v > 300))) return setError(C.invalidMeasure);
       if (draft.wellbeing != null && (!Number.isInteger(draft.wellbeing) || draft.wellbeing < 1 || draft.wellbeing > 10)) return setError(C.invalidFeeling);
@@ -129,53 +131,41 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
     close();
   };
   const workoutCount = completedWorkouts(e).length;
-  const sections: { id: Section; title: string; value?: string }[] = [
-    { id: 'food', title: C.food, value: e.kcal == null && macroKcal(e.protein, e.fat, e.carbs) == null ? C.add : f.int(e.kcal ?? Math.round(macroKcal(e.protein, e.fat, e.carbs)!)) + ' ' + tx.common.kcal },
-    { id: 'activity', title: tx.day.workout.title, value: workoutCount ? tx.day.workout.sessionCount(workoutCount) : C.add },
-    { id: 'feeling', title: C.feeling, value: e.wellbeing == null ? C.add : e.wellbeing + '/10' },
+  const empty = L.lang === 'ru' ? 'Не внесено' : 'Not logged';
+  const kcal = e.kcal ?? macroKcal(e.protein, e.fat, e.carbs);
+  const activity = [
+    e.steps == null ? null : f.int(e.steps) + (L.lang === 'ru' ? ' шагов' : ' steps'),
+    workoutCount ? workoutCount + (L.lang === 'ru' ? ' трен.' : ' workouts') : null,
+  ].filter(Boolean).join(' · ');
+  const sections: { id: Section; title: string; value: string }[] = [
+    { id: 'weight', title: tx.charts.weight, value: e.weight == null ? empty : f.num(e.weight, 2) + ' ' + tx.common.kg },
+    { id: 'activity', title: L.lang === 'ru' ? 'Активность' : 'Activity', value: activity || empty },
+    { id: 'food', title: L.lang === 'ru' ? 'Еда' : 'Food', value: kcal == null ? empty : f.int(Math.round(kcal)) + ' ' + tx.common.kcal },
+    { id: 'feeling', title: C.feeling, value: e.wellbeing == null ? empty : e.wellbeing + '/10' },
   ];
   return (
     <View testID="chillDay">
-      <DiaryModeHeading mode="chill" />
-      <Row gap={6} style={{ justifyContent: 'space-between', marginBottom: 12, flexWrap: 'nowrap' }}>
-        <T muted size={12} style={{ flex: 1, minWidth: 0 }} testID="chillSelectedDate">{f.longDate(sel)}</T>
-        <Row gap={5} style={{ flexShrink: 0, flexWrap: 'nowrap' }}>
-          <Btn small title="‹" onPress={() => setSel(shiftDate(sel, -1))} testID="chillPrevDay" />
-          {sel !== today ? <Btn small title={tx.common.today} onPress={() => setSel(today)} /> : null}
-          <Btn small title="›" onPress={() => setSel(shiftDate(sel, 1))} disabled={sel >= today} testID="chillNextDay" />
-          <CalendarButton onPress={() => setCalendarOpen(true)} />
-        </Row>
-      </Row>
-      <DatePicker visible={calendarOpen} value={sel} max={today} marked={date => diaryDayMarked(days[date])}
-        scores={{ profile, days, keep }} onPick={setSel} onClose={() => setCalendarOpen(false)} />
+      <DiaryDayHeader mode="chill" date={sel} onPick={setSel} />
       <CoachReplyBanner />
-      <DayCuratorShortcut />
-      <View ref={topAnchor} collapsable={false} style={{ alignSelf: 'flex-start', marginBottom: 8 }}>
-        <DayAddFood onPress={() => { void openFoodMenu('top'); }} />
-      </View>
+      <DiaryProgress date={sel} />
+      <DiaryTrendSummary date={sel} days={days}>
+        <DiaryCharts sel={sel} profile={profile} days={days} keep={keep} advanced compact bodyTrend free={storePlan === 'free'} />
+      </DiaryTrendSummary>
       {foodDialog ? <DayFoodDialog {...foodDialog} date={sel} setDate={setSel} openFood={openFood} openFatSecret={openFatSecret} /> : null}
-      <Card title={C.trendsTitle} accent={t.teal}>
-        <T bold size={24} testID="chillCurrentWeight">{latestWeight == null ? '—' : f.num(latestWeight, 2) + ' ' + tx.common.kg}</T>
-        <T size={13}>{goalText(L, goalForecast(derived.adaptive, sel, profile.goalWeightKg, latestWeight))}</T>
-      </Card>
-      <DiaryCharts sel={sel} profile={profile} days={days} keep={keep} advanced compact bodyTrend free={storePlan === 'free'} />
-      <Gap h={10} />
-      <Card title={C.todaySummary}>
-        <Row key={sel} gap={8} style={{ marginBottom: 8, alignItems: 'flex-start' }}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <DayVitalField field="weight" label={C.weightKg} value={e.weight} onSave={weight => setDay(sel, { weight })} testID="chillWeightInput" />
-          </View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <DayStepsField goal={profile.stepGoal} dayOpen={dayClosed(e, sel) == null} label={C.steps}
-              value={e.steps} onSave={steps => setDay(sel, { steps })} testID="chillStepsInput" />
-          </View>
-        </Row>
-        {sections.map(section => (
-          <Row key={section.id} style={{ justifyContent: 'space-between', paddingVertical: 4 }}>
-            <View collapsable={false} ref={node => { if (section.id === 'food') nutritionAnchor(node); else anchors.current[section.id] = node; }}>
-              <Btn small title={section.title} onPress={() => { void open(section.id); }} testID={'chill-' + section.id} />
-            </View>
-            <T bold style={{ flexShrink: 1, textAlign: 'right', marginLeft: 5 }}>{section.value === C.add ? '—' : section.value}</T>
+      <Gap h={8} />
+      <Card title={L.lang === 'ru' ? 'Дневной отчёт' : 'Daily report'}>
+        {[sections.slice(0, 2), sections.slice(2)].map((pair, index) => (
+          <Row key={index} gap={6} style={{ flexWrap:'nowrap', marginBottom: index === 0 ? 6 : 0, alignItems:'stretch' }}>
+            {pair.map(section => <View key={section.id} collapsable={false} style={{flex:1,minWidth:0}}
+              ref={node => { if (section.id === 'food') nutritionAnchor(node); else anchors.current[section.id] = node; }}>
+              <Pressable accessibilityRole="button" accessibilityLabel={section.title + ', ' + section.value}
+                onPress={() => { void open(section.id); }} testID={'chill-' + section.id}
+                style={({pressed}) => ({ flex:1,minHeight:59, padding:8, justifyContent:'center', opacity:pressed ? 0.8 : 1,
+                  borderWidth:1, borderColor:t.line, backgroundColor:t.input, borderRadius:12 })}>
+                <T bold size={13}>{section.title}</T>
+                <T muted={section.value === empty} size={12}>{section.value}</T>
+              </Pressable>
+            </View>)}
           </Row>
         ))}
       </Card>
@@ -201,8 +191,25 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
         closing={closing} requestClose={() => close()} onClosed={onClosed}>
               <T size={21} bold>{sections.find((s) => s.id === active)?.title}</T>
               <Gap h={12} />
+              {active === 'weight' ? <NumField label={C.weightKg} value={draft.weight} digits={2}
+                onDraftText={text => { if (text !== undefined) vitalText.current.weight = text; }}
+                onCommitText={text => { const n = parseDayVital('weight',text,f.decimal); if (n.ok) set({weight:n.value}); }} suffix={tx.common.kg} testID="chillWeightInput" /> : null}
               {active === 'activity' ? (
                 <>
+                  <NumField label={C.steps} value={draft.steps} digits={0}
+                    onDraftText={text => {
+                      if (text === undefined) return;
+                      vitalText.current.steps = text;
+                      const n = parseDayVital('steps',text,f.decimal);
+                      if (n.ok) setTypedSteps(n.value);
+                    }}
+                    onCommitText={text => { const n = parseDayVital('steps',text,f.decimal); if (n.ok) set({steps:n.value}); }}
+                    testID="chillStepsInput" />
+                  <View testID="stepsLiveProgress" style={{marginTop:6,gap:4}}>
+                    <Bar value={(typedSteps ?? 0) / (profile.stepGoal || 10000)} color={t.green} />
+                    <T size={12} muted>{tx.day.steps.goal(f.int(profile.stepGoal || 10000))}</T>
+                  </View>
+                  <Gap h={10} />
                   <WorkoutFields entry={{ ...e, ...workoutDraft }} pace={derived.pace} showMaxHeartRate
                     onChange={(update) => setWorkoutDraft((old) => {
                       const entry = { ...e, ...old };

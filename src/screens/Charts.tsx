@@ -126,18 +126,18 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       {!bodyTrend ? <T size={22} bold>{C.title}</T> : null}
       {!compact ? <T muted size={13}>{C.subtitle}</T> : null}
       <Gap h={compact ? 4 : 10} />
-      {compact ? (
+      {compact && !bodyTrend ? (
         <>
           <DisclosureTrigger title={B.period + ': ' + C.scale[scale]} open={periodMenu}
             onPress={() => setPeriodMenu(!periodMenu)} testID="chartsPeriodToggle" />
         </>
       ) : null}
-      <MotionDisclosure open={!compact || periodMenu}><Seg<Scale>
+      {!bodyTrend ? <MotionDisclosure open={!compact || periodMenu}><Seg<Scale>
         value={scale}
         onChange={value => { setScale(value); if (value !== 'custom') setPeriodMenu(false); }}
         options={(['week', 'month', '3m', 'all', 'custom'] as Scale[]).map((v) => ({ v, label: C.scale[v] }))}
         fit={compact} testID="chartsPeriodSelect"
-      /></MotionDisclosure>
+      /></MotionDisclosure> : null}
       {scale === 'custom' ? (
         <Fields>
           <DateField value={cFrom} onChange={setCFrom} placeholder={C.from(f.dateInputPlaceholder)} />
@@ -161,9 +161,9 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
             {B.needWeightTrend}{weightEmptyHint ? ' ' + weightEmptyHint : ''}
           </T> : null}
           {enoughWeight || enoughFat ? <Chart
-            compact measuredDateControls height={bothBodySeries ? 156 : 150}
+            compact inlineCursor height={bothBodySeries ? 180 : 165}
             spec={{
-              title: C.bodyTrendTitle,
+              title: tx.charts.bodyTrendTitle,
               from, to,
               separateAxes: bothBodySeries,
               yUnit: enoughWeight ? tx.common.kg : '%',
@@ -176,6 +176,11 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
             }}
           /> : null}
           {!enoughFat ? <T muted size={12} testID="dayTrendFatEmpty">{B.needFatTrend}</T> : null}
+          <Row gap={4} style={{justifyContent:'flex-end', marginTop:6}}>
+            <Seg<Scale> fit value={scale} onChange={setScale}
+              options={(['week', 'month', '3m', 'all'] as Scale[]).map(v => ({v,label:C.scale[v]}))}
+              testID="dayTrendPeriods" />
+          </Row>
         </Card>
       ) : null}
 

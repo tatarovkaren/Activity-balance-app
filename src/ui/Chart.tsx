@@ -17,6 +17,7 @@ export function Chart({
   compact = false,
   unit,
   measuredDateControls = false,
+  inlineCursor = false,
 }: {
   spec: Omit<ChartSpec, 'width' | 'height' | 'fmt' | 'cursor'>;
   height?: number;
@@ -26,6 +27,7 @@ export function Chart({
   unit?: string;
   /** The body chart exposes measured dates to keyboard and touch without requiring a drag. */
   measuredDateControls?: boolean;
+  inlineCursor?: boolean;
 }) {
   const t = useTheme();
   const k = useTextScale();
@@ -39,7 +41,7 @@ export function Chart({
   };
   const box = useRef<Box | null>(null);
   const left = useRef(0);
-  const full: Omit<ChartSpec, 'width' | 'height'> = { markLabel: tx.charts.unusualDay, ...spec, fmt: f };
+  const full: Omit<ChartSpec, 'width' | 'height'> = { markLabel: tx.charts.unusualDay, ...spec, fmt: f, inlineCursor };
   // день под указателем мог выпасть из периода после смены масштаба
   const cur = cursor && cursor >= spec.from && cursor <= spec.to ? cursor : null;
   const xml = w ? chartSvg({ ...full, width: w, height, fontScale: k, cursor: cur ?? undefined }, t) : '';
@@ -77,9 +79,9 @@ export function Chart({
       setExportFailed(true);
     }
   };
-  const measuredDates = useMemo(() => measuredDateControls ? [...new Set(
+  const measuredDates = useMemo(() => measuredDateControls || inlineCursor ? [...new Set(
     spec.series.flatMap(series => series.points.map(point => point.d)),
-  )].sort() : [], [measuredDateControls, spec.series]);
+  )].sort() : [], [inlineCursor, measuredDateControls, spec.series]);
   const previous = cur ? [...measuredDates].reverse().find(date => date < cur) : measuredDates[measuredDates.length - 1];
   const next = cur ? measuredDates.find(date => date > cur) : undefined;
   const wording = lang === 'ru'
@@ -116,12 +118,25 @@ export function Chart({
         )}
       </View>
   );
+  const inlineKeys = inlineCursor && Platform.OS === 'web' ? {
+    tabIndex: 0 as const,
+    onKeyDown: (e: Parameters<NonNullable<React.ComponentProps<typeof View>['onKeyDown']>>[0]) => {
+      const key = (e as unknown as KeyboardEvent).key ?? (e.nativeEvent as unknown as KeyboardEvent).key;
+      const target = key === 'ArrowLeft' ? previous : key === 'ArrowRight' ? next ?? (!cur ? previous : undefined) : undefined;
+      if (target) { e.preventDefault(); setCursor(target); }
+    },
+  } : {};
   return (
     <View>
       {!compact ? caption : null}
       <View
         testID={compact ? 'interactiveChart' : undefined}
         ref={box as never}
+        {...inlineKeys}
+        accessibilityLabel={inlineCursor ? cur ? f.dm(cur) + ': ' + spec.series.map(s => {
+          const value = s.points.find(p => p.d === cur)?.v;
+          return s.label + ' ' + (value == null ? '—' : fmtValue(value,f));
+        }).join(', ') : spec.title : undefined}
         onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}
         style={[{ height }, Platform.OS === 'web' ? ({ touchAction: 'pan-y', cursor: 'crosshair', userSelect: 'none' } as object) : null]}
         onStartShouldSetResponder={() => true}
@@ -144,7 +159,7 @@ export function Chart({
             disabled={!next} onPress={() => { if (next) setCursor(next); }} testID="chartNextMeasurement" /> : null}
         </Row>
       ) : null}
-      {compact && cur ? caption : null}
+      {compact && cur && !inlineCursor ? caption : null}
       {exportName && Platform.OS === 'web' ? (
         <Row style={{ marginTop: 6, flexWrap: 'nowrap' }}>
           {compact ? <Btn small title="PDF" onPress={() => printSvg(spec.title || exportName, exportSpec())}
