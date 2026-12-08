@@ -16,6 +16,7 @@ export interface PhotoInput {
 
 export interface PhotoEstimateRequest {
   mode?: 'recognize';
+  includeWeightEstimate?: true;
   photos: PhotoInput;
   hand: HandProfile;
   /** Подсказка пользователя: «гречка с курицей», «ресторан». */
@@ -97,7 +98,9 @@ export const demoProvider: FoodPhotoProvider = {
       ? oilyHint(note) || fromName.some((c) => !!c.foodId && !!FOOD_BY_ID[c.foodId]?.oily)
       : true;
     return {
-      components,
+      components: req.mode === 'recognize' && req.includeWeightEstimate
+        ? components.map((part, i) => ({ ...part, estimatedGrams: [80, 120, 100][i % 3] }))
+        : components,
       quality: req.photos.side ? 'good' : 'topOnly',
       oilyGuess,
       retake: req.photos.side ? undefined : ['addSide'],

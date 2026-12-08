@@ -110,7 +110,7 @@ export function FoodDiary({ date, setDate, onClose, onAdd, onFatSecret }: {
               <View key={meal.id} style={{ borderTopWidth: 1, borderColor: t.line, paddingTop: 6, marginTop: 8 }}>
                 <T size={12}>{meal.items.map(item => {
                   const name = item.foodId && FOOD_BY_ID[item.foodId] ? foodName(L, item.foodId) : item.name;
-                  return `${name} · ${f.num(item.grams, 1)} ${tx.common.g}`;
+                  return `${name} · ${item.weightEstimated ? '≈' : ''}${f.num(item.grams, 1)} ${tx.common.g}`;
                 }).join(', ')}</T>
                 <T muted size={11}>{f.int(meal.kcal)} {tx.common.kcal}</T>
               </View>

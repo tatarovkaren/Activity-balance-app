@@ -35,6 +35,7 @@ export interface HandIn {
 
 export interface EstimateRequest {
   mode?: 'recognize';
+  includeWeightEstimate?: true;
   photos: { top: string; side?: string };
   hand: HandIn;
   note?: string;
@@ -182,17 +183,36 @@ export const RECOGNIZE_SCHEMA = {
   } } },
 } as const;
 
+export const ESTIMATED_WEIGHT_PROMPT = RECOGNIZE_PROMPT.replace(
+  'Не оценивай размеры, вес, калории или БЖУ.',
+  'Не оценивай калории или БЖУ. Для каждого видимого продукта дай грубый вес порции как она подана, в граммах, если размер можно прикинуть. Если масштаба или ракурса недостаточно, estimatedGrams = null. Не вычисляй сырой или сухой вес. Округляй разумно, не изображай точность.',
+);
+
+const recognitionItem = RECOGNIZE_SCHEMA.properties.components.items;
+export const ESTIMATED_WEIGHT_SCHEMA = {
+  ...RECOGNIZE_SCHEMA,
+  properties: { components: { type: 'array', items: {
+    ...recognitionItem,
+    required: [...recognitionItem.required, 'estimatedGrams'],
+    properties: { ...recognitionItem.properties, estimatedGrams: { type: ['number', 'null'] } },
+  } } },
+};
+
 export function recognitionText(req: EstimateRequest) {
   return [`locale: ${req.locale === 'en' ? 'en' : 'ru'}`, req.note ? `Подсказка пользователя: ${req.note.slice(0, 300)}` : ''].filter(Boolean).join('\n');
 }
 
-export function recognitionResponse(raw: unknown) {
-  const r = (raw || {}) as { components?: { name?: unknown; foodId?: unknown }[] };
+export function recognitionResponse(raw: unknown, includeWeightEstimate = false) {
+  const r = (raw || {}) as { components?: { name?: unknown; foodId?: unknown; estimatedGrams?: unknown }[] };
   return {
     components: (Array.isArray(r.components) ? r.components : []).slice(0, 20).flatMap((item) => {
       if (typeof item?.name !== 'string' || !item.name.trim()) return [];
       const foodId = typeof item.foodId === 'string' && (FOOD_IDS as readonly string[]).includes(item.foodId) ? item.foodId : undefined;
-      return [{ name: item.name.trim().slice(0, 80), ...(foodId ? { foodId } : {}) }];
+      const w = item.estimatedGrams;
+      const estimatedGrams = includeWeightEstimate && typeof w === 'number' && Number.isFinite(w) && w >= 1 && w <= 5000
+        ? (w >= 10 ? Math.round(w / 5) * 5 : Math.round(w)) : undefined;
+      return [{ name: item.name.trim().slice(0, 80), ...(foodId ? { foodId } : {}),
+        ...(estimatedGrams !== undefined ? { estimatedGrams } : {}) }];
     }),
   };
 }

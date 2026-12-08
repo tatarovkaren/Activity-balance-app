@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { recognitionResponse } from '../../../supabase/functions/photo-estimate/logic';
 import { FOOD_BY_ID } from './foods';
-import { photoReviewDraft, photoReviewLines, photoReviewReady } from './review';
+import { photoReviewDraft, photoReviewLines, photoReviewReady, usePhotoWeightHint } from './review';
 
 describe('photo recognition with user-confirmed portions', () => {
   it('drops model weights and nutrition from both legacy and new responses', () => {
@@ -26,5 +26,27 @@ describe('photo recognition with user-confirmed portions', () => {
       .toMatchObject({ grams: 130, kcal: 232, kcalMin: 232, kcalMax: 232, rangePct: 0, hiddenOil: null });
     const raw = { ...rice, id: 'test-raw', name: 'Рис сухой', kcal: 350 };
     expect(photoReviewDraft([{ id: 0, food: raw, grams: 20 }])).toMatchObject({ grams: 20, kcal: 70 });
+  });
+});
+
+describe('optional ready-to-eat weight estimates', () => {
+  it('ignores unsolicited hints and does not prefill explicitly requested hints', () => {
+    const input = [{ name: 'Рис', foodId: 'rice', amount: { kind: 'grams' as const, grams: 60 }, estimatedGrams: 80 }];
+    expect(photoReviewLines(input)[0]).not.toHaveProperty('estimatedGrams');
+    const line = photoReviewLines(input, true)[0];
+    expect(line.estimatedGrams).toBe(80);
+    expect(line.grams).toBeUndefined();
+    expect(photoReviewReady([{ ...line, food: FOOD_BY_ID.rice }])).toBe(false);
+  });
+  it('only accepts the approximate as-served weight for the selected suggested entry', () => {
+    const line = { id: 0, suggestedId: 'rice', estimatedGrams: 80 };
+    expect(usePhotoWeightHint(line)).toBe(line);
+    expect(usePhotoWeightHint({ ...line, food: FOOD_BY_ID.beef }).grams).toBeUndefined();
+    expect(usePhotoWeightHint({ ...line, food: FOOD_BY_ID.rice })).toMatchObject({ grams: 80, approximate: true });
+  });
+  it('server strips unsolicited, unavailable and invalid weights', () => {
+    const input = { components: [{ name: 'Рис', foodId: 'rice', estimatedGrams: 81 }, { name: 'Мясо', estimatedGrams: null }, { name: 'Огурец', estimatedGrams: -5 }] };
+    expect(recognitionResponse(input).components.every((c) => !('estimatedGrams' in c))).toBe(true);
+    expect(recognitionResponse(input, true).components).toEqual([{ name: 'Рис', foodId: 'rice', estimatedGrams: 80 }, { name: 'Мясо' }, { name: 'Огурец' }]);
   });
 });

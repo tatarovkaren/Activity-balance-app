@@ -11,7 +11,7 @@ import { displayName } from './Food';
 import { handFromCard, REFERENCE_HAND, type HandProfile } from '../core/photo/estimate';
 import { demoProvider, httpProvider, manualProvider, photoQuota, PhotoLimitError, type FoodPhotoProvider } from '../core/photo/provider';
 import { mealFromDraft } from '../core/photo/meals';
-import { photoReviewDraft, photoReviewLines, photoReviewReady, type PhotoReviewLine } from '../core/photo/review';
+import { photoReviewDraft, photoReviewLines, photoReviewReady, usePhotoWeightHint, type PhotoReviewLine } from '../core/photo/review';
 import { MEAL_SLOTS, type MealSlot } from '../core/types';
 import { useStore } from '../data/store';
 import { accessToken, photoEndpoint } from '../data/cloud';
@@ -58,6 +58,7 @@ export function PhotoScreen({ sel, meal: mealProp, onBack, backLabel }: { sel: I
   const [note, setNote] = useState('');
   const [step, setStep] = useState<Step>('capture');
   const [busy, setBusy] = useState(false);
+  const [weightRequested, setWeightRequested] = useState(false);
   const [err, setErr] = useState('');
   const [items, setItems] = useState<PhotoReviewLine[]>([]);
   const [nextId, setNextId] = useState(1);
@@ -84,16 +85,17 @@ export function PhotoScreen({ sel, meal: mealProp, onBack, backLabel }: { sel: I
     }
   };
 
-  const estimate = async () => {
+  const estimate = async (includeWeightEstimate = false) => {
     if (busy || (provider.automatic && !top)) return;
     if (provider.id === 'http' && !data.consent.photoAI) return;
     setBusy(true);
     setErr('');
     try {
       // Reference values are for older endpoints only; no user's hand measurements are sent.
-      const res = await provider.estimate({ photos: { top: top || '', side }, hand: REFERENCE_HAND, note, locale: L.lang, mode: 'recognize' });
+      const res = await provider.estimate({ photos: { top: top || '', side }, hand: REFERENCE_HAND, note, locale: L.lang, mode: 'recognize', ...(includeWeightEstimate ? { includeWeightEstimate: true } : {}) });
       if (provider.id === 'http') logPhoto(today);
-      const proposals = photoReviewLines(res.components);
+      const proposals = photoReviewLines(res.components, includeWeightEstimate);
+      setWeightRequested(includeWeightEstimate);
       setItems(proposals.length ? proposals : [{ id: 0 }]);
       setNextId(res.components.length + 1);
       submitted.current = false;
@@ -109,7 +111,9 @@ export function PhotoScreen({ sel, meal: mealProp, onBack, backLabel }: { sel: I
   const confirm = (at: number) => {
     if (!ready || submitted.current) return;
     submitted.current = true;
-    addMeal(sel, mealFromDraft(draft, { id: String(at), meal, provider: provider.id, at }));
+    const entry = mealFromDraft(draft, { id: String(at), meal, provider: provider.id, at });
+    entry.items.forEach((part, i) => { if (items[i]?.approximate) part.weightEstimated = true; });
+    addMeal(sel, entry);
     setSavedKcal(draft.kcal);
     setTop(undefined);
     setSide(undefined);
@@ -157,8 +161,12 @@ export function PhotoScreen({ sel, meal: mealProp, onBack, backLabel }: { sel: I
             ) : null}
             {err ? <Note color={t.red}>{err}</Note> : null}
             <Gap />
-            <Btn kind="solid" title={busy ? Ph.busy : provider.automatic ? Ph.estimate : Ph.toPortions} onPress={estimate}
+            <Btn kind="solid" title={busy ? Ph.busy : provider.automatic ? Ph.estimate : Ph.toPortions} onPress={() => estimate()}
               disabled={busy || (provider.automatic && !top) || (provider.id === 'http' && !data.consent.photoAI)} testID="estimate" />
+            {provider.automatic ? (
+              <Btn small title={Ph.estimateWithWeight} onPress={() => estimate(true)}
+                disabled={busy || !top || (provider.id === 'http' && !data.consent.photoAI)} testID="photoEstimateWithWeight" />
+            ) : null}
             {provider.automatic && !top ? <T muted size={12}>{Ph.needTop}</T> : null}
           </Card>
         </>
@@ -168,6 +176,7 @@ export function PhotoScreen({ sel, meal: mealProp, onBack, backLabel }: { sel: I
         <Card title={Ph.draftTitle} accent={t.amber}>
           <Note>{Ph.confirmHint}</Note>
           {provider.id === 'demo' ? <T muted size={12}>{Ph.demoHint}</T> : null}
+          {weightRequested ? <T muted size={12}>{items.some((item) => item.estimatedGrams) ? Ph.weightHint : Ph.noWeightHint}</T> : null}
           {items.map((item) => (
             <ComponentEditor
               key={item.id}
@@ -183,7 +192,7 @@ export function PhotoScreen({ sel, meal: mealProp, onBack, backLabel }: { sel: I
           <Divider />
           {ready ? (
             <>
-              <T size={18} bold color={t.amber}>{Ph.total}{int(draft.kcal)} {tx.common.kcal}</T>
+              <T size={18} bold color={t.amber}>{Ph.total}{items.some((item) => item.approximate) ? '≈' : ''}{int(draft.kcal)} {tx.common.kcal}</T>
               <T muted size={13}>{Ph.confirmedTotals(f.num(draft.p), f.num(draft.f), f.num(draft.c))}</T>
             </>
           ) : <T muted size={13}>{Ph.needConfirmed}</T>}
@@ -198,7 +207,7 @@ export function PhotoScreen({ sel, meal: mealProp, onBack, backLabel }: { sel: I
 
       {step === 'done' ? (
         <Card accent={t.green}>
-          <T>{Ph.added(tx.meals[meal].toLowerCase(), dm(sel), int(savedKcal))}</T>
+          <T>{Ph.added(tx.meals[meal].toLowerCase(), dm(sel), (items.some((item) => item.approximate) ? '≈' : '') + int(savedKcal))}</T>
           <Gap />
           <Row>
             {onBack ? <Btn kind="solid" title={backLabel || Ph.toDiary} onPress={onBack} testID="photoToDiary" /> : null}
@@ -262,7 +271,8 @@ function ComponentEditor({ value, onChange, onRemove }: {
     return () => { active = false; };
   }, [open]);
   const choose = (food: Food) => {
-    onChange({ ...value, food, grams: value.food && value.food.id !== food.id ? undefined : value.grams });
+    const changed = !!value.food && value.food.id !== food.id;
+    onChange({ ...value, food, ...(changed ? { grams: undefined, approximate: undefined } : {}) });
     setOpen(false);
   };
   const hits = open ? findFoodL(query, mine) : [];
@@ -286,9 +296,18 @@ function ComponentEditor({ value, onChange, onRemove }: {
           ))}
         </View>
       ) : null}
+      {value.estimatedGrams ? (
+        <Row gap={6}>
+          <T muted size={12}>{Ph.weightEstimate(value.estimatedGrams)}</T>
+          {value.food?.id && value.food.id === value.suggestedId && !value.approximate ? (
+            <Btn small kind="link" title={Ph.acceptWeightHint} testID="photoAcceptWeight" onPress={() => onChange(usePhotoWeightHint(value))} />
+          ) : null}
+          {value.approximate ? <T size={12} color={t.amber}>{Ph.approximateWeight}</T> : null}
+        </Row>
+      ) : null}
       <NumField width={130} label={Ph.gramsLabel} value={value.grams}
         suffix={L.tx.common.g} testID="itemGrams"
-        onChange={(grams) => onChange({ ...value, grams })} />
+        onChange={(grams) => onChange({ ...value, grams, approximate: undefined })} />
     </View>
   );
 }

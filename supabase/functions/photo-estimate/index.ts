@@ -13,7 +13,7 @@
 
 import Anthropic from 'npm:@anthropic-ai/sdk@1.6.0';
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
-import { RECOGNIZE_PROMPT, RECOGNIZE_SCHEMA, recognitionResponse, recognitionText, DEFAULT_MODEL, imageBlock, quotaCheck, RESPONSE_SCHEMA, SYSTEM_PROMPT, toAppResponse, userText, type EstimateRequest, type ServerPlan, LIMITS } from './logic.ts';
+import { ESTIMATED_WEIGHT_PROMPT, ESTIMATED_WEIGHT_SCHEMA, RECOGNIZE_PROMPT, RECOGNIZE_SCHEMA, recognitionResponse, recognitionText, DEFAULT_MODEL, imageBlock, quotaCheck, RESPONSE_SCHEMA, SYSTEM_PROMPT, toAppResponse, userText, type EstimateRequest, type ServerPlan, LIMITS } from './logic.ts';
 
 declare const Deno: { env: { get(k: string): string | undefined }; serve(h: (r: Request) => Promise<Response>): void };
 
@@ -61,6 +61,7 @@ Deno.serve(async (req) => {
   const top = imageBlock(body?.photos?.top);
   const side = body?.photos?.side ? imageBlock(body.photos.side) : null;
   const recognition = body?.mode === 'recognize';
+  const weightRequested = recognition && body.includeWeightEstimate === true;
   if (!top || (!recognition && !body.hand)) return json(400, { error: 'photos' });
 
   // 5. Модель: один запрос, ответ строго по схеме
@@ -69,8 +70,8 @@ Deno.serve(async (req) => {
     msg = await anthropic.messages.create({
       model: MODEL,
       max_tokens: recognition ? 1500 : 4000,
-      system: [{ type: 'text', text: recognition ? RECOGNIZE_PROMPT : SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: (recognition ? RECOGNIZE_SCHEMA : RESPONSE_SCHEMA) as unknown as Record<string, unknown> } },
+      system: [{ type: 'text', text: weightRequested ? ESTIMATED_WEIGHT_PROMPT : recognition ? RECOGNIZE_PROMPT : SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: (weightRequested ? ESTIMATED_WEIGHT_SCHEMA : recognition ? RECOGNIZE_SCHEMA : RESPONSE_SCHEMA) as unknown as Record<string, unknown> } },
       messages: [{ role: 'user', content: [top, ...(side ? [side] : []), { type: 'text', text: recognition ? recognitionText(body) : userText(body) }] }],
     });
   } catch (e) {
@@ -89,5 +90,5 @@ Deno.serve(async (req) => {
 
   // 6. Учёт оценки (одна оценка = один приём пищи) и ответ. Снимки не сохраняем.
   await admin.from('photo_usage').insert({ user_id: userId });
-  return json(200, recognition ? recognitionResponse(parsed) : toAppResponse(parsed));
+  return json(200, recognition ? recognitionResponse(parsed, weightRequested) : toAppResponse(parsed));
 });

@@ -1,15 +1,23 @@
 import { buildDraft, REFERENCE_HAND, type ComponentInput } from './estimate';
 import { FOOD_BY_ID, type Food } from './foods';
 
-export type PhotoReviewLine = { id: number; suggestion?: string; suggestedId?: string; food?: Food; grams?: number };
+export type PhotoReviewLine = { id: number; suggestion?: string; suggestedId?: string; food?: Food; grams?: number; estimatedGrams?: number; approximate?: boolean };
 
-/** The provider can suggest a label, never a nutrition record or a serving size. */
-export function photoReviewLines(components: ComponentInput[]): PhotoReviewLine[] {
+/** The optional estimated weight is a hint, never a confirmed serving or a nutrition record. */
+export function photoReviewLines(components: ComponentInput[], includeWeightEstimate = false): PhotoReviewLine[] {
   return components.slice(0, 20).flatMap((part, id) => {
     const suggestedId = typeof part?.foodId === 'string' && Object.hasOwn(FOOD_BY_ID, part.foodId) ? part.foodId : undefined;
     const suggestion = typeof part?.name === 'string' ? part.name.trim().slice(0, 80) : undefined;
-    return suggestedId || suggestion ? [{ id, suggestion, suggestedId }] : [];
+    const hint = part?.estimatedGrams;
+    const estimatedGrams = includeWeightEstimate && typeof hint === 'number' && Number.isInteger(hint) && hint >= 1 && hint <= 5000 ? hint : undefined;
+    return suggestedId || suggestion ? [{ id, suggestion, suggestedId, ...(estimatedGrams !== undefined ? { estimatedGrams } : {}) }] : [];
   });
+}
+
+// A visual estimate is as served. Do not transfer it to a different, possibly raw/dry, catalog entry.
+export function usePhotoWeightHint(line: PhotoReviewLine): PhotoReviewLine {
+  if (!line.food || line.food.id !== line.suggestedId || !line.estimatedGrams) return line;
+  return { ...line, grams: line.estimatedGrams, approximate: true };
 }
 
 export function photoReviewReady(lines: PhotoReviewLine[]): boolean {
