@@ -11,7 +11,7 @@ import { displayName } from './Food';
 import { handFromCard, REFERENCE_HAND, type HandProfile } from '../core/photo/estimate';
 import { demoProvider, httpProvider, manualProvider, photoQuota, PhotoLimitError, type FoodPhotoProvider } from '../core/photo/provider';
 import { mealFromDraft } from '../core/photo/meals';
-import { photoReviewDraft, photoReviewLines, photoReviewReady, usePhotoWeightHint, type PhotoReviewLine } from '../core/photo/review';
+import { photoReviewDraft, photoReviewLines, photoReviewReady, applyPhotoWeightHint, type PhotoReviewLine } from '../core/photo/review';
 import { MEAL_SLOTS, type MealSlot } from '../core/types';
 import { useStore } from '../data/store';
 import { accessToken, photoEndpoint } from '../data/cloud';
@@ -300,7 +300,7 @@ function ComponentEditor({ value, onChange, onRemove }: {
         <Row gap={6}>
           <T muted size={12}>{Ph.weightEstimate(value.estimatedGrams)}</T>
           {value.food?.id && value.food.id === value.suggestedId && !value.approximate ? (
-            <Btn small kind="link" title={Ph.acceptWeightHint} testID="photoAcceptWeight" onPress={() => onChange(usePhotoWeightHint(value))} />
+            <Btn small kind="link" title={Ph.acceptWeightHint} testID="photoAcceptWeight" onPress={() => onChange(applyPhotoWeightHint(value))} />
           ) : null}
           {value.approximate ? <T size={12} color={t.amber}>{Ph.approximateWeight}</T> : null}
         </Row>

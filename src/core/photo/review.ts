@@ -15,7 +15,7 @@ export function photoReviewLines(components: ComponentInput[], includeWeightEsti
 }
 
 // A visual estimate is as served. Do not transfer it to a different, possibly raw/dry, catalog entry.
-export function usePhotoWeightHint(line: PhotoReviewLine): PhotoReviewLine {
+export function applyPhotoWeightHint(line: PhotoReviewLine): PhotoReviewLine {
   if (!line.food || line.food.id !== line.suggestedId || !line.estimatedGrams) return line;
   return { ...line, grams: line.estimatedGrams, approximate: true };
 }

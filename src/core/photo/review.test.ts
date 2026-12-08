@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { recognitionResponse } from '../../../supabase/functions/photo-estimate/logic';
 import { FOOD_BY_ID } from './foods';
-import { photoReviewDraft, photoReviewLines, photoReviewReady, usePhotoWeightHint } from './review';
+import { photoReviewDraft, photoReviewLines, photoReviewReady, applyPhotoWeightHint } from './review';
 
 describe('photo recognition with user-confirmed portions', () => {
   it('drops model weights and nutrition from both legacy and new responses', () => {
@@ -40,9 +40,9 @@ describe('optional ready-to-eat weight estimates', () => {
   });
   it('only accepts the approximate as-served weight for the selected suggested entry', () => {
     const line = { id: 0, suggestedId: 'rice', estimatedGrams: 80 };
-    expect(usePhotoWeightHint(line)).toBe(line);
-    expect(usePhotoWeightHint({ ...line, food: FOOD_BY_ID.beef }).grams).toBeUndefined();
-    expect(usePhotoWeightHint({ ...line, food: FOOD_BY_ID.rice })).toMatchObject({ grams: 80, approximate: true });
+    expect(applyPhotoWeightHint(line)).toBe(line);
+    expect(applyPhotoWeightHint({ ...line, food: FOOD_BY_ID.beef }).grams).toBeUndefined();
+    expect(applyPhotoWeightHint({ ...line, food: FOOD_BY_ID.rice })).toMatchObject({ grams: 80, approximate: true });
   });
   it('server strips unsolicited, unavailable and invalid weights', () => {
     const input = { components: [{ name: 'Рис', foodId: 'rice', estimatedGrams: 81 }, { name: 'Мясо', estimatedGrams: null }, { name: 'Огурец', estimatedGrams: -5 }] };
