@@ -168,11 +168,13 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
             <T bold size={14} testID="bodyTrendHeading" style={{flex:1,minWidth:0}}>
               {lang === 'ru' ? 'Изменение веса и процента жира' : 'Weight and body fat changes'}
             </T>
-            <View accessible={!!bodyDate} accessibilityLabel={bodyDate ? f.dmy(bodyDate) : undefined}
-              style={{minWidth:tightPeriods ? 36 : 54, alignItems:'flex-end', flexShrink:0, paddingTop:1}}>
-              <T testID="dayTrendPointDate" size={tightPeriods ? 11 : 13} muted numberOfLines={1}>
-                {bodyDate ? f.dm(bodyDate) : ''}
-              </T>
+            <View style={{minWidth:tightPeriods ? 36 : 54, alignItems:'stretch', flexShrink:0, paddingTop:1}}>
+              {bodyDate ? <Pressable testID="dayTrendClearPoint" accessibilityRole="button"
+                accessibilityLabel={f.dmy(bodyDate) + ', ' + B.clearCursor}
+                hitSlop={{top:8,bottom:8,left:6,right:4}} onPress={() => setBodyCursor(undefined)}
+                style={({pressed}) => ({alignItems:'flex-end',opacity:pressed ? 0.65 : 1})}>
+                <T testID="dayTrendPointDate" size={tightPeriods ? 11 : 13} muted numberOfLines={1}>{f.dm(bodyDate)}</T>
+              </Pressable> : null}
             </View>
           </View>
           {!enoughWeight ? <T muted size={12} testID="dayTrendWeightEmpty">
