@@ -9,6 +9,19 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.69.0',
+    ru: [
+      'В веб-приложении системное «Назад» сначала закрывает окно, затем возвращает на предыдущий экран. Выбранный день не сбрасывается.',
+      'На комментарий куратора можно ответить прямо из дневника. Куратор увидит ответ под своим сообщением за нужный день.',
+      'Если свернуть поле ответа, текст остаётся в черновике, пока приложение открыто.',
+    ],
+    en: [
+      'In the web app, system Back closes the open dialog first, then returns to the previous screen without resetting the diary date.',
+      'Reply to a specific coach comment from your diary. Your coach sees the reply below the original comment for that day.',
+      'Collapsing the reply field keeps the draft while the app is open.',
+    ],
+  },
+  {
     v: '0.68.0',
     ru: [
       '«Фото блюда · BETA» открывается прямо из окна питания в Light и Advanced.',

@@ -16,6 +16,7 @@ import { MEAL_SLOTS, type MealSlot } from '../core/types';
 import { useStore } from '../data/store';
 import { accessToken, photoEndpoint } from '../data/cloud';
 import { Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, TextField, Fields } from '../ui/kit';
+import { leaveWithConfirmation, useAppBackAction } from '../ui/AppBack';
 import { useTheme } from '../ui/theme';
 import { errorText, foodName, useI18n } from '../i18n';
 
@@ -68,6 +69,9 @@ export function PhotoScreen({ sel, meal: mealProp, onBack, backLabel }: { sel: I
   const quota = photoQuota(plan, data.photoUsage, today);
   const draft = useMemo(() => photoReviewDraft(items), [items]);
   const ready = photoReviewReady(items);
+  const dirty = step !== 'done' && (step === 'draft' || !!top || !!side || !!note.trim());
+  const goBack = () => { if (!busy && onBack) leaveWithConfirmation(dirty, L.lang === 'ru', onBack); };
+  useAppBackAction(!!onBack, goBack, 10);
 
   const pick = async (which: 'top' | 'side', camera: boolean) => {
     setErr('');
@@ -132,6 +136,7 @@ export function PhotoScreen({ sel, meal: mealProp, onBack, backLabel }: { sel: I
 
   return (
     <View>
+      {onBack ? <Btn small kind="link" title={'‹ ' + (backLabel || Ph.toDiary)} onPress={goBack} testID="photoBackToFood" /> : null}
       <Title />
       {step === 'capture' ? (
         <>

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Dimensions, Easing, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useAppBackAction } from './AppBack';
 import { useTheme } from './theme';
 import { belowDialogBounds, relativeDialogMotion, validDialogBox, type DialogBox as Box, type DialogMotion as Motion } from './anchoredMotion';
 type ViewRef = React.ElementRef<typeof View>;
@@ -41,12 +42,13 @@ export function measureDialogAnchor(view: ViewRef | null) {
 
 export function AnchoredDataDialog({
   anchor, measureAnchor, closing, requestClose, onClosed, children,
-  onOpened, testID = 'chillDataDialog', header, contentKey, dismissOnBackdrop, dismissContentHint, placement,
+  onOpened, requestSystemClose, testID = 'chillDataDialog', header, contentKey, dismissOnBackdrop, dismissContentHint, placement,
 }: {
   anchor: Box | null;
   measureAnchor: () => Promise<Box | null>;
   closing: boolean;
   requestClose: () => void;
+  requestSystemClose?: () => void;
   onClosed: () => void;
   onOpened?: () => void;
   testID?: string;
@@ -162,8 +164,10 @@ export function AnchoredDataDialog({
   const start = reduced ? null : motion;
   const bounds = placement === 'below-anchor' ? belowDialogBounds(anchor, visibleWindow()) : null;
   const close = () => { if (!closing) requestClose(); };
+  const systemClose = () => { if (!closing) (requestSystemClose ?? requestClose)(); };
+  useAppBackAction(true, systemClose, 20);
   const interpolate = (from: number, to: number) => progress.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
-  return <Modal visible transparent animationType="none" onShow={() => setShown(true)} onRequestClose={close}>
+  return <Modal visible transparent animationType="none" onShow={() => setShown(true)} onRequestClose={systemClose}>
     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 20 }}>
       <Animated.View pointerEvents={dismissOnBackdrop && !closing ? 'auto' : 'none'}
         style={[StyleSheet.absoluteFill, { backgroundColor: dismissOnBackdrop ? '#00000099' : '#000000AA', opacity: progress }]}>

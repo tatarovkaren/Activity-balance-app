@@ -28,6 +28,7 @@ import { useTheme } from '../ui/theme';
 import { AnchoredDataDialog, measureDialogAnchor } from '../ui/AnchoredDataDialog';
 
 import { DiaryDayHeader } from '../ui/DiaryDayHeader';
+import { leaveWithConfirmation } from '../ui/AppBack';
 import { DiaryProgress } from '../ui/DiaryProgress';
 
 type Section = 'weight' | 'food' | 'activity' | 'feeling';
@@ -189,7 +190,11 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
       {openCharts ? <Btn small kind="link" title={C.allCharts} onPress={openCharts} testID="chillAllCharts" /> : null}
       {report.dialog}
       {active ? <AnchoredDataDialog anchor={anchor} measureAnchor={() => measureDialogAnchor(anchors.current[active] ?? null)}
-        closing={closing} requestClose={() => close()} onClosed={onClosed}>
+        closing={closing} requestClose={close} requestSystemClose={() => {
+          const dirty = Object.keys(workoutDraft).length > 0 || Object.keys(vitalText.current).length > 0 ||
+            (Object.keys(draft) as (keyof Draft)[]).some((key) => draft[key] !== e[key]);
+          leaveWithConfirmation(dirty, L.lang === 'ru', close);
+        }} onClosed={onClosed}>
               <T size={21} bold>{sections.find((s) => s.id === active)?.title}</T>
               <Gap h={12} />
               {active === 'weight' ? <NumField label={C.weightKg} value={draft.weight} digits={2}
