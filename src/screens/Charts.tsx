@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { dateRange, dayDiff, isISODate, shiftDate, type ISODate } from '../core/dates';
 import type { DayMap, KeepMap, Profile } from '../core/types';
 import { goalForecast, wls } from '../core/adaptive';
@@ -43,7 +43,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   free?: boolean;
 }) {
   const t = useTheme();
-  const { tx, f } = useI18n();
+  const { tx, f, lang } = useI18n();
   const C = tx.charts;
   const B = C.compact;
   const [scale, setScale] = useState<Scale>('month');
@@ -138,7 +138,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
         options={(['week', 'month', '3m', 'all', 'custom'] as Scale[]).map((v) => ({ v, label: C.scale[v] }))}
         fit={compact} testID="chartsPeriodSelect"
       /></MotionDisclosure> : null}
-      {scale === 'custom' ? (
+      {scale === 'custom' && !bodyTrend ? (
         <Fields>
           <DateField value={cFrom} onChange={setCFrom} placeholder={C.from(f.dateInputPlaceholder)} />
           <DateField value={cTo} onChange={setCTo} placeholder={C.to(f.dateInputPlaceholder)} />
@@ -176,11 +176,25 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
             }}
           /> : null}
           {!enoughFat ? <T muted size={12} testID="dayTrendFatEmpty">{B.needFatTrend}</T> : null}
-          <Row gap={4} style={{justifyContent:'flex-end', marginTop:6}}>
-            <Seg<Scale> fit value={scale} onChange={setScale}
-              options={(['week', 'month', '3m', 'all'] as Scale[]).map(v => ({v,label:C.scale[v]}))}
-              testID="dayTrendPeriods" />
+          <Row gap={4} style={{justifyContent:'flex-end', marginTop:6}} testID="dayTrendPeriods">
+            {(['week','month','3m','all','custom'] as Scale[]).map(v => {
+              const short = v === 'week' ? (lang === 'ru' ? '7 дн' : '7d')
+                : v === 'month' ? (lang === 'ru' ? '30 дн' : '30d')
+                  : v === '3m' ? (lang === 'ru' ? '90 дн' : '90d')
+                    : v === 'all' ? (lang === 'ru' ? 'Всё' : 'All') : (lang === 'ru' ? 'Даты' : 'Dates');
+              return <Pressable key={v} accessibilityRole="button" aria-pressed={scale === v}
+                onPress={() => setScale(v)} testID={'dayTrendPeriod-' + v}
+                style={{minHeight:28,paddingHorizontal:5,justifyContent:'center',alignItems:'center',
+                  backgroundColor:scale === v ? t.amber+'30' : t.input, borderRadius:6,
+                  borderWidth:1,borderColor:scale === v ? t.amber : t.line}}>
+                <T size={11} bold={scale === v} color={scale === v ? t.amber : t.text}>{short}</T>
+              </Pressable>;
+            })}
           </Row>
+          {scale === 'custom' ? <Fields>
+            <DateField value={cFrom} onChange={setCFrom} placeholder={C.from(f.dateInputPlaceholder)} />
+            <DateField value={cTo} onChange={setCTo} placeholder={C.to(f.dateInputPlaceholder)} />
+          </Fields> : null}
         </Card>
       ) : null}
 

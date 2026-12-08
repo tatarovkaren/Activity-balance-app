@@ -11,6 +11,8 @@ import { parseDayVital, type DayVital } from '../core/day-vitals';
 import { kcalMismatch, macroKcal } from '../core/energy';
 import { DiaryCharts } from './Charts';
 import { DisclosureTrigger } from '../ui/DayDisclosure';
+import { goalForecast } from '../core/adaptive';
+import { goalText } from '../ui/format';
 import { dayPlan } from '../core/targets';
 import { scoreDay } from '../core/dayscore';
 import { useDerived } from '../data/derived';
@@ -150,6 +152,8 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
       <DiaryProgress date={sel} />
       <DiaryTrendSummary date={sel} days={days}>
         <DiaryCharts sel={sel} profile={profile} days={days} keep={keep} advanced compact bodyTrend free={storePlan === 'free'} />
+        {profile.goalWeightKg != null ? <T muted size={12}>{goalText(L, goalForecast(derived.adaptive, sel,
+          profile.goalWeightKg, e.weight ?? derived.weight))}</T> : null}
       </DiaryTrendSummary>
       {foodDialog ? <DayFoodDialog {...foodDialog} date={sel} setDate={setSel} openFood={openFood} openFatSecret={openFatSecret} /> : null}
       <Gap h={8} />
