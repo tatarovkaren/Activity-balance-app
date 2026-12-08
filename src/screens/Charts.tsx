@@ -164,9 +164,17 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
 
       {bodyTrend ? (
         <Card style={{marginTop:5}}>
-          <T bold size={14} testID="bodyTrendHeading" style={{marginBottom:5}}>
-            {lang === 'ru' ? 'Изменение веса и процента жира' : 'Weight and body fat changes'}
-          </T>
+          <View testID="bodyTrendHeader" style={{flexDirection:'row',alignItems:'flex-start',gap:5,marginBottom:5}}>
+            <T bold size={14} testID="bodyTrendHeading" style={{flex:1,minWidth:0}}>
+              {lang === 'ru' ? 'Изменение веса и процента жира' : 'Weight and body fat changes'}
+            </T>
+            <View accessible={!!bodyDate} accessibilityLabel={bodyDate ? f.dmy(bodyDate) : undefined}
+              style={{minWidth:tightPeriods ? 36 : 54, alignItems:'flex-end', flexShrink:0, paddingTop:1}}>
+              <T testID="dayTrendPointDate" size={tightPeriods ? 11 : 13} muted numberOfLines={1}>
+                {bodyDate ? f.dm(bodyDate) : ''}
+              </T>
+            </View>
+          </View>
           {!enoughWeight ? <T muted size={12} testID="dayTrendWeightEmpty">
             {B.needWeightTrend}{weightEmptyHint ? ' ' + weightEmptyHint : ''}
           </T> : null}
@@ -202,12 +210,6 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
                 <T size={tightPeriods ? 10 : 11} numberOfLines={1} bold={scale === v} color={scale === v ? t.amber : t.text}>{short}</T>
               </Pressable>;
             })}
-            <View accessible={!!bodyDate} accessibilityLabel={bodyDate ? f.dmy(bodyDate) : undefined}
-              style={{minWidth:tightPeriods ? 36 : 55, marginLeft:2, alignItems:'flex-end', flexShrink:0}}>
-              <T testID="dayTrendPointDate" size={tightPeriods ? 10 : 12} muted numberOfLines={1}>
-                {bodyDate ? f.dm(bodyDate) : ''}
-              </T>
-            </View>
           </View>
           {scale === 'custom' ? <Fields>
             <DateField value={cFrom} onChange={setCFrom} placeholder={C.from(f.dateInputPlaceholder)} />
