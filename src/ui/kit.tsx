@@ -315,13 +315,11 @@ export function Btn({
   testID,
   accessibilityLabel,
   expanded,
-  caption,
   textColor,
   style,
 }: {
   title: string;
   textColor?: string;
-  caption?: { text: string; textColor: string; fill: string };
   onPress: () => void;
   kind?: 'solid' | 'ghost' | 'link';
   color?: string;
@@ -346,7 +344,7 @@ export function Btn({
       {...motion("action")}
       testID={testID}
       accessibilityLabel={accessibilityLabel}
-      accessibilityRole={expanded == null && !caption ? undefined : "button"}
+      accessibilityRole={expanded == null && !textColor ? undefined : "button"}
       accessibilityState={expanded == null ? undefined : { expanded }}
       aria-expanded={expanded}
       onPress={onPress}
@@ -362,11 +360,6 @@ export function Btn({
       <Text style={{ color: textColor ?? (kind === 'solid' ? t.onAccent : t.text), fontWeight: '600', fontSize: fs(small ? 13 : 15), textAlign: 'center' }}>
         {title}
       </Text>
-      {caption ? <Text testID={testID ? testID + 'Status' : undefined} style={{
-        color: caption.textColor, backgroundColor: caption.fill, borderRadius: 5,
-        fontSize: fs(11), fontWeight: '700', textAlign: 'center',
-        paddingHorizontal: 5, paddingVertical: 1, marginTop: 2, maxWidth: '100%',
-      }}>{caption.text}</Text> : null}
     </Pressable>
   );
 }

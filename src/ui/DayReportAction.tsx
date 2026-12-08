@@ -28,11 +28,11 @@ export function useDayReportAction(date: ISODate, plan: DayPlan) {
   const progress = state ? reportDelivery({ ...state, cloud: session.mode === 'cloud', offline: sync.kind === 'offline', localSaveFailed }) : undefined;
   const isRu = lang === 'ru';
   const sent = progress === 'server';
-  const caption = sent
-    ? { text: isRu ? 'Отправлен' : 'Sent', fill: '#E6F8EB', textColor: '#14643A' }
-    : { text: isRu ? 'Не отправлен' : 'Not sent', fill: '#FFF0F2', textColor: '#9B1C35' };
+  // Keep the visible label in one line; expose the status to screen readers.
+  const reportLabelColor = sent ? '#B4FFCC' : '#FFDDE3';
+  const sentLabel = sent ? (isRu ? 'Отправлен' : 'Sent') : (isRu ? 'Не отправлен' : 'Not sent');
   const statusText = progress && ({
-    local: isRu ? 'Сохранено на этом устройстве · демо, не отправлено' : 'Saved on this device · demo, not sent',
+    local: isRu ? 'Демо-отчёт сохранён на этом устройстве' : 'Demo report saved on this device',
     waiting: state?.locallySaved
       ? (isRu ? 'Сохранено на устройстве · ожидает связи' : 'Saved on this device · waiting for connection')
       : (isRu ? 'Ожидает связи' : 'Waiting for connection'),
@@ -62,8 +62,8 @@ export function useDayReportAction(date: ISODate, plan: DayPlan) {
   };
   const button = (testID: string) => (
     <View ref={trigger} collapsable={false} style={{ flex: 1, minWidth: 0 }}>
-      <Btn small kind="solid" color={DIARY_MODE_FILL} textColor="#FFFFFF" title={tx.chill.curatorReport} caption={caption}
-        accessibilityLabel={tx.day.report.send + '. ' + caption.text}
+      <Btn small kind="solid" color={DIARY_MODE_FILL} textColor={reportLabelColor} title={tx.chill.curatorReport}
+        accessibilityLabel={tx.day.report.send + '. ' + sentLabel}
         testID={testID} onPress={() => void open()} style={{ flex: 1, minHeight: 44, paddingHorizontal: 4, paddingVertical: 4 }}
         disabled={!!state?.pending && progress !== 'failed'} />
     </View>
