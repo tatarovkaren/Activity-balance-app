@@ -18,6 +18,7 @@ export function Chart({
   unit,
   measuredDateControls = false,
   inlineCursor = false,
+  cursorSelection,
 }: {
   spec: Omit<ChartSpec, 'width' | 'height' | 'fmt' | 'cursor'>;
   height?: number;
@@ -28,13 +29,16 @@ export function Chart({
   /** The body chart exposes measured dates to keyboard and touch without requiring a drag. */
   measuredDateControls?: boolean;
   inlineCursor?: boolean;
+  cursorSelection?: { date: ISODate | null; onChange: (date: ISODate | null) => void };
 }) {
   const t = useTheme();
   const k = useTextScale();
   const { tx, f, lang } = useI18n();
   const [exportFailed, setExportFailed] = useState(false);
   const [w, setW] = useState(0);
-  const [cursor, setCursor] = useState<ISODate | null>(null);
+  const [localCursor, setLocalCursor] = useState<ISODate | null>(null);
+  const cursor = cursorSelection ? cursorSelection.date : localCursor;
+  const setCursor = cursorSelection?.onChange ?? setLocalCursor;
   type Box = {
     getBoundingClientRect?: () => { left: number };
     measure?: (cb: (x: number, y: number, w: number, h: number, pageX: number, pageY: number) => void) => void;

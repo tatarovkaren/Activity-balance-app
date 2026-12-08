@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import { dateRange, dayDiff, isISODate, shiftDate, type ISODate } from '../core/dates';
 import type { DayMap, KeepMap, Profile } from '../core/types';
 import { goalForecast, wls } from '../core/adaptive';
@@ -48,6 +48,9 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   const C = tx.charts;
   const B = C.compact;
   const [scale, setScale] = useState<Scale>('month');
+  const [bodyCursor, setBodyCursor] = useState<{day: ISODate; date: ISODate}>();
+  const { width } = useWindowDimensions();
+  const tightPeriods = width < 360;
   const [metric, setMetric] = useState<Metric>('weight');
   const [allCharts, setAllCharts] = useState(false);
   const [periodMenu, setPeriodMenu] = useState(false);
@@ -111,6 +114,9 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   const titleByMetric = { weight: C.weightTitle, energy: C.kcalTitle, trajectory: C.deficitTitle, fat: C.fatTitle, volumes: C.volumesTitle };
   const enoughWeight = series.weights.length >= 2;
   const enoughFat = series.fat.length >= 2;
+  const bodyDate = bodyTrend && bodyCursor?.day === sel && bodyCursor.date >= from && bodyCursor.date <= to
+    && ((enoughWeight && series.weights.some(p => p.d === bodyCursor.date))
+      || (enoughFat && series.fat.some(p => p.d === bodyCursor.date))) ? bodyCursor.date : null;
   const bothBodySeries = enoughWeight && enoughFat;
   const shown = (m: Metric) => !bodyTrend && (!compact || allCharts || metric === m);
   const volumeSeries = compact && volume !== 'all' && series.volumes.some(v => v.k === volume)
@@ -166,6 +172,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
           </T> : null}
           {enoughWeight || enoughFat ? <Chart
             compact inlineCursor height={bothBodySeries ? 180 : 165}
+            cursorSelection={{date:bodyDate, onChange: date => setBodyCursor(date ? {day:sel,date} : undefined)}}
             spec={{
               title: tx.charts.bodyTrendTitle,
               from, to,
@@ -180,20 +187,27 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
             }}
           /> : null}
           {!enoughFat ? <T muted size={12} testID="dayTrendFatEmpty">{B.needFatTrend}</T> : null}
-          <View style={{flexDirection:'row', flexWrap:'wrap', gap:4, justifyContent:'flex-end', marginTop:6}} testID="dayTrendPeriods">
+          <View style={{flexDirection:'row', flexWrap:'nowrap', alignItems:'center', gap:tightPeriods ? 2 : 4, justifyContent:'flex-end', marginTop:6}}
+            testID="dayTrendPeriods">
             {(['week','month','3m','all','custom'] as Scale[]).map(v => {
               const short = v === 'week' ? (lang === 'ru' ? '7 дн' : '7d')
                 : v === 'month' ? (lang === 'ru' ? '30 дн' : '30d')
                   : v === '3m' ? (lang === 'ru' ? '90 дн' : '90d')
                     : v === 'all' ? (lang === 'ru' ? 'Всё' : 'All') : (lang === 'ru' ? 'Даты' : 'Dates');
               return <Pressable key={v} accessibilityRole="button" aria-pressed={scale === v}
-                onPress={() => setScale(v)} testID={'dayTrendPeriod-' + v}
-                style={{minHeight:28,paddingHorizontal:5,justifyContent:'center',alignItems:'center',
+                onPress={() => setScale(v)} accessibilityLabel={C.scale[v]} testID={'dayTrendPeriod-' + v}
+                style={{height:28,paddingHorizontal:tightPeriods ? 3 : 5,flexShrink:1,minWidth:0,justifyContent:'center',alignItems:'center',
                   backgroundColor:scale === v ? t.amber+'30' : t.input, borderRadius:6,
                   borderWidth:1,borderColor:scale === v ? t.amber : t.line}}>
-                <T size={11} bold={scale === v} color={scale === v ? t.amber : t.text}>{short}</T>
+                <T size={tightPeriods ? 10 : 11} numberOfLines={1} bold={scale === v} color={scale === v ? t.amber : t.text}>{short}</T>
               </Pressable>;
             })}
+            <View accessible={!!bodyDate} accessibilityLabel={bodyDate ? f.dmy(bodyDate) : undefined}
+              style={{minWidth:tightPeriods ? 36 : 55, marginLeft:2, alignItems:'flex-end', flexShrink:0}}>
+              <T testID="dayTrendPointDate" size={tightPeriods ? 10 : 12} muted numberOfLines={1}>
+                {bodyDate ? f.dm(bodyDate) : ''}
+              </T>
+            </View>
           </View>
           {scale === 'custom' ? <Fields>
             <DateField value={cFrom} onChange={setCFrom} placeholder={C.from(f.dateInputPlaceholder)} />
