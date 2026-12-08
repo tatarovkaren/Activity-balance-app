@@ -325,6 +325,8 @@ export async function recordConsents(given: Partial<Record<ConsentKind, string>>
 
 /** Адрес серверной оценки: свой EXPO_PUBLIC_PHOTO_ENDPOINT или функция photo-estimate в Supabase. */
 export function photoEndpoint(): string | undefined {
+  // Enable only after recognition has been verified for this environment.
+  if (process.env.EXPO_PUBLIC_PHOTO_AI_ENABLED !== '1') return undefined;
   const own = process.env.EXPO_PUBLIC_PHOTO_ENDPOINT;
   if (own) return own;
   return URL && KEY ? URL.replace(/\/$/, '') + '/functions/v1/photo-estimate' : undefined;

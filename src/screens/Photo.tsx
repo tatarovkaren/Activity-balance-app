@@ -1,7 +1,6 @@
-// Подсчёт калорий по фото (бета). Интерфейс не привязан к ИИ: провайдер выбирается в настройках
-// (ручной ввод порций, демо, или серверный сервис с любой моделью — см. core/photo/provider.ts).
+// Фото предлагает продукты. Граммовку и запись справочника подтверждает пользователь.
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { todayISO, type ISODate } from '../core/dates';
@@ -9,19 +8,10 @@ import { FOOD_BY_ID, FOODS, type Food } from '../core/photo/foods';
 import { searchFoods } from '../core/photo/search';
 import { loadUsda, usdaFoods } from '../core/photo/usda';
 import { displayName } from './Food';
-import {
-  buildDraft,
-  biasFactor,
-  estimateErrorPct,
-  handFromCard,
-  REFERENCE_HAND,
-  type ComponentInput,
-  type HandProfile,
-  type HandUnit,
-  type PhotoQuality,
-} from '../core/photo/estimate';
+import { handFromCard, REFERENCE_HAND, type HandProfile } from '../core/photo/estimate';
 import { demoProvider, httpProvider, manualProvider, photoQuota, PhotoLimitError, type FoodPhotoProvider } from '../core/photo/provider';
-import { editsSummary, mealFromDraft } from '../core/photo/meals';
+import { mealFromDraft } from '../core/photo/meals';
+import { photoReviewDraft, photoReviewLines, photoReviewReady, choosePhotoReviewFood, type PhotoReviewLine } from '../core/photo/review';
 import { MEAL_SLOTS, type MealSlot } from '../core/types';
 import { useStore } from '../data/store';
 import { accessToken, photoEndpoint } from '../data/cloud';
@@ -59,47 +49,25 @@ export function PhotoScreen({ sel, meal: mealProp, onBack, backLabel }: { sel: I
   const { tx, f } = L;
   const Ph = tx.photo;
   const { int, dm } = f;
-  const kg = f.num;
-  const { data, plan, addMeal, logPhoto, addRef, setConsent } = useStore();
-  const { profile, hand, consent } = data;
-  const [editingHand, setEditingHand] = useState(false);
+  const { data, plan, addMeal, logPhoto, setConsent } = useStore();
   const [providerId, setProviderId] = useState(HTTP ? 'http' : 'demo');
   const [meal, setMeal] = useState<MealSlot>(mealProp || mealByTime());
-  /** Граммы каждого продукта в ответе ИИ (до правки), по индексу items; undefined — добавлен вручную. */
-  const [est, setEst] = useState<(number | undefined)[]>([]);
   const provider = providers().find((p) => p.id === providerId) || manualProvider;
-  const [top, setTop] = useState<string | undefined>();
-  const [side, setSide] = useState<string | undefined>();
+  const [top, setTop] = useState<string>();
+  const [side, setSide] = useState<string>();
   const [note, setNote] = useState('');
   const [step, setStep] = useState<Step>('capture');
   const [busy, setBusy] = useState(false);
+  const [weightRequested, setWeightRequested] = useState(false);
   const [err, setErr] = useState('');
-  const [items, setItems] = useState<ComponentInput[]>([]);
-  const [quality, setQuality] = useState<PhotoQuality>('good');
-  const [oil, setOil] = useState(false);
-  const [retake, setRetake] = useState<string[]>([]);
-  const [comment, setComment] = useState('');
-  const [realGrams, setRealGrams] = useState<number | undefined>();
-  const [saveRefName, setSaveRefName] = useState('');
+  const [items, setItems] = useState<PhotoReviewLine[]>([]);
+  const [nextId, setNextId] = useState(1);
+  const [savedKcal, setSavedKcal] = useState(0);
+  const submitted = useRef(false);
   const today = todayISO();
   const quota = photoQuota(plan, data.photoUsage, today);
-
-  const h = hand || REFERENCE_HAND;
-  const draft = useMemo(() => buildDraft(items, { hand: h, quality, hiddenOil: oil, diaryWeights: profile.diaryWeights }), [items, h, quality, oil, profile.diaryWeights]);
-
-  if (!consent.photoAI)
-    return (
-      <View>
-        <Title />
-        <Card title={Ph.consentTitle} accent={t.amber}>
-          <T size={14}>{Ph.consentText}</T>
-          <Gap />
-          <Btn kind="solid" title={Ph.consentBtn} onPress={() => setConsent({ photoAI: today })} testID="photoConsent" />
-        </Card>
-      </View>
-    );
-
-  if (!hand || editingHand) return <HandSetup initial={hand} onDone={() => setEditingHand(false)} />;
+  const draft = useMemo(() => photoReviewDraft(items), [items]);
+  const ready = photoReviewReady(items);
 
   const pick = async (which: 'top' | 'side', camera: boolean) => {
     setErr('');
@@ -118,22 +86,20 @@ export function PhotoScreen({ sel, meal: mealProp, onBack, backLabel }: { sel: I
   };
 
   const estimate = async () => {
-    if (!top) return;
-    // лимит пока только считаем: блокирует сервер (ответ 429), без сервера — только предупреждение
+    const includeWeightEstimate = provider.automatic;
+    if (busy || (provider.automatic && !top)) return;
+    if (provider.id === 'http' && !data.consent.photoAI) return;
     setBusy(true);
     setErr('');
     try {
-      const res = await provider.estimate({ photos: { top, side }, hand: h, note, locale: L.lang });
-      if (provider.automatic) logPhoto(today);
-      const comps: ComponentInput[] = res.components.length ? res.components : [{ foodId: 'buckwheat', amount: { kind: 'hand', unit: 'fist', count: 1 } }];
-      setItems(comps);
-      // что предложил ИИ — запоминаем, чтобы при сохранении записать ошибку правки граммов
-      const first = buildDraft(comps, { hand: h, quality: res.quality, hiddenOil: false, diaryWeights: profile.diaryWeights });
-      setEst(provider.automatic && res.components.length ? comps.map((c) => first.components.find((x) => x.amount === c.amount)?.grams) : comps.map(() => undefined));
-      setQuality(res.quality);
-      setOil(res.oilyGuess);
-      setRetake(res.retake || []);
-      setComment(res.comment || '');
+      // Reference values are for older endpoints only; no user's hand measurements are sent.
+      const res = await provider.estimate({ photos: { top: top || '', side }, hand: REFERENCE_HAND, note, locale: L.lang, mode: 'recognize', ...(includeWeightEstimate ? { includeWeightEstimate: true } : {}) });
+      if (provider.id === 'http') logPhoto(today);
+      const proposals = photoReviewLines(res.components, includeWeightEstimate);
+      setWeightRequested(includeWeightEstimate);
+      setItems(proposals.length ? proposals : [{ id: 0 }]);
+      setNextId(res.components.length + 1);
+      submitted.current = false;
       setStep('draft');
     } catch (e) {
       if (e instanceof PhotoLimitError) setErr(Ph.limit(e.limit || quota.limit, quota.fairUse));
@@ -144,12 +110,12 @@ export function PhotoScreen({ sel, meal: mealProp, onBack, backLabel }: { sel: I
   };
 
   const confirm = (at: number) => {
-    // приём «по фото» прибавляется к записанному за день (руками или из FatSecret), ничего не затирая
-    addMeal(sel, mealFromDraft(draft, { id: String(at), meal, provider: provider.id, at }, est));
-    if (realGrams && saveRefName.trim()) {
-      addRef({ id: String(at), date: sel, name: saveRefName.trim(), grams: realGrams, kcal: Math.round((draft.kcal * realGrams) / Math.max(1, draft.grams)), estGrams: draft.grams });
-    }
-    // снимки не храним: после подтверждения удаляются из памяти приложения
+    if (!ready || submitted.current) return;
+    submitted.current = true;
+    const entry = mealFromDraft(draft, { id: String(at), meal, provider: provider.id, at });
+    entry.items.forEach((part, i) => { if (items[i]?.approximate) part.weightEstimated = true; });
+    addMeal(sel, entry);
+    setSavedKcal(draft.kcal);
     setTop(undefined);
     setSide(undefined);
     setStep('done');
@@ -157,18 +123,12 @@ export function PhotoScreen({ sel, meal: mealProp, onBack, backLabel }: { sel: I
 
   const reset = () => {
     setItems([]);
-    setEst([]);
     setTop(undefined);
     setSide(undefined);
     setNote('');
-    setRealGrams(undefined);
-    setSaveRefName('');
+    setErr('');
     setStep('capture');
   };
-
-  const errors = data.refs.map((r) => (r.estGrams ? estimateErrorPct(r.estGrams, r.grams) : null)).filter((x): x is number => x != null);
-  const bias = biasFactor(errors);
-  const edits = editsSummary(data.photoEdits || []);
 
   return (
     <View>
@@ -192,81 +152,50 @@ export function PhotoScreen({ sel, meal: mealProp, onBack, backLabel }: { sel: I
             <Seg value={providerId} onChange={setProviderId} options={providers().map((p) => ({ v: p.id, label: Ph.providers[p.id] || p.id }))} testID="provider" />
             <Gap h={6} />
             <T muted size={12}>
-              {provider.automatic ? Ph.quota(quota.used, quota.limit, quota.fairUse) : Ph.manualHint}
-              {provider.id === 'demo' ? Ph.demoHint : ''}
+              {provider.id === 'http' ? Ph.quota(quota.used, quota.limit, quota.fairUse) : provider.id === 'demo' ? Ph.demoHint : Ph.manualHint}
             </T>
-            {provider.automatic && quota.left <= 0 ? <Note>{Ph.overLimit}</Note> : null}
+            {provider.id === 'http' && !data.consent.photoAI ? (
+              <>
+                <Note>{Ph.consentText}</Note>
+                <Btn title={Ph.consentBtn} onPress={() => setConsent({ photoAI: today })} testID="photoConsent" />
+              </>
+            ) : null}
             {err ? <Note color={t.red}>{err}</Note> : null}
             <Gap />
-            <Btn kind="solid" title={busy ? Ph.busy : provider.automatic ? Ph.estimate : Ph.toPortions} onPress={estimate} disabled={!top || busy} testID="estimate" />
-            {!top ? <T muted size={12}>{Ph.needTop}</T> : null}
-          </Card>
-          <Card title={Ph.scaleTitle} accent={t.teal} right={<Btn small title={tx.common.change} onPress={() => setEditingHand(true)} />}>
-            <T size={13}>{Ph.handLine(kg(h.palmWidth), kg(h.palmLength), kg(h.fistWidth), kg(h.fistHeight), kg(h.thumbLength))}</T>
-            <T muted size={12}>{h.source === 'card' ? Ph.byCard : Ph.manualEntered}</T>
+            <Btn kind="solid" title={busy ? Ph.busy : provider.automatic ? Ph.estimate : Ph.toPortions} onPress={estimate}
+              disabled={busy || (provider.automatic && !top) || (provider.id === 'http' && !data.consent.photoAI)} testID="estimate" />
+            {provider.automatic && !top ? <T muted size={12}>{Ph.needTop}</T> : null}
           </Card>
         </>
       ) : null}
 
       {step === 'draft' ? (
         <Card title={Ph.draftTitle} accent={t.amber}>
-          {retake.map((x) => (
-            <Note key={x}>📷 {Ph.retake[x] || x}</Note>
-          ))}
-          {comment ? <T muted size={12}>{comment}</T> : null}
-          {provider.id === 'demo' ? <T muted size={12}>{note.trim() ? Ph.demoByName : Ph.demoExample}</T> : null}
-          {items.map((it, i) => (
+          <Note>{Ph.confirmHint}</Note>
+          {provider.id === 'demo' ? <T muted size={12}>{Ph.demoHint}</T> : null}
+          {weightRequested ? <T muted size={12}>{items.some((item) => item.estimatedGrams) ? Ph.weightHint : Ph.noWeightHint}</T> : null}
+          {items.map((item) => (
             <ComponentEditor
-              key={i}
-              value={it}
-              hand={h}
-              estGrams={est[i]}
-              onChange={(v) => setItems(items.map((x, j) => (j === i ? v : x)))}
-              onRemove={() => {
-                setItems(items.filter((_, j) => j !== i));
-                setEst(est.filter((_, j) => j !== i));
-              }}
-              computed={draft.components.find((c) => c.amount === it.amount)}
+              key={item.id}
+              value={item}
+              onChange={(v) => setItems((current) => current.map((x) => x.id === item.id ? v : x))}
+              onRemove={() => setItems((current) => current.filter((x) => x.id !== item.id))}
             />
           ))}
-          <Btn
-            small
-            title={Ph.addFood}
-            onPress={() => {
-              setItems([...items, { foodId: 'veg_fresh', amount: { kind: 'hand', unit: 'fist', count: 1 } }]);
-              setEst([...est, undefined]);
-            }}
-          />
+          <Btn small title={Ph.addFood} testID="photoAddFood" onPress={() => {
+            setItems((current) => [...current, { id: nextId }]);
+            setNextId(nextId + 1);
+          }} />
           <Divider />
-          <Row>
-            <T size={13}>{Ph.hiddenOil}</T>
-            <Seg value={oil ? 'y' : 'n'} onChange={(v) => setOil(v === 'y')} options={[{ v: 'n', label: tx.common.no }, { v: 'y', label: tx.common.yes }]} />
-          </Row>
-          <Gap h={6} />
-          <View style={{ gap: 6 }}>
-            <T size={13}>{Ph.quality}</T>
-            <Seg<PhotoQuality> value={quality} onChange={setQuality} options={[{ v: 'good', label: Ph.qGood }, { v: 'topOnly', label: Ph.qTop }, { v: 'poor', label: Ph.qPoor }]} />
-          </View>
-          <Divider />
-          {draft.hiddenOil ? <T size={13}>{Ph.oilLine(draft.hiddenOil.kcal)}</T> : null}
-          <T size={18} bold>
-            {Ph.total}
-            <T bold mono size={18} color={t.amber}>
-              {int(draft.kcal)} {tx.common.kcal}
-            </T>
-          </T>
-          <T muted size={13}>{Ph.range(int(draft.kcalMin), int(draft.kcalMax), draft.rangePct, kg(draft.p), kg(draft.f), kg(draft.c), int(draft.grams))}</T>
-          {bias ? <T muted size={12}>{Ph.bias(bias < 1, Math.round(Math.abs(1 / bias - 1) * 100))}</T> : null}
-          <Divider />
-          <T muted size={12}>{Ph.weighed}</T>
-          <Fields>
-            <NumField label={Ph.realGrams} value={realGrams} onChange={setRealGrams} />
-            <TextField label={Ph.refName} value={saveRefName} onChange={setSaveRefName} placeholder={Ph.refPlaceholder} />
-          </Fields>
-          {realGrams ? <T muted size={12}>{Ph.error(kg(estimateErrorPct(draft.grams, realGrams) || 0, 0))}</T> : null}
+          {ready ? (
+            <>
+              <T size={18} bold color={t.amber}>{Ph.total}{items.some((item) => item.approximate) ? '≈' : ''}{int(draft.kcal)} {tx.common.kcal}</T>
+              <T muted size={13}>{Ph.confirmedTotals(f.num(draft.p), f.num(draft.f), f.num(draft.c))}</T>
+            </>
+          ) : <T muted size={13}>{Ph.needConfirmed}</T>}
           <Gap />
           <Row>
-            <Btn kind="solid" title={Ph.addToDiary(tx.meals[meal].toLowerCase(), dm(sel))} onPress={() => confirm(Date.now())} disabled={!draft.components.length} testID="confirmPhoto" style={{ flexGrow: 1 }} />
+            <Btn kind="solid" title={Ph.addToDiary(tx.meals[meal].toLowerCase(), dm(sel))} onPress={() => confirm(Date.now())} disabled={!ready} testID="confirmPhoto" style={{ flexGrow: 1 }} />
             <Btn title={tx.common.cancel} onPress={reset} />
           </Row>
           <T muted size={12}>{Ph.addNote}</T>
@@ -275,7 +204,7 @@ export function PhotoScreen({ sel, meal: mealProp, onBack, backLabel }: { sel: I
 
       {step === 'done' ? (
         <Card accent={t.green}>
-          <T>{Ph.added(tx.meals[meal].toLowerCase(), dm(sel), int(draft.kcal))}</T>
+          <T>{Ph.added(tx.meals[meal].toLowerCase(), dm(sel), (items.some((item) => item.approximate) ? '≈' : '') + int(savedKcal))}</T>
           <Gap />
           <Row>
             {onBack ? <Btn kind="solid" title={backLabel || Ph.toDiary} onPress={onBack} testID="photoToDiary" /> : null}
@@ -284,24 +213,6 @@ export function PhotoScreen({ sel, meal: mealProp, onBack, backLabel }: { sel: I
         </Card>
       ) : null}
 
-      {edits ? (
-        <Card title={Ph.editsTitle} accent={t.violet}>
-          <T size={13}>{Ph.editsLine(edits.n, edits.medianPct)}</T>
-        </Card>
-      ) : null}
-
-      {data.refs.length ? (
-        <Card title={Ph.refsTitle} accent={t.violet}>
-          {data.refs.slice(0, 10).map((r) => {
-            const e = r.estGrams ? estimateErrorPct(r.estGrams, r.grams) : null;
-            return (
-              <T key={r.id} size={13}>
-                {Ph.refLine(dm(r.date), r.name, r.grams, r.kcal, e != null ? `${e > 0 ? '+' : ''}${Math.round(e)}%` : '')}
-              </T>
-            );
-          })}
-        </Card>
-      ) : null}
     </View>
   );
 }
@@ -336,113 +247,55 @@ function Slot({ label, uri, onCamera, onGallery, onClear }: { label: string; uri
   );
 }
 
-function ComponentEditor({
-  value,
-  onChange,
-  onRemove,
-  computed,
-  estGrams,
-}: {
-  value: ComponentInput;
-  hand: HandProfile;
-  /** Граммы в оценке ИИ — показываем, если пользователь их поправил. */
-  estGrams?: number;
-  onChange: (v: ComponentInput) => void;
+function ComponentEditor({ value, onChange, onRemove }: {
+  value: PhotoReviewLine;
+  onChange: (v: PhotoReviewLine) => void;
   onRemove: () => void;
-  computed?: { grams: number; kcal: number; diaryGrams?: number; diaryKind?: 'dry' | 'raw' };
 }) {
   const t = useTheme();
   const L = useI18n();
   const Ph = L.tx.photo;
-  const [search, setSearch] = useState('');
-  const [open, setOpen] = useState(false);
   const mine = useStore().data.customFoods || [];
-  // база USDA для поиска продукта: подгружается один раз
+  const suggested = value.suggestedId ? FOOD_BY_ID[value.suggestedId] : undefined;
+  const label = value.suggestion || (suggested ? foodName(L, suggested.id) : '');
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState(label);
+  const [catalogReady, setCatalogReady] = useState(false);
   useEffect(() => {
-    loadUsda();
-  }, []);
-  // меры руки — запасной способ, по умолчанию свёрнуты (главное поле — граммы)
-  const [handOpen, setHandOpen] = useState(value.amount.kind === 'hand' && estGrams == null);
-  const food = value.foodId ? FOOD_BY_ID[value.foodId] : undefined;
-  const a = value.amount;
-  const unit: HandUnit | 'grams' = a.kind === 'hand' ? a.unit : 'grams';
+    if (!open) return;
+    let active = true;
+    void loadUsda().then(() => { if (active) setCatalogReady(true); });
+    return () => { active = false; };
+  }, [open]);
+  const choose = (food: Food) => {
+    onChange(choosePhotoReviewFood(value, food));
+    setOpen(false);
+  };
+  const hits = open ? findFoodL(query, mine) : [];
   return (
     <View style={{ borderBottomWidth: 1, borderColor: t.line, paddingVertical: 8, gap: 6 }}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Pressable onPress={() => setOpen(!open)} style={{ flexShrink: 1 }}>
-          <T bold size={14}>{(food ? foodName(L, food.id) : value.name) || Ph.product} ▾</T>
-        </Pressable>
-        <T mono size={13} color={t.amber}>{computed ? `${computed.kcal} ${L.tx.common.kcal}` : '—'}</T>
-      </Row>
-      {value.unverified && !food ? <Note>{Ph.unverified}</Note> : null}
-      {/* граммы — главное поле правки: ИИ предлагает, пользователь поправляет */}
-      <Row gap={6} style={{ alignItems: 'flex-end' }}>
-        <NumField
-          width={110}
-          label={Ph.gramsLabel}
-          value={computed?.grams}
-          digits={0}
-          suffix={L.tx.common.g}
-          testID="itemGrams"
-          onChange={(v) => onChange({ ...value, amount: { kind: 'grams', grams: v || 0 } })}
-        />
-        {estGrams != null && computed && Math.abs(computed.grams - estGrams) >= 3 ? (
-          <T muted size={12}>{Ph.aiSaid(estGrams)}</T>
-        ) : null}
-      </Row>
-      {computed?.diaryKind && computed.diaryGrams ? <T muted size={12}>{Ph.diary(computed.diaryGrams, computed.diaryKind)}</T> : null}
-      {open ? (
-        <View style={{ gap: 4 }}>
-          <TextField value={search} onChange={setSearch} placeholder={Ph.findFood} />
-          <Row gap={6}>
-            {findFoodL(search, mine)
-              .slice(0, 12)
-              .map((f) => (
-                <Pressable
-                  key={f.id}
-                  onPress={() => {
-                    // свой продукт — своими цифрами на 100 г (его нет во встроенном справочнике)
-                    if (FOOD_BY_ID[f.id]) onChange({ ...value, foodId: f.id, name: undefined, per100: undefined, unverified: undefined });
-                    else onChange({ ...value, foodId: undefined, name: f.name, per100: { kcal: f.kcal, p: f.p, f: f.f, c: f.c, density: f.density }, unverified: undefined });
-                    setOpen(false);
-                  }}
-                >
-                  <T size={12} color={f.id === value.foodId ? t.amber : t.muted}>{displayName(L, f)}</T>
-                </Pressable>
-              ))}
-          </Row>
-        </View>
-      ) : null}
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Btn small kind="link" title={Ph.orHand + (handOpen ? ' ▴' : ' ▾')} color={t.muted} onPress={() => setHandOpen(!handOpen)} />
+      <T bold size={14}>{value.food ? displayName(L, value.food) : label || Ph.product}</T>
+      {!value.food && label ? <T muted size={12}>{Ph.photoSuggestion}</T> : null}
+      <Row gap={6}>
+        {!value.food && suggested ? <Btn small title={Ph.chooseCatalog(displayName(L, suggested))} testID="photoAcceptFood" onPress={() => choose(suggested)} /> : null}
+        <Btn small title={value.food ? L.tx.common.change : Ph.findFood} testID="photoFindFood" onPress={() => setOpen(!open)} />
         <Btn small kind="link" title={L.tx.common.remove} color={t.red} onPress={onRemove} />
       </Row>
-      {handOpen ? (
-      <Row gap={6} style={{ alignItems: 'flex-end' }}>
-        {unit !== 'grams' ? (
-          <NumField
-            width={90}
-            label={Ph.howMany}
-            value={a.kind === 'hand' ? a.count : undefined}
-            digits={2}
-            onChange={(v) => onChange({ ...value, amount: { kind: 'hand', unit: unit as HandUnit, count: v || 0 } })}
-          />
-        ) : null}
-        <View style={{ flex: 1, minWidth: 200 }}>
-          <Seg
-            value={unit}
-            onChange={(u) =>
-              onChange({
-                ...value,
-                amount: u === 'grams' ? { kind: 'grams', grams: computed?.grams || 100 } : { kind: 'hand', unit: u as HandUnit, count: a.kind === 'hand' ? a.count : 1 },
-              })
-            }
-            options={(['fist', 'palm', 'cupped', 'thumb', 'grams'] as const).map((v) => ({ v, label: Ph.units[v] }))}
-          />
+      {open ? (
+        <View style={{ gap: 6 }}>
+          <TextField value={query} onChange={setQuery} placeholder={Ph.findFood} />
+          {!hits.length ? <T muted size={12}>{catalogReady ? Ph.noCatalogMatch : Ph.loadingCatalog}</T> : null}
+          {hits.map((food) => (
+            <Pressable key={food.id} accessibilityRole="button" onPress={() => choose(food)}>
+              <T size={13} color={t.amber}>{displayName(L, food)}</T>
+            </Pressable>
+          ))}
         </View>
-      </Row>
       ) : null}
-      {handOpen && unit !== 'grams' ? <T muted size={11}>{Ph.unitHint[unit as HandUnit]}</T> : null}
+      {value.approximate ? <T size={12} color={t.amber} testID="photoApproximateWeight">{Ph.approximateWeight}</T> : null}
+      <NumField width={130} label={Ph.gramsLabel} value={value.grams}
+        suffix={L.tx.common.g} testID="itemGrams"
+        onChange={(grams) => onChange({ ...value, grams, approximate: undefined })} />
     </View>
   );
 }

@@ -44,10 +44,11 @@ function foodDraft({ kcal, protein, fat, carbs }: DayEntry): FoodDraft {
   return { kcal, protein, fat, carbs };
 }
 
-export function DayFoodDialog({ date, setDate, openFood, openFatSecret, anchor, measureAnchor, onDismiss }: {
+export function DayFoodDialog({ date, setDate, openFood, openPhoto, openFatSecret, anchor, measureAnchor, onDismiss }: {
   date: ISODate;
   setDate: (date: ISODate) => void;
   openFood: () => void;
+  openPhoto: () => void;
   openFatSecret?: () => void;
   anchor: Awaited<ReturnType<typeof measureDialogAnchor>>;
   measureAnchor: () => ReturnType<typeof measureDialogAnchor>;
@@ -121,7 +122,10 @@ export function DayFoodDialog({ date, setDate, openFood, openFatSecret, anchor, 
         : <>
       <T size={21} bold>{tx.chill.food}</T>
       <Gap h={12} />
-      <Btn kind="solid" title={F.ownTracker} onPress={() => close(openFood)} disabled={importing} testID="openOwnFoodTracker" />
+      <Row gap={6} style={{ alignItems: 'stretch' }}>
+        <Btn kind="solid" title={F.ownTracker} style={{ flexGrow: 1, flexBasis: 144 }} onPress={() => close(openFood)} disabled={importing} testID="openOwnFoodTracker" />
+        <Btn title={tx.photo.title + ' · BETA'} style={{ flexGrow: 1, flexBasis: 104 }} onPress={() => close(openPhoto)} disabled={importing} testID="openPhotoLab" />
+      </Row>
       <Gap h={6} />
       <Row gap={6} style={{ flexWrap: 'nowrap', alignItems: 'stretch' }}>
         <Btn small style={importButtonStyle} title="FS" accessibilityLabel={F.directFatSecret} disabled={importing} onPress={() => {

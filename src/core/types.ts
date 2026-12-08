@@ -164,6 +164,8 @@ export interface PhotoMealItem {
   c: number;
   /** Граммы в оценке ИИ до правки пользователя; нет поля — продукт добавлен вручную. */
   estGrams?: number;
+  /** The user accepted a rough weight estimate rather than entering a weight. */
+  weightEstimated?: true;
   /** Вес «сухим/сырым» для тех, кто так ведёт дневник. */
   diaryGrams?: number;
 }

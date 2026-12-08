@@ -34,10 +34,11 @@ type Section = 'weight' | 'food' | 'activity' | 'feeling';
 type DataSection = Exclude<Section, 'food'>;
 type Draft = Pick<DayEntry, 'weight' | 'steps' | 'wellbeing' | 'comment' | 'neck' | 'waist' | 'hips' | 'chest' | 'biceps'>;
 
-export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scrollToReply }: {
+export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, openCharts, scrollToReply }: {
   sel: ISODate;
   setSel: (day: ISODate) => void;
   openFood: () => void;
+  openPhoto: () => void;
   openFatSecret?: () => void;
   openCharts?: () => void;
   scrollToReply?: (y: number) => void;
@@ -151,7 +152,7 @@ export function ChillDay({ sel, setSel, openFood, openFatSecret, openCharts, scr
       <DiaryCharts sel={sel} profile={profile} days={days} keep={keep} advanced compact bodyTrend free={storePlan === 'free'}
         bodyTrendFooter={profile.goalWeightKg != null ? <T muted size={12} style={{marginTop:6}}>{goalText(L,
           goalForecast(derived.adaptive, sel, profile.goalWeightKg, e.weight ?? derived.weight))}</T> : null} />
-      {foodDialog ? <DayFoodDialog {...foodDialog} date={sel} setDate={setSel} openFood={openFood} openFatSecret={openFatSecret} /> : null}
+      {foodDialog ? <DayFoodDialog {...foodDialog} date={sel} setDate={setSel} openFood={openFood} openPhoto={openPhoto} openFatSecret={openFatSecret} /> : null}
       <Gap h={8} />
       <Card title={L.lang === 'ru' ? 'Дневной отчёт' : 'Daily report'}>
         {[sections.slice(0, 2), sections.slice(2)].map((pair, index) => (

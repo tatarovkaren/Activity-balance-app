@@ -5,7 +5,7 @@
 
 import { FOOD_BY_ID, type Food } from './foods';
 
-/** Размеры руки, см. По умолчанию — замеры Карэна из метода. */
+/** Размеры руки, см. По умолчанию — замеры Test Userа из метода. */
 export interface HandProfile {
   palmWidth: number; // ширина ладони без большого пальца
   palmLength: number; // длина ладони без пальцев
@@ -79,6 +79,8 @@ export interface ComponentInput {
   amount: Amount;
   /** Уверенность провайдера 0–1 (для ИИ); у ручного ввода не задаётся. */
   confidence?: number;
+  /** Optional cooked-weight hint; never a confirmed serving. */
+  estimatedGrams?: number;
   /** Продукта нет в справочнике, КБЖУ и вес примерные — в черновике пометка «проверьте». */
   unverified?: boolean;
 }

@@ -245,6 +245,8 @@ interface PhotoMealItem {
   c: number;
   /** Граммы в оценке ИИ до правки пользователя; нет поля — продукт добавлен вручную. */
   estGrams?: number;
+  /** The user accepted a rough weight estimate rather than entering a weight. */
+  weightEstimated?: true;
   /** Вес «сухим/сырым» для тех, кто так ведёт дневник. */
   diaryGrams?: number;
 }
@@ -1850,7 +1852,7 @@ const FN_URL = SB_URL.replace(/\/$/, '') + '/functions/v1/notify';
 const ISOLATED_PREVIEW = /^https:\/\/pnqeznuzxrzybanuhwnr\.supabase\.co\/?$/.test(SB_URL);
 const BOT = ISOLATED_PREVIEW ? '' : Deno.env.get('TELEGRAM_BOT_TOKEN') || '';
 const COACH_PUSH_ON = Deno.env.get('AB_COACH_PUSH_ENABLED') === '1';
-const SUBJECT = Deno.env.get('VAPID_SUBJECT') || 'mailto:push@activity-balance.app';
+const SUBJECT = Deno.env.get('VAPID_SUBJECT') || 'mailto:redacted@example.invalid';
 const admin: SupabaseClient = createClient(SB_URL, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 
 // ---- секреты в базе (таблица notify_secrets, доступна только серверу) ----

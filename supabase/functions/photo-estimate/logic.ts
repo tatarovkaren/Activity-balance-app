@@ -34,6 +34,8 @@ export interface HandIn {
 }
 
 export interface EstimateRequest {
+  mode?: 'recognize';
+  includeWeightEstimate?: true;
   photos: { top: string; side?: string };
   hand: HandIn;
   note?: string;
@@ -165,5 +167,52 @@ export function toAppResponse(raw: unknown) {
     oilyGuess: !!r.oilyGuess,
     ...(retake.length ? { retake } : {}),
     ...(typeof r.comment === 'string' && r.comment.trim() ? { comment: r.comment.trim().slice(0, 300) } : {}),
+  };
+}
+
+/** New clients request recognition only. Keep the legacy protocol for released builds. */
+export const RECOGNIZE_PROMPT = `Назови только видимые продукты на основной тарелке. Первое фото основное, второе — другой ракурс той же порции, не дублируй компоненты. Не включай еду на заднем плане, если пользователь не подтвердил, что это часть порции. Не угадывай невидимое масло, соусы или состав. Если вид мяса неясен, пиши «мясо», не придумывай способ приготовления. Не оценивай размеры, вес, калории или БЖУ. Для точного совпадения со справочником укажи foodId, иначе null. Названия на языке запроса. Доступные foodId: ${FOOD_IDS.join(', ')}.`;
+
+export const RECOGNIZE_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['components'],
+  properties: { components: { type: 'array', items: {
+    type: 'object', additionalProperties: false, required: ['name', 'foodId'],
+    properties: { name: { type: 'string' }, foodId: { type: ['string', 'null'] } },
+  } } },
+} as const;
+
+export const ESTIMATED_WEIGHT_PROMPT = RECOGNIZE_PROMPT.replace(
+  'Не оценивай размеры, вес, калории или БЖУ.',
+  'Не оценивай калории или БЖУ. Для каждого видимого продукта дай грубый вес порции как она подана, в граммах, если размер можно прикинуть. Если масштаба или ракурса недостаточно, estimatedGrams = null. Не вычисляй сырой или сухой вес. Округляй разумно, не изображай точность.',
+);
+
+const recognitionItem = RECOGNIZE_SCHEMA.properties.components.items;
+export const ESTIMATED_WEIGHT_SCHEMA = {
+  ...RECOGNIZE_SCHEMA,
+  properties: { components: { type: 'array', items: {
+    ...recognitionItem,
+    required: [...recognitionItem.required, 'estimatedGrams'],
+    properties: { ...recognitionItem.properties, estimatedGrams: { type: ['number', 'null'] } },
+  } } },
+};
+
+export function recognitionText(req: EstimateRequest) {
+  return [`locale: ${req.locale === 'en' ? 'en' : 'ru'}`, req.note ? `Подсказка пользователя: ${req.note.slice(0, 300)}` : ''].filter(Boolean).join('\n');
+}
+
+export function recognitionResponse(raw: unknown, includeWeightEstimate = false) {
+  const r = (raw || {}) as { components?: { name?: unknown; foodId?: unknown; estimatedGrams?: unknown }[] };
+  return {
+    components: (Array.isArray(r.components) ? r.components : []).slice(0, 20).flatMap((item) => {
+      if (typeof item?.name !== 'string' || !item.name.trim()) return [];
+      const foodId = typeof item.foodId === 'string' && (FOOD_IDS as readonly string[]).includes(item.foodId) ? item.foodId : undefined;
+      const w = item.estimatedGrams;
+      const estimatedGrams = includeWeightEstimate && typeof w === 'number' && Number.isFinite(w) && w >= 1 && w <= 5000
+        ? (w >= 10 ? Math.round(w / 5) * 5 : Math.round(w)) : undefined;
+      return [{ name: item.name.trim().slice(0, 80), ...(foodId ? { foodId } : {}),
+        ...(estimatedGrams !== undefined ? { estimatedGrams } : {}) }];
+    }),
   };
 }
