@@ -38,6 +38,7 @@ export interface ChartSpec {
   legend?: boolean;
   /** Ползунок: вертикальная линия и точки серий в этот день (только на экране, в выгрузку не идёт). */
   cursor?: ISODate;
+  inlineCursor?: boolean;
   /** Множитель подписей: 1 — обычный шрифт, 1,2 — «Крупный» в профиле. Выгрузка всегда 1. */
   fontScale?: number;
   /** Форматы дат и чисел по языку интерфейса (подписи осей). */
@@ -220,11 +221,20 @@ export function chartSvg(spec: ChartSpec, t: Palette): string {
   if (spec.cursor) {
     const cx = x(spec.cursor).toFixed(1);
     g += `<line x1="${cx}" y1="${pT - 6}" x2="${cx}" y2="${H - pB}" stroke="${t.text}" stroke-width="1.5"/>`;
-    for (const s of spec.series) {
+    for (const [idx, s] of spec.series.entries()) {
       const v = seriesAt(s, spec.cursor);
-      if (v == null) continue;
-      const cy = (s.axis === 'right' ? yR : yL)(v).toFixed(1);
-      g += `<circle cx="${cx}" cy="${cy}" r="4.5" fill="${t.card}" stroke="${s.color}" stroke-width="2.2"/>`;
+      const lower = idx > 0;
+      const cy = v == null ? null : (s.axis === 'right' ? yR : yL)(v);
+      if (cy != null) g += `<circle cx="${cx}" cy="${cy.toFixed(1)}" r="4.5" fill="${t.card}" stroke="${s.color}" stroke-width="2.2"/>`;
+      if (spec.inlineCursor) {
+        const unit = lower ? '%' : spec.yUnit ?? '';
+        const text = v == null ? '—' : fmtValue(v,spec.fmt) + ' ' + unit;
+        const size = fz(10);
+        const lx = Math.max(pL + size * 1.8, Math.min(W - pR - size * 1.8, Number(cx)));
+        const ly = cy == null ? (lower ? H - pB - 2 : pT + 6)
+          : Math.min(H - pB + fz(5), Math.max(size, cy + (lower ? fz(15) : -fz(10))));
+        g += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" font-size="${size}" font-weight="700" stroke="${t.card}" stroke-width="2.7" stroke-linejoin="round" paint-order="stroke" fill="${s.color}" ${FONT}>${esc(text)}</text>`;
+      }
     }
   }
   g += `<text x="${pL}" y="${H - pB + fz(13)}" fill="${t.muted}" font-size="${fz(9)}" ${FONT}>${esc(spec.fmt.dm(spec.from))}</text>`;

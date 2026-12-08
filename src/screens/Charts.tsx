@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import { dateRange, dayDiff, isISODate, shiftDate, type ISODate } from '../core/dates';
 import type { DayMap, KeepMap, Profile } from '../core/types';
 import { goalForecast, wls } from '../core/adaptive';
@@ -29,7 +29,7 @@ export function ChartsScreen({ sel }: { sel: ISODate }) {
     advanced={adv} compact={adv} free={plan === 'free'} />;
 }
 
-export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact = false, bodyTrend = false, weightEmptyHint, free = false }: {
+export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact = false, bodyTrend = false, bodyTrendFooter, weightEmptyHint, free = false }: {
   sel: ISODate;
   profile: Profile;
   days: DayMap;
@@ -39,14 +39,18 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   compact?: boolean;
   /** Weight and body-fat charts embedded on the Advanced Day screen. */
   bodyTrend?: boolean;
+  bodyTrendFooter?: React.ReactNode;
   weightEmptyHint?: string;
   free?: boolean;
 }) {
   const t = useTheme();
-  const { tx, f } = useI18n();
+  const { tx, f, lang } = useI18n();
   const C = tx.charts;
   const B = C.compact;
   const [scale, setScale] = useState<Scale>('month');
+  const [bodyCursor, setBodyCursor] = useState<{day: ISODate; date: ISODate}>();
+  const { width } = useWindowDimensions();
+  const tightPeriods = width < 360;
   const [metric, setMetric] = useState<Metric>('weight');
   const [allCharts, setAllCharts] = useState(false);
   const [periodMenu, setPeriodMenu] = useState(false);
@@ -110,6 +114,9 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   const titleByMetric = { weight: C.weightTitle, energy: C.kcalTitle, trajectory: C.deficitTitle, fat: C.fatTitle, volumes: C.volumesTitle };
   const enoughWeight = series.weights.length >= 2;
   const enoughFat = series.fat.length >= 2;
+  const bodyDate = bodyTrend && bodyCursor?.day === sel && bodyCursor.date >= from && bodyCursor.date <= to
+    && ((enoughWeight && series.weights.some(p => p.d === bodyCursor.date))
+      || (enoughFat && series.fat.some(p => p.d === bodyCursor.date))) ? bodyCursor.date : null;
   const bothBodySeries = enoughWeight && enoughFat;
   const shown = (m: Metric) => !bodyTrend && (!compact || allCharts || metric === m);
   const volumeSeries = compact && volume !== 'all' && series.volumes.some(v => v.k === volume)
@@ -126,19 +133,19 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       {!bodyTrend ? <T size={22} bold>{C.title}</T> : null}
       {!compact ? <T muted size={13}>{C.subtitle}</T> : null}
       <Gap h={compact ? 4 : 10} />
-      {compact ? (
+      {compact && !bodyTrend ? (
         <>
           <DisclosureTrigger title={B.period + ': ' + C.scale[scale]} open={periodMenu}
             onPress={() => setPeriodMenu(!periodMenu)} testID="chartsPeriodToggle" />
         </>
       ) : null}
-      <MotionDisclosure open={!compact || periodMenu}><Seg<Scale>
+      {!bodyTrend ? <MotionDisclosure open={!compact || periodMenu}><Seg<Scale>
         value={scale}
         onChange={value => { setScale(value); if (value !== 'custom') setPeriodMenu(false); }}
         options={(['week', 'month', '3m', 'all', 'custom'] as Scale[]).map((v) => ({ v, label: C.scale[v] }))}
         fit={compact} testID="chartsPeriodSelect"
-      /></MotionDisclosure>
-      {scale === 'custom' ? (
+      /></MotionDisclosure> : null}
+      {scale === 'custom' && !bodyTrend ? (
         <Fields>
           <DateField value={cFrom} onChange={setCFrom} placeholder={C.from(f.dateInputPlaceholder)} />
           <DateField value={cTo} onChange={setCTo} placeholder={C.to(f.dateInputPlaceholder)} />
@@ -153,17 +160,29 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
         </Row>
       </> : null}
       {freeCut && !bodyTrend ? <T muted size={12} style={{ marginTop: 6 }}>{C.freeCut}</T> : null}
-      <Gap h={12} />
+      <Gap h={bodyTrend ? 0 : 12} />
 
       {bodyTrend ? (
-        <Card>
+        <Card style={{marginTop:5}}>
+          <View testID="bodyTrendHeader" style={{flexDirection:'row',alignItems:'flex-start',gap:5,marginBottom:5}}>
+            <T bold size={14} testID="bodyTrendHeading" style={{flex:1,minWidth:0}}>
+              {lang === 'ru' ? 'Изменение веса и процента жира' : 'Weight and body fat changes'}
+            </T>
+            <View accessible={!!bodyDate} accessibilityLabel={bodyDate ? f.dmy(bodyDate) : undefined}
+              style={{minWidth:tightPeriods ? 36 : 54, alignItems:'flex-end', flexShrink:0, paddingTop:1}}>
+              <T testID="dayTrendPointDate" size={tightPeriods ? 11 : 13} muted numberOfLines={1}>
+                {bodyDate ? f.dm(bodyDate) : ''}
+              </T>
+            </View>
+          </View>
           {!enoughWeight ? <T muted size={12} testID="dayTrendWeightEmpty">
             {B.needWeightTrend}{weightEmptyHint ? ' ' + weightEmptyHint : ''}
           </T> : null}
           {enoughWeight || enoughFat ? <Chart
-            compact measuredDateControls height={bothBodySeries ? 156 : 150}
+            compact inlineCursor height={bothBodySeries ? 180 : 165}
+            cursorSelection={{date:bodyDate, onChange: date => setBodyCursor(date ? {day:sel,date} : undefined)}}
             spec={{
-              title: C.bodyTrendTitle,
+              title: tx.charts.bodyTrendTitle,
               from, to,
               separateAxes: bothBodySeries,
               yUnit: enoughWeight ? tx.common.kg : '%',
@@ -176,6 +195,27 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
             }}
           /> : null}
           {!enoughFat ? <T muted size={12} testID="dayTrendFatEmpty">{B.needFatTrend}</T> : null}
+          <View style={{flexDirection:'row', flexWrap:'nowrap', alignItems:'center', gap:tightPeriods ? 2 : 4, justifyContent:'flex-end', marginTop:6}}
+            testID="dayTrendPeriods">
+            {(['week','month','3m','all','custom'] as Scale[]).map(v => {
+              const short = v === 'week' ? (lang === 'ru' ? '7 дн' : '7d')
+                : v === 'month' ? (lang === 'ru' ? '30 дн' : '30d')
+                  : v === '3m' ? (lang === 'ru' ? '90 дн' : '90d')
+                    : v === 'all' ? (lang === 'ru' ? 'Всё' : 'All') : (lang === 'ru' ? 'Даты' : 'Dates');
+              return <Pressable key={v} accessibilityRole="button" aria-pressed={scale === v}
+                onPress={() => setScale(v)} accessibilityLabel={C.scale[v]} testID={'dayTrendPeriod-' + v}
+                style={{height:28,paddingHorizontal:tightPeriods ? 3 : 5,flexShrink:1,minWidth:0,justifyContent:'center',alignItems:'center',
+                  backgroundColor:scale === v ? t.amber+'30' : t.input, borderRadius:6,
+                  borderWidth:1,borderColor:scale === v ? t.amber : t.line}}>
+                <T size={tightPeriods ? 10 : 11} numberOfLines={1} bold={scale === v} color={scale === v ? t.amber : t.text}>{short}</T>
+              </Pressable>;
+            })}
+          </View>
+          {scale === 'custom' ? <Fields>
+            <DateField value={cFrom} onChange={setCFrom} placeholder={C.from(f.dateInputPlaceholder)} />
+            <DateField value={cTo} onChange={setCTo} placeholder={C.to(f.dateInputPlaceholder)} />
+          </Fields> : null}
+          {bodyTrendFooter}
         </Card>
       ) : null}
 

@@ -9,6 +9,19 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.67.0',
+    ru: [
+      'Обновили вкладку «День» в Light и Advanced: компактная шапка, возврат на сегодня по нажатию на дату, кнопки куратора в одном ряду.',
+      'График веса и процента жира сразу виден. Дата выбранной точки показывается в верхнем правом углу, а периоды переключаются под графиком.',
+      'В Light четыре кнопки дневного ввода и блок «Прогресс и рекомендации». Шаги и тренировки можно внести в одном окне.',
+    ],
+    en: [
+      'Updated Day in Light and Advanced: a compact header, tap the date to return to today, and coach buttons side by side.',
+      'The weight and body fat chart is always visible. The selected date appears in the top-right corner, and period controls sit below the chart.',
+      'Light has four daily logging buttons and a Progress & recommendations block. Log steps and workouts in one dialog.',
+    ],
+  },
+  {
     v: '0.66.2',
     ru: ['Обновили «Помощь и ЧаВо» в Профиле. Инструкции для Лайта и Продвинутого теперь учитывают общий фудтрекер, отчёты и ответы куратора, работу без связи и уведомления.'],
     en: ['Updated Help and FAQ in Profile. The guides for Light and Advanced now cover the shared food tracker, coach reports and replies, offline logging and notifications.'],

@@ -50,6 +50,7 @@ export function diaryDayMarked(entry?: DayEntry) {
 }
 
 interface DatePickerProps {
+  embedded?: boolean;
   /** Данные для значков итога дня (✓ ≈ ▲ ▼ • ◷); без них — точки «есть записи». */
   scores?: { profile: Profile; days: DayMap; keep: KeepMap };
   value: ISODate;
@@ -67,6 +68,7 @@ export function DatePicker({ visible, ...props }: DatePickerProps & { visible: b
 
 function OpenDatePicker({
   value,
+  embedded,
   max,
   marked,
   scores,
@@ -122,18 +124,8 @@ function OpenDatePicker({
     </Pressable>
   );
 
-  return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable
-        onPress={onClose}
-        style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 16 }}
-      >
-        {/* нажатия внутри карточки не закрывают окно */}
-        <Pressable
-          onPress={() => {}}
-          testID="calendar"
-          style={{ width: '100%', maxWidth: 360, backgroundColor: t.card, borderRadius: 18, borderWidth: 1, borderColor: t.cardBorder, padding: 16 }}
-        >
+  const content = (
+    <View testID="calendar">
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
             {navBtn('‹', () => step(-1), false, 'calPrev')}
             <Text style={{ color: t.text, fontSize: fs(17), fontWeight: '700' }}>
@@ -219,6 +211,21 @@ function OpenDatePicker({
               </Pressable>
             </View>
           </View>
+    </View>
+  );
+  if (embedded) return content;
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable
+        onPress={onClose}
+        style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 16 }}
+      >
+        {/* нажатия внутри карточки не закрывают окно */}
+        <Pressable
+          onPress={() => {}}
+          style={{ width: '100%', maxWidth: 360, backgroundColor: t.card, borderRadius: 18, borderWidth: 1, borderColor: t.cardBorder, padding: 16 }}
+        >
+          {content}
         </Pressable>
       </Pressable>
     </Modal>

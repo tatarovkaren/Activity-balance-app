@@ -32,6 +32,15 @@ export const webMotion = `
   }
 `;
 
+let nextWorkspaceOrigin: { x: number; y: number; w: number; h: number } | undefined;
+export function openWorkspaceFrom(testID: 'dayCuratorShortcut' | 'curatorMyDiary', open: () => void) {
+  if (Platform.OS === 'web' && typeof document !== 'undefined') {
+    const r = document.querySelector(`[data-testid="${testID}"]`)?.getBoundingClientRect();
+    nextWorkspaceOrigin = r && r.width > 0 ? {x:r.left,y:r.top,w:r.width,h:r.height} : undefined;
+  }
+  open();
+}
+
 /** Fade the existing screen element without remounting it, moving its scroll origin or deferring navigation. */
 export function MotionScreen({ screen, children }: { screen: string; children: ReactNode }) {
   const ref = useRef<ElementRef<typeof View>>(null);
@@ -39,9 +48,24 @@ export function MotionScreen({ screen, children }: { screen: string; children: R
   useLayoutEffect(() => {
     const changed = previous.current !== screen;
     previous.current = screen;
-    if (!changed || Platform.OS !== 'web' || reduce()) return;
+    if (!changed || Platform.OS !== 'web') return;
+    const origin = nextWorkspaceOrigin;
+    nextWorkspaceOrigin = undefined;
+    if (reduce()) return;
     const node = ref.current as unknown as HTMLElement | null;
-    const animation = node?.animate?.([{ opacity: .82 }, { opacity: 1 }], { duration: 180, easing: ease });
+    const rect = node?.getBoundingClientRect();
+    let frames: Keyframe[] = [{ opacity: .82 }, { opacity: 1 }];
+    if (origin && rect && rect.width > 0 && rect.height > 0) {
+      const x = Math.min(Math.max(0, origin.x - rect.left), rect.width - 1);
+      const y = Math.min(Math.max(0, origin.y - rect.top), Math.min(rect.height - 1, 140));
+      const w = Math.max(1, Math.min(rect.width - x, origin.w));
+      const h = Math.max(1, Math.min(rect.height - y, origin.h));
+      frames = [
+        {opacity:.45,clipPath:`inset(${y}px ${rect.width - x - w}px ${rect.height - y - h}px ${x}px round 12px)`},
+        {opacity:1,clipPath:'inset(0px 0px 0px 0px round 0px)'},
+      ];
+    }
+    const animation = node?.animate?.(frames, { duration: origin ? 280 : 180, easing: ease });
     const q = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
     const cancelOnReduce = () => { if (q?.matches) animation?.cancel(); };
     q?.addEventListener?.('change', cancelOnReduce);

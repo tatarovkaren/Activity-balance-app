@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { AppState } from 'react-native';
+import { AppState, View } from 'react-native';
 import { activeCount } from '../core/promo';
 import { countUnreadCuratorReports } from '../data/curatorReportViews';
 import { curatorClients, hasActiveCuratorClients } from '../data/cloud';
@@ -7,6 +7,7 @@ import { SELF_ID, useStore } from '../data/store';
 import { useI18n } from '../i18n';
 import { Btn, Row } from './kit';
 import { useTheme } from './theme';
+import { openWorkspaceFrom } from './motion';
 import { coachSwitchColors } from './palette';
 
 type ShortcutResult = { owner: string; hasClients: boolean; unread?: number | 'unavailable' };
@@ -60,7 +61,7 @@ export function DayCuratorShortcutProvider({ enabled, children }: { enabled: boo
   </ShortcutContext.Provider>;
 }
 
-export function DayCuratorShortcut() {
+export function DayCuratorShortcut({compact=false}: {compact?:boolean}) {
   const { session, data, setRole } = useStore();
   const { tx } = useI18n();
   const t = useTheme();
@@ -77,9 +78,13 @@ export function DayCuratorShortcut() {
   const unread = owner ? result?.unread : 0;
   const badge = unread === 'unavailable' ? '—' : unread ?? '…';
   const title = tx.profile.curatorShortcut;
+  if (compact) return <View style={{flexBasis:0,flexGrow:1,minWidth:0,marginTop:4}}>
+    <Btn small title={`${title} (${badge})`} onPress={() => openWorkspaceFrom('dayCuratorShortcut', () => setRole('curator'))}
+      testID="dayCuratorShortcut" style={{flex:1,minHeight:38,paddingVertical:4,paddingHorizontal:6,...coachSwitchColors(t.dark)}} />
+  </View>;
   return (
     <Row style={{ marginBottom: 12 }}>
-      <Btn small title={`${title} (${badge})`} onPress={() => setRole('curator')} testID="dayCuratorShortcut"
+      <Btn small title={`${title} (${badge})`} onPress={() => openWorkspaceFrom('dayCuratorShortcut', () => setRole('curator'))} testID="dayCuratorShortcut"
         style={{ minHeight: 44, flexShrink: 1, maxWidth: '100%', ...coachSwitchColors(t.dark) }} />
     </Row>
   );
