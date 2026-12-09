@@ -5,7 +5,7 @@ import { CoachReplyPanel } from '../ui/CoachReplies';
 // Простой режим: данные общие с обычным дневником, но ввод в коротких диалогах.
 // При отмене ничего не записываем. Не создаём отдельный источник данных.
 import React, { useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { shiftDate, type ISODate } from '../core/dates';
 import type { DayEntry } from '../core/types';
 import { parseDayVital, type DayVital } from '../core/day-vitals';
@@ -17,8 +17,7 @@ import { goalText } from '../ui/format';
 import { dayPlan } from '../core/targets';
 import { scoreDay } from '../core/dayscore';
 import { useDerived } from '../data/derived';
-import { downloadBlob, svgToPng } from '../ui/files';
-import { reportSvg } from '../ui/reportsvg';
+import { ReportImageAction } from '../ui/ReportImageAction';
 import { useI18n } from '../i18n';
 import { useStore } from '../data/store';
 import { Bar, Btn, Card, Gap, NumField, Row, T, TextField } from '../ui/kit';
@@ -57,7 +56,6 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
   const plan = useMemo(() => dayPlan(profile, days, keep, sel), [profile, days, keep, sel]);
   const [showMeasures, setShowMeasures] = useState(false);
   const report = useDayReportAction(sel, plan);
-  const [reportMsg, setReportMsg] = useState({ day: '', text: '' });
   const [active, setActive] = useState<DataSection | null>(null);
   const anchors = useRef<Partial<Record<DataSection, React.ElementRef<typeof View> | null>>>({});
   const [anchor, setAnchor] = useState<Awaited<ReturnType<typeof measureDialogAnchor>>>(null);
@@ -80,21 +78,12 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
   const [draft, setDraft] = useState<Draft>({});
   const [error, setError] = useState('');
   const [workoutDraft, setWorkoutDraft] = useState<Partial<DayEntry>>({});
-  const downloadReport = async () => {
-    const score = plan.kind === 'ok' ? scoreDay(e, sel, plan.targets, profile) : null;
-    const rep = reportSvg(L, {
-      date: sel, name: profile.name || tx.day.report.clientFallback, profile, e,
-      energy: derived.today, adaptive: derived.adaptive, prevWeight: days[shiftDate(sel, -1)]?.weight,
-      plan, score, days, colorblind: profile.palette === 'colorblind',
-    });
-    try {
-      const blob = await svgToPng(rep.svg, rep.w, rep.h);
-      if (!blob) throw new Error('PNG unavailable');
-      downloadBlob(`${tx.report.file}-${sel}.png`, blob);
-    } catch {
-      setReportMsg({ day: sel, text: C.reportError });
-    }
-  };
+  const reportImageInput = () => ({
+    date: sel, name: profile.name || tx.day.report.clientFallback, profile, e,
+    energy: derived.today, adaptive: derived.adaptive, prevWeight: days[shiftDate(sel, -1)]?.weight,
+    plan, score: plan.kind === 'ok' ? scoreDay(e, sel, plan.targets, profile) : null,
+    days, colorblind: profile.palette === 'colorblind',
+  });
 
   const open = async (section: Section) => {
     if (section === 'food') return openFoodMenu('nutrition');
@@ -174,11 +163,8 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
       </Card>
       <Row gap={8} style={{ marginTop: 8, alignItems: 'stretch' }}>
         {report.button("chillSendReport")}
-        {Platform.OS === 'web' ? <View style={{ flex: 1, minWidth: 0 }}>
-          <Btn small title={C.downloadReport} onPress={downloadReport} style={{ flex: 1, minHeight: 44 }} testID="chillDownloadReport" />
-        </View> : null}
+        <ReportImageAction key={sel} testID="chillDownloadReport" input={reportImageInput} />
       </Row>
-      {reportMsg.day === sel ? <T muted size={12}>{reportMsg.text}</T> : null}
       {report.status}
       <CoachReplyPanel date={sel} onScroll={scrollToReply} />
       {savedMismatch ? (

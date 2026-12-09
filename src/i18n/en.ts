@@ -1355,6 +1355,19 @@ export const en: Dict = {
   },
 
   report: {
+    imageFormat: {
+      button: 'Report as image',
+      detailed: 'Detailed',
+      detailedTitle: 'Detailed daily report',
+      detailedHint: 'Full report with goals, measurements, and notes.',
+      social: 'For social media',
+      socialTitle: 'Daily snapshot',
+      socialHint: 'A square image without your name or notes.',
+      goal: (value: string) => `goal ${value}`,
+      proteins: 'Protein',
+      cardio: 'Cardio',
+      workouts: (n: number) => `Workouts: ${n}`,
+    },
     header: (name) => `DAILY REPORT · ${name}`,
     weight: 'Weight',
     steps: 'Steps',

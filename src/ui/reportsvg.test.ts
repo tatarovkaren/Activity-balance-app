@@ -3,10 +3,12 @@ import { scoreDay } from '../core/dayscore';
 import type { DayPlan, Targets } from '../core/targets';
 import type { DayEntry, Profile } from '../core/types';
 import { i18nFor } from '../i18n/core';
+import { DARK, colorblind } from './palette';
+import { socialReportSvg } from './socialReportSvg';
 import { reportSummary, reportSvg, wrapText } from './reportsvg';
 
-// День со скрина Карэна (22.11.2026): дефицит, перебор калорий, недобор белка, шагов чуть меньше цели.
-const profile = { name: 'Карэн', sex: 'male', heightCm: 178, stepGoal: 14000 } as Profile;
+// День со скрина Test Userа (22.11.2026): дефицит, перебор калорий, недобор белка, шагов чуть меньше цели.
+const profile = { name: 'Test User', sex: 'male', heightCm: 178, stepGoal: 14000 } as Profile;
 const e: DayEntry = { weight: 70.75, steps: 13089, kcal: 2183, protein: 115, fat: 103, carbs: 212, neck: 37, waist: 85.3, chest: 101.5, biceps: 36.1, hips: 92, wellbeing: 7 } as DayEntry;
 const tg = { mode: 'deficit', pct: 0.71, kgPerWeek: -0.5, kcal: 1700, protein: 132, fat: 57, carbs: 165 } as Targets;
 const plan = { kind: 'ok', anchor: '2026-11-20', targets: tg, adaptive: null } as unknown as DayPlan;
@@ -14,7 +16,7 @@ const now = new Date(2026, 10, 23, 12);
 const score = scoreDay(e, '2026-11-22', tg, profile, now);
 const base = {
   date: '2026-11-22',
-  name: 'Карэн',
+  name: 'Test User',
   profile,
   e,
   energy: { intake: 2183, total: 2117 } as never,
@@ -42,7 +44,9 @@ describe('отчёт дня картинкой', () => {
 
   it('рисует шапку, итог, шкалы и плитки; без «▼ 0,00» при неизменном весе', () => {
     const { svg, h } = reportSvg(i18nFor('ru'), base);
-    expect(svg).toContain('url(#brand)');
+    expect(svg).toContain('Activity Balance');
+    expect(svg).toContain('Подробный отчёт за день');
+    expect(svg).toContain('M-301 0 A301');
     expect(svg).toContain('! мимо: 3');
     expect(svg).toContain('▲ перебор +483');
     expect(svg).toContain('= 0,00 к вчера');
@@ -51,10 +55,10 @@ describe('отчёт дня картинкой', () => {
     expect(h).toBeGreaterThan(500);
   });
 
-  it('для дальтоников — без фирменной шапки, синий/оранжевый', () => {
+  it('для дальтоников — тёмная основа, синий/оранжевый', () => {
     const { svg } = reportSvg(i18nFor('ru'), { ...base, colorblind: true });
     expect(svg).not.toContain('url(#brand)"/>');
-    expect(svg).toContain('#C75F00');
+    expect(svg).toContain(colorblind(DARK).red);
   });
 
   it('без цели — плитки без шкал и итога', () => {
@@ -63,19 +67,19 @@ describe('отчёт дня картинкой', () => {
     expect(svg).toContain('Калории');
   });
 
-  it('Dark Premium uses its own palette, preserves values and isolates overage', () => {
+  it('uses app dark palette, preserves values and isolates overage', () => {
     const { svg } = reportSvg(i18nFor('ru'), base);
-    expect(svg).toContain('fill="#0B1720"');
-    expect(svg).toContain('fill="#1B303B"');
-    expect(svg).toContain('fill="#299DAD"');
-    expect(svg).toContain('fill="#EF6570"');
+    expect(svg).toContain(`fill="${DARK.bg}"`);
+    expect(svg).toContain(`fill="${DARK.card}"`);
+    expect(svg).toContain(`fill="${DARK.teal}"`);
+    expect(svg).toContain(`fill="${DARK.red}"`);
     expect(svg).toContain('fill="url(#hatch)"');
     // RU formatter uses U+00A0 non-breaking space as thousands separator in exported SVG.
     expect(svg).toContain('2\u00a0183');
     expect(svg).toContain('Перебор калорий +483');
     const accessible = reportSvg(i18nFor('ru'), { ...base, colorblind: true }).svg;
-    expect(accessible).toContain('fill="#FFFFFF"');
-    expect(accessible).toContain('#C75F00');
+    expect(accessible).toContain(`fill="${DARK.bg}"`);
+    expect(accessible).toContain(colorblind(DARK).red);
   });
 
   it('перенос по словам', () => {
@@ -92,4 +96,31 @@ it('показывает обе тренировки с длительность
   expect(svg).toContain('Бег · 30 мин · Пульс ср. 129');
   expect(svg).toContain('Приседания · 40 мин · Пульс макс. 141');
   expect(svg).toContain('>70</tspan>');
+});
+
+describe('social PNG layout', () => {
+  it('is square with a dark app palette and does not export private notes or measurements', () => {
+    const input = { ...base, name: 'SECRET-NAME', e: { ...e, comment: 'SECRET-COMMENT', neck: 37, workoutKind: 'cardio' as const, workoutType: 'Эллипс', hrAvg: 129, workoutMin: 40 } };
+    const { svg, w, h } = socialReportSvg(i18nFor('ru'), input);
+    expect([w, h]).toEqual([540, 540]);
+    expect(svg).toContain(`fill="${DARK.bg}"`);
+    expect(svg).toContain('M-301 0 A301');
+    expect(svg).toContain('Итоги дня');
+    expect(svg).toContain('2 183 ккал');
+    expect(svg).toContain('цель 1 700 ккал');
+    expect(svg).toContain('40 мин');
+    expect(svg).toContain('7/10');
+    expect(svg).not.toMatch(/SECRET-|Пульс|Замеры|мимо/i);
+    const full = reportSvg(i18nFor('ru'), input).svg;
+    expect(full).toContain('SECRET-NAME');
+    expect(full).toContain('SECRET-COMMENT');
+  });
+
+  it('localizes EN and distinguishes zeros and missing data', () => {
+    const { svg } = socialReportSvg(i18nFor('en'), { ...base, energy: null, e: { steps: 0, protein: 0 } });
+    expect(svg).toContain('Daily snapshot');
+    expect(svg).toContain('goal 14,000');
+    expect(svg).toContain('>0</text>');
+    expect(svg).toContain('>—</text>');
+  });
 });

@@ -4,7 +4,7 @@ import { CloudConnectionButton, CloudConnectionDetail } from './CloudConnection'
 import { useStore } from '../data/store';
 import { useI18n } from '../i18n';
 import { Row, T } from './kit';
-import { DIARY_MODE_FILL } from './palette';
+import { diaryBadgeHeight, DIARY_MODE_FILL } from './palette';
 import { AnchoredDataDialog, measureDialogAnchor } from './AnchoredDataDialog';
 import type { DialogBox } from './anchoredMotion';
 
@@ -39,7 +39,7 @@ export function DiaryModeHeading({ mode, tight = false }: { mode: 'chill' | 'adv
               minHeight: 36, justifyContent: 'center', opacity: pressed ? 0.84 : 1,
             })}
           >
-            <View style={{backgroundColor: DIARY_MODE_FILL, borderRadius: 6, width:tight ? 57 : 70, alignItems:'center', paddingVertical: 2}}>
+            <View style={{backgroundColor: DIARY_MODE_FILL, borderRadius: 6, width:tight ? 57 : 70, alignItems:'center', justifyContent:'center', height:diaryBadgeHeight(tight)}}>
               <T bold size={tight ? 10 : 12} numberOfLines={1} color="#FFFFFF">{mode === 'chill' ? 'Light' : 'Advanced'}</T>
             </View>
           </Pressable>
