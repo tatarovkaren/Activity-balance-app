@@ -11,14 +11,15 @@ import { Btn, Card, DateField, Fields, Gap, Row, T } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 import { fatSecretPeriod } from '../../supabase/functions/_shared/fatsecret-period';
 
-export function FatSecretManual({ callback, date, onClose, backLabel, connectionOnly = false }: {
-  callback: FatSecretCallback | null; date?: ISODate; onClose: () => void; backLabel?: string; connectionOnly?: boolean;
+export function FatSecretManual({ callback, date, onClose, backLabel, onCallbackHandled, connectionOnly = false }: {
+  callback: FatSecretCallback | null; date?: ISODate; onClose: () => void; backLabel?: string; onCallbackHandled: () => void; connectionOnly?: boolean;
 }) {
   const { f, tx } = useI18n();
   const F = tx.fatsecretManual;
   const t = useTheme();
   const { session, data, applyFatSecret, refreshFatSecret } = useStore();
   const [status, setStatus] = useState<{ configured: boolean; connected: boolean } | null>(null);
+  const [showPeriod, setShowPeriod] = useState(!connectionOnly);
   const [from, setFrom] = useState(() => f.dateInput(date ?? shiftDate(todayISO(), -29)));
   const [to, setTo] = useState(() => f.dateInput(todayISO()));
   const [review, setReview] = useState<{ days: FatSecretDay[]; incompleteCount: number } | null>(null);
@@ -68,8 +69,13 @@ export function FatSecretManual({ callback, date, onClose, backLabel, connection
       const connection = await callFatSecret<{ configured: boolean; connected: boolean }>(account, 'status');
       setStatus(connection);
       if (callback) {
-        await callFatSecret(account, 'complete', { token: callback.token, verifier: callback.verifier });
-        setStatus({ configured: true, connected: true });
+        try {
+          await callFatSecret(account, 'complete', { token: callback.token, verifier: callback.verifier });
+          setStatus({ configured: true, connected: true });
+        } finally {
+          // The provider verifier is one-use; reopening must not replay it.
+          onCallbackHandled();
+        }
       }
       if (!connectionOnly && date && connection.configured && (connection.connected || callback)) {
         await readReview(date, date);
@@ -113,6 +119,9 @@ export function FatSecretManual({ callback, date, onClose, backLabel, connection
         {status?.configured && !status.connected ? (
           <Btn title={F.connect} onPress={start} disabled={busy} testID="fatsecretConnect" />
         ) : null}
+        {connectionOnly && !showPeriod && status?.connected && status.configured ? (
+          <Btn small title={F.period} disabled={busy} onPress={() => setShowPeriod(true)} testID="fatsecretOpenPeriod" />
+        ) : null}
         {status?.connected ? (
           <Btn small kind="link" title={F.disconnect} disabled={busy} onPress={() => { void perform(async () => {
             await callFatSecret(account, 'disconnect');
@@ -122,7 +131,7 @@ export function FatSecretManual({ callback, date, onClose, backLabel, connection
           }); }} />
         ) : null}
       </Card>
-      {!connectionOnly && status?.connected && status.configured ? (
+      {showPeriod && status?.connected && status.configured ? (
         <Card title={date ? f.longDate(date) : F.period}>
           {!date ? <Fields>
             <DateField label={F.from} value={from} onChange={value => { setFrom(value); setReview(null); }} testID="fatsecretFrom" />
