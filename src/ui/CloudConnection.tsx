@@ -77,7 +77,7 @@ export function CloudConnectionProvider({ children }: { children: React.ReactNod
   return <Context.Provider value={{ state: value, check }}>{children}</Context.Provider>;
 }
 
-const arrow = 'M9 23a15 15 0 0 1 15-13h14m-7-5 7 5-7 5';
+const arrow = 'M8.5 22v-3.5a7.5 7.5 0 0 1 7.5-7.5h23m-6-5 6 5-6 5';
 
 export function CloudConnectionButton({ expanded, onOpen, compact = false }: { expanded: boolean; onOpen: () => void; compact?: boolean }) {
   const { state } = useContext(Context);
