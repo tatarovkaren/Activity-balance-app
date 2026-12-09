@@ -1,5 +1,6 @@
 import { useDayReportAction } from '../ui/DayReportAction';
 import { WellbeingScale } from '../ui/WellbeingScale';
+import { UnusualDayField } from '../ui/UnusualDayField';
 import { CoachReplyPanel } from '../ui/CoachReplies';
 // Простой режим: данные общие с обычным дневником, но ввод в коротких диалогах.
 // При отмене ничего не записываем. Не создаём отдельный источник данных.
@@ -33,7 +34,7 @@ import { DiaryProgress } from '../ui/DiaryProgress';
 
 type Section = 'weight' | 'food' | 'activity' | 'feeling';
 type DataSection = Exclude<Section, 'food'>;
-type Draft = Pick<DayEntry, 'weight' | 'steps' | 'wellbeing' | 'comment' | 'neck' | 'waist' | 'hips' | 'chest' | 'biceps'>;
+type Draft = Pick<DayEntry, 'weight' | 'steps' | 'wellbeing' | 'comment' | 'anomaly' | 'neck' | 'waist' | 'hips' | 'chest' | 'biceps'>;
 
 export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, openCharts, scrollToReply }: {
   sel: ISODate;
@@ -105,7 +106,7 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
     vitalText.current = {};
     setTypedSteps(e.steps);
     setDraft({
-      weight: e.weight, steps: e.steps, wellbeing: e.wellbeing, comment: e.comment,
+      weight: e.weight, steps: e.steps, wellbeing: e.wellbeing, comment: e.comment, anomaly: e.anomaly,
       neck: e.neck, waist: e.waist, hips: e.hips, chest: e.chest, biceps: e.biceps,
     });
     setWorkoutDraft({});
@@ -127,8 +128,8 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
     } else {
       if ([draft.neck, draft.waist, draft.hips, draft.chest, draft.biceps].some((v) => v != null && (!Number.isFinite(v) || v <= 0 || v > 300))) return setError(C.invalidMeasure);
       if (draft.wellbeing != null && (!Number.isInteger(draft.wellbeing) || draft.wellbeing < 1 || draft.wellbeing > 10)) return setError(C.invalidFeeling);
-      const { wellbeing, comment, neck, waist, hips, chest, biceps } = draft;
-      patch = { wellbeing, comment, neck, waist, hips, chest, biceps };
+      const { wellbeing, comment, anomaly, neck, waist, hips, chest, biceps } = draft;
+      patch = { wellbeing, comment, anomaly, neck, waist, hips, chest, biceps };
     }
     setDay(sel, patch);
     close();
@@ -246,6 +247,9 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
                   <WellbeingScale label={C.feelingScore} value={draft.wellbeing} onChange={(v) => set({ wellbeing: v })} testID="lightWellbeing" />
                   <Gap h={8} />
                   <TextField label={C.comment} value={draft.comment} onChange={(v) => set({ comment: v })} multiline />
+                  <Gap h={10} />
+                  <UnusualDayField sex={profile.sex} value={draft.anomaly}
+                    onChange={anomaly => set({ anomaly })} testID="lightAnomaly" />
                 </>
               ) : null}
               {error ? <T color={t.red} size={12}>{error}</T> : null}
