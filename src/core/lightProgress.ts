@@ -2,7 +2,7 @@ import { adaptiveTDEE, wls } from './adaptive';
 import { ADVICE, weeklyAdvice } from './advice';
 import { ageAt, dateRange, dayDiff, parseISO, shiftDate, toLocalISO, type ISODate } from './dates';
 import { dayKcal } from './energy';
-import { activeGoal } from './targets';
+import { activeGoal, mondayOf } from './targets';
 import { DEFAULT_PROFILE, type DayMap, type KeepMap, type Lang, type Profile } from './types';
 
 type Trend = 'down' | 'steady' | 'up';
@@ -11,9 +11,24 @@ type Status = 'neutral' | 'archive' | 'noGoal' | 'needWeight' | 'needFood' | 'co
   | 'slowerGain' | 'fasterGain' | 'maintenanceSteady' | 'maintenanceDrift'
   | 'atGoal' | 'activityLower' | 'lossTrend' | 'gainTrend' | 'observe';
 
+interface EvidenceWindow {
+  from: ISODate;
+  to: ISODate;
+  weights: number;
+  foodDays: number;
+}
+
 export interface LightProgress {
   trend?: Trend;
   status: Status;
+  evidence?: {
+    observation: EvidenceWindow;
+    comparison?: EvidenceWindow;
+    stepCoverage?: {
+      recent: number;
+      previous: number;
+    };
+  };
 }
 
 const direction = (slope: number): Trend =>
@@ -29,13 +44,21 @@ export function canShowLightProgress(profile: Profile, today: ISODate): boolean 
     && age != null && age >= 18 && age <= 120 && toLocalISO(parseISO(profile.birthDate)) === profile.birthDate;
 }
 
+function sampleWindow(profile: Profile, days: DayMap, keep: KeepMap, to: ISODate) {
+  const from = shiftDate(to, 1 - ADVICE.WINDOW);
+  const flagged = new Set((adaptiveTDEE(to, { profile, days }, keep)?.exclList ?? []).map(({ d }) => d));
+  const dates = dateRange(from, to).filter(d => !days[d]?.anomaly && !flagged.has(d));
+  const weights = dates.filter(d => finitePositive(days[d]?.weight)).length;
+  const foodDays = dates.filter(d => finitePositive(dayKcal(days[d]))).length;
+  return { dates, evidence: { from, to, weights, foodDays } };
+}
+
 export function lightProgress(profile: Profile, days: DayMap, keep: KeepMap, date: ISODate,
   today: ISODate, hasCurator: boolean): LightProgress {
   if (!canShowLightProgress(profile, today) || date > today) return { status: 'neutral' };
 
-  const from = shiftDate(date, 1 - ADVICE.WINDOW);
-  const flagged = new Set((adaptiveTDEE(date, { profile, days }, keep)?.exclList ?? []).map(({ d }) => d));
-  const dates = dateRange(from, date).filter(d => !days[d]?.anomaly && !flagged.has(d));
+  const { dates, evidence: observation } = sampleWindow(profile, days, keep, date);
+  const { from, foodDays } = observation;
   const points: [number, number, number][] = [];
   for (const day of dates) {
     const weight = days[day]?.weight;
@@ -45,13 +68,13 @@ export function lightProgress(profile: Profile, days: DayMap, keep: KeepMap, dat
   const spread = (points.at(-1)?.[0] ?? 0) - (points[0]?.[0] ?? 0);
   const fit = points.length >= ADVICE.MIN_WEIGHINGS && spread >= 13 ? wls(points) : null;
   const trend = fit ? direction(fit.slope) : undefined;
-  const result = (status: Status): LightProgress => ({ trend, status });
+  const result = (status: Status, details?: Omit<NonNullable<LightProgress['evidence']>, 'observation'>): LightProgress =>
+    ({ trend, status, evidence: { observation, ...details } });
   if (date < today) return result('archive');
   if (hasCurator) return result('coach');
   const goal = activeGoal(profile.goals, today);
   if (!goal) return result('noGoal');
   if (!fit) return result('needWeight');
-  const foodDays = dates.filter(d => finitePositive(dayKcal(days[d]))).length;
   if (foodDays < ADVICE.MIN_KCAL_DAYS) return result('needFood');
 
   // The existing weekly selector enforces cadence and its prior-week boundaries.
@@ -62,12 +85,15 @@ export function lightProgress(profile: Profile, days: DayMap, keep: KeepMap, dat
   if (lastChange && dayDiff(lastChange, today) < ADVICE.PAUSE_DAYS) return result('recentPlan');
   const week = weeklyAdvice(profile, days, keep, today);
   const advice = week?.advice;
-  if (advice?.reason === 'fast' && goal.mode === 'deficit' && advice.factKgWeek < advice.planKgWeek) return result('fasterLoss');
-  if (advice?.reason === 'overeat') return result(advice.under ? 'loggedBelow' : 'loggedAbove');
-  if (advice?.reason === 'underreport') return result('reviewLogs');
-  if (advice?.reason === 'slow') return result(goal.mode === 'surplus' ? 'slowerGain' : 'slowerLoss');
-  if (advice?.reason === 'fast' && goal.mode === 'surplus') return result('fasterGain');
-  if (advice?.reason === 'lowData') return result('observe');
+  const weeklyResult = (status: Status) => result(status, {
+    comparison: sampleWindow(profile, days, keep, shiftDate(week?.week ?? mondayOf(today), -1)).evidence,
+  });
+  if (advice?.reason === 'fast' && goal.mode === 'deficit' && advice.factKgWeek < advice.planKgWeek) return weeklyResult('fasterLoss');
+  if (advice?.reason === 'overeat') return weeklyResult(advice.under ? 'loggedBelow' : 'loggedAbove');
+  if (advice?.reason === 'underreport') return weeklyResult('reviewLogs');
+  if (advice?.reason === 'slow') return weeklyResult(goal.mode === 'surplus' ? 'slowerGain' : 'slowerLoss');
+  if (advice?.reason === 'fast' && goal.mode === 'surplus') return weeklyResult('fasterGain');
+  if (advice?.reason === 'lowData') return weeklyResult('observe');
 
   const target = profile.goalWeightKg;
   if (finitePositive(target) && goal.mode !== 'maintain'
@@ -83,7 +109,7 @@ export function lightProgress(profile: Profile, days: DayMap, keep: KeepMap, dat
   if (recent.length >= 5 && past.length >= 5) {
     const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
     const gap = mean(past) - mean(recent);
-    if (gap >= 500 && gap >= mean(past) * 0.15) return result('activityLower');
+    if (gap >= 500 && gap >= mean(past) * 0.15) return result('activityLower', { stepCoverage: { recent: recent.length, previous: past.length } });
   }
   if (goal.mode === 'maintain') return result(trend === 'steady' ? 'maintenanceSteady' : 'maintenanceDrift');
   if (goal.mode === 'deficit' && trend === 'down') return result('lossTrend');
@@ -111,7 +137,7 @@ export const lightProgressCopy: Record<Lang, Record<Status, Copy>> = {
     fasterGain: { text: 'По замерам за завершённый период прибавка веса была больше, чем в плане.', route: 'charts' },
     maintenanceSteady: { text: 'По замерам за этот период заметной тенденции к росту или снижению веса не видно.', route: 'charts' },
     maintenanceDrift: { text: 'По замерам за этот период видна тенденция изменения веса.', route: 'charts' },
-    atGoal: { text: 'За последнюю неделю линия тренда достигла или пересекла отметку цели. Это оценка по записям, не вывод о состоянии здоровья.', route: 'charts' },
+    atGoal: { text: 'В последнюю неделю линия тренда была на отметке цели или за ней. Это оценка по записям, не вывод о состоянии здоровья.', route: 'charts' },
     activityLower: { text: 'В дни с записями шагов их среднее за последнюю неделю ниже, чем за предыдущую. Дни без записей исключены.' },
     lossTrend: { text: 'В отдельных замерах вес может расти, даже когда линия тренда снижается.', route: 'charts' },
     gainTrend: { text: 'В отдельных замерах вес может снижаться, даже когда линия тренда растёт.', route: 'charts' },

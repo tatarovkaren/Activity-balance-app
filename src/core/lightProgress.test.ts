@@ -14,7 +14,7 @@ const weights = history(i => ({ weight: 83 - 0.09 * i + ((i % 4 === 0) ? 0.26 : 
 describe('informational guidance in Light', () => {
   it('shows a fitted decline without requiring food entries, even with an increase in the final reading', () => {
     const outlier = { ...weights, [today]: { weight: 79.9 } };
-    expect(lightProgress(adult, outlier, {}, today, today, false)).toEqual({ status: 'needFood', trend: 'down' });
+    expect(lightProgress(adult, outlier, {}, today, today, false)).toMatchObject({ status: 'needFood', trend: 'down', evidence: { observation: { foodDays: 0, to: today } } });
   });
   it('rejects invalid, seeded and minor birth dates and fails closed before onboarding', () => {
     for (const birthDate of ['', '1990-01-01', '2008-12-01', '1978-02-31']) {
@@ -34,12 +34,28 @@ describe('informational guidance in Light', () => {
   });
   it('lets a connected curator supersede built-in plan comparisons', () => {
     const data = history(i => ({ weight: 82 - 0.04 * i, kcal: 2400 }));
-    expect(lightProgress(adult, data, {}, today, today, true)).toEqual({ status: 'coach', trend: 'down' });
+    expect(lightProgress(adult, data, {}, today, today, true)).toMatchObject({ status: 'coach', trend: 'down' });
   });
   it('does not assess a plan change in the first 14 days', () => {
     const p: Profile = { ...adult, goals: [...(adult.goals ?? []), { start: shiftDate(today, -13), mode: 'surplus' }] };
     const data = history(i => ({ weight: 80 - 0.04 * i, kcal: 2600 }));
     expect(lightProgress(p, data, {}, today, today, false).status).toBe('recentPlan');
+  });
+  it('distinguishes the observation and completed-week comparison windows', () => {
+    const data = history(() => ({ weight: 80, kcal: 3200 }));
+    const out = lightProgress(adult, data, {}, today, today, false);
+    expect(out.status).toBe('loggedAbove');
+    expect(out.evidence).toMatchObject({ observation: { to: today, foodDays: 28 },
+      comparison: { to: shiftDate(today, -1), foodDays: 28, weights: 28 } });
+  });
+  it('does not fill missing-step days with zero but retains recorded zeroes', () => {
+    const p: Profile = { ...adult, goals: [{ start: '2026-09-01', mode: 'maintain' }] };
+    const data = history(i => ({ weight: 80, kcal: 2400, steps: i >= 34 ? (i === 39 ? undefined : 0) : 9000 }));
+    // Mark this week's earlier weekly comparison as read; descriptive step coverage is separate.
+    p.advice = [{ week: today, at: today, action: 'dismissed', reason: 'overeat' }];
+    const out = lightProgress(p, data, {}, today, today, false);
+    expect(out.status).toBe('activityLower');
+    expect(out.evidence?.stepCoverage).toEqual({ recent: 6, previous: 7 });
   });
   it('never offers application of a plan or movement change in either language', () => {
     for (const copy of Object.values(lightProgressCopy)) {

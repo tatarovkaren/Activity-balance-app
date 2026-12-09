@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
-import { dateRange, dayDiff, isISODate, shiftDate, type ISODate } from '../core/dates';
+import { dateRange, dayDiff, isISODate, shiftDate, todayISO, type ISODate } from '../core/dates';
 import type { DayMap, KeepMap, Profile } from '../core/types';
+import { canShowLightProgress } from '../core/lightProgress';
 import { goalForecast, wls } from '../core/adaptive';
 import { navyBodyFat } from '../core/body';
 import { normDate } from '../core/importers';
@@ -26,10 +27,10 @@ export function ChartsScreen({ sel }: { sel: ISODate }) {
   const { data, plan } = useStore();
   const adv = useAdvanced(true);
   return <DiaryCharts sel={sel} profile={data.profile} days={data.days} keep={data.keep}
-    advanced={adv} compact={adv} free={plan === 'free'} />;
+    advanced={adv} compact={adv} free={plan === 'free'} showGoalEstimate={sel <= todayISO() && canShowLightProgress(data.profile, todayISO())} />;
 }
 
-export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact = false, bodyTrend = false, bodyTrendFooter, weightEmptyHint, free = false }: {
+export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact = false, bodyTrend = false, bodyTrendFooter, weightEmptyHint, free = false, showGoalEstimate = true }: {
   sel: ISODate;
   profile: Profile;
   days: DayMap;
@@ -42,6 +43,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   bodyTrendFooter?: React.ReactNode;
   weightEmptyHint?: string;
   free?: boolean;
+  showGoalEstimate?: boolean;
 }) {
   const t = useTheme();
   const { tx, f, lang } = useI18n();
@@ -127,7 +129,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
     <T muted size={13}>{B.interactionTip}</T>
     {body ? <T muted size={13}>{body}</T> : null}
   </> : undefined;
-  const forecast = compact && !bodyTrend ? goalForecast(d.adaptive, sel, profile.goalWeightKg, days[sel]?.weight || d.weight) : null;
+  const forecast = compact && !bodyTrend && showGoalEstimate ? goalForecast(d.adaptive, sel, profile.goalWeightKg, days[sel]?.weight || d.weight) : null;
   return (
     <View testID={bodyTrend ? 'dayWeightTrendCharts' : compact ? 'advancedCharts' : undefined}>
       {!bodyTrend ? <T size={22} bold>{C.title}</T> : null}

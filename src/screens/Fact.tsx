@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { shiftDate, todayISO, type ISODate } from '../core/dates';
 import { dayKcal, KCAL_PER_KG } from '../core/energy';
+import { canShowLightProgress } from '../core/lightProgress';
 import { goalForecast, PARAMS } from '../core/adaptive';
 import { useStore } from '../data/store';
 import { useDerived } from '../data/derived';
@@ -188,7 +189,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
       </Card>
   ) : null;
 
-  const forecast = (
+  const forecast = sel <= today && canShowLightProgress(profile, today) ? (
       <Card
         title={pf ? tx.target.forecastTitle : F.goalTitle}
         accent={t.blue}
@@ -225,7 +226,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
           </>
         ) : null}
       </Card>
-  );
+  ) : null;
   const updateDetails = (section: typeof details) => setDetails(details === section ? undefined : section);
   const kcal = (n: number) => `${int(n)} ${tx.common.kcal}`;
   const showBalance = (spent: number, intake: number) => {
@@ -242,7 +243,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
   if (adv) return (
     <View testID="advancedExpenditure">
       {header}
-      <View testID="factForecastCard">{forecast}</View>
+      {forecast ? <View testID="factForecastCard">{forecast}</View> : null}
       <Card title={A.selectedDay} accent={t.amber}>
         <T bold size={14}>{f.dmy(sel)}</T>
         <Gap h={6} />
