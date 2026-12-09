@@ -9,6 +9,17 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.69.3',
+    ru: [
+      'В Light и Advanced кнопка «Отчёт картинкой» предлагает подробный PNG или квадратный отчёт для соцсетей без имени и комментария. Оба в тёмной палитре с логотипом Activity Balance.',
+      'Значок связи теперь вровень с плашкой режима, а стрелки стали тоньше и более плоскими.',
+    ],
+    en: [
+      'In Light and Advanced, Report as image offers a detailed PNG or a square social image without your name or notes. Both use the dark palette and Activity Balance logo.',
+      'The connection badge now matches the mode badge in height, with thinner, flatter arrows.',
+    ],
+  },
+  {
     v: '0.69.2',
     ru: [
       'Если синхронизация не удалась, откройте значок связи и нажмите «Повторить синхронизацию». Перезагружать приложение не нужно.',

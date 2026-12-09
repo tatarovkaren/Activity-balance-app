@@ -1,9 +1,4 @@
-// Отчёт дня картинкой (для куратора): Dark Premium; специальная палитра для дальтоников остаётся светлой.
-// Вид — вариант A «шкалы с коридором» + фраза-итог, фирменная бирюзовая шапка (решение Карэна 23.11.2026,
-// макеты design/day-report/). При «Цветах для дальтоников» — синий/оранжевый и светлая шапка.
-// Цвет никогда не единственный признак: у статусов всегда значок и слово, промах — штриховка.
-// Язык — язык интерфейса автора отчёта.
-
+// Подробный ПНГ: тёмная палитра приложения, включая доступные цвета.
 import type { ISODate } from '../core/dates';
 import type { AdaptiveResult } from '../core/adaptive';
 import type { EnergyResult } from '../core/energy';
@@ -15,22 +10,12 @@ import type { DayPlan, GoalMode } from '../core/targets';
 import { pctText } from './targets';
 import { completedWorkouts } from '../core/workout-sessions';
 import { workoutDetails, workoutName } from './format';
-import { colorblind, DARK, LIGHT, type Palette } from './palette';
+import { colorblind, DARK, type Palette } from './palette';
+import { escapeReportText as esc, reportBrandMark, REPORT_FONT as FONT } from './reportBrand';
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-const FONT = 'Inter, -apple-system, &quot;Segoe UI&quot;, Roboto, Arial, sans-serif';
 const W = 600;
 const PAD = 26;
 const IW = W - PAD * 2;
-/** Фирменная шапка: бирюзовый градиент. */
-const BRAND = ['#07343C', '#087C82'];
-/** Палитра только для экспортируемой картинки — UI приложения не меняется. */
-const REPORT_DARK: Palette = {
-  ...DARK, bg: '#0B1720', card: '#1B303B', text: '#F5F8FA', muted: '#B2C2CC',
-  teal: '#299DAD', green: '#43CA96', warn: '#E9AA4B', amber: '#E9AA4B',
-  red: '#EF6570', blue: '#55B6DE',
-};
 
 type Kind = 'kcal' | 'protein' | 'steps';
 
@@ -133,14 +118,13 @@ export function reportSvg(L: I18n, p: ReportInput): { svg: string; w: number; h:
   const { tx, f } = L;
   const R = tx.report;
   const S = tx.day.score;
-  const t = p.colorblind ? colorblind(LIGHT) : REPORT_DARK;
-  const brand = !p.colorblind;
+  const t = p.colorblind ? colorblind(DARK) : DARK;
   const { e, energy, adaptive } = p;
   const tg = p.plan?.kind === 'ok' ? p.plan.targets : null;
   const sc = tg ? p.score ?? null : null;
   const kc = energy?.intake;
-  const card = brand ? REPORT_DARK.card : '#F3F5F8';
-  const track = brand ? '#354953' : '#E3E8EE';
+  const card = t.card;
+  const track = '#27333F';
 
   const tspan = (x: Span) =>
     `<tspan${x.size ? ` font-size="${x.size}"` : ''} font-weight="${x.bold ? 700 : 400}"${x.fill ? ` fill="${x.fill}"` : ''}>${esc(x.s)}</tspan>`;
@@ -155,20 +139,22 @@ export function reportSvg(L: I18n, p: ReportInput): { svg: string; w: number; h:
     tg && p.plan?.kind === 'ok'
       ? cap(R.planLine(tx.target.modeLower[tg.mode], tg.mode === 'maintain' ? '' : tx.target.pacePart(pctText(L, tg.pct), f.signed(tg.kgPerWeek, 2)), f.dm(p.plan.anchor)))
       : '';
-  const HH = planLine ? 108 : 86;
-  const hdrTx = brand ? '#FFFFFF' : t.text;
-  const hdrMu = brand ? 'rgba(255,255,255,0.8)' : t.muted;
-  if (brand) g += `<rect width="${W}" height="${HH}" fill="url(#brand)"/>`;
-  g += text(PAD, 36, R.header(p.name.toUpperCase()), { size: 12, bold: true, fill: hdrMu, ls: 2 });
-  g += text(PAD, 66, tx.day.title(f.dmy(p.date), f.weekday(p.date)), { size: 25, bold: true, fill: hdrTx });
-  if (planLine) g += text(PAD, 89, planLine, { size: 13, fill: hdrMu });
+  const HH = planLine ? 140 : 118;
+  g += `<rect width="${W}" height="${HH}" fill="${t.card}"/>`;
+  g += reportBrandMark(PAD, 15, 27);
+  g += text(PAD + 36, 30, tx.app.name, { size: 13, bold: true });
+  g += text(PAD, 65, R.imageFormat.detailedTitle, { size: 25, bold: true });
+  g += text(PAD, 93, tx.day.title(f.dmy(p.date), f.weekday(p.date)), { size: 16, bold: true, fill: t.amber });
+  const author = p.name.trim();
+  if (author) g += text(W - PAD, 93, author.length > 30 ? author.slice(0, 29) + '…' : author, { size: 13, fill: t.muted, anchor: 'end' });
+  if (planLine) g += text(PAD, 118, planLine, { size: 13, fill: t.muted });
   if (sc) {
     const kind = sc.verdict === 'open' ? 'open' : sc.verdict === 'noData' ? 'noData' : sc.verdict === 'ok' ? 'ok' : sc.verdict === 'near' ? 'near' : 'miss';
     const label = kind === 'miss' ? S.label.miss(sc.misses) : kind === 'near' ? S.label.near(sc.misses) : S.label[kind];
     const c = kind === 'ok' ? t.green : kind === 'miss' ? (sc.tone === 'bad' ? t.red : t.warn) : kind === 'near' ? t.warn : t.muted;
     const cw = Math.round(label.length * 8.2 + 24);
     const cx = W - PAD - cw;
-    g += `<rect x="${cx}" y="26" width="${cw}" height="28" rx="14" fill="${brand ? '#FFFFFF' : c}" fill-opacity="${brand ? 1 : 0.1}" stroke="${brand ? '#FFFFFF' : c}" stroke-width="1.5"${kind === 'open' || kind === 'noData' ? ' stroke-dasharray="4 3"' : ''}/>`;
+    g += `<rect x="${cx}" y="26" width="${cw}" height="28" rx="14" fill="${c}" fill-opacity="0.12" stroke="${c}" stroke-width="1.5"${kind === 'open' || kind === 'noData' ? ' stroke-dasharray="4 3"' : ''}/>`;
     g += text(cx + cw / 2, 45, label, { size: 13, bold: true, fill: c, anchor: 'middle' });
   }
   y = HH;
@@ -181,9 +167,9 @@ export function reportSvg(L: I18n, p: ReportInput): { svg: string; w: number; h:
     const full = (sum.head ? sum.head + ' ' : '') + sum.text;
     const lines = wrapText(full, 64);
     const bh = 20 + lines.length * 20;
-    g += `<rect x="${PAD}" y="${y}" width="${IW}" height="${bh}" rx="12" fill="${c}" fill-opacity="${brand ? 0.14 : 0.07}" stroke="${c}" stroke-width="1.5"/>`;
+    g += `<rect x="${PAD}" y="${y}" width="${IW}" height="${bh}" rx="12" fill="${c}" fill-opacity="0.14" stroke="${c}" stroke-width="1.5"/>`;
     g += `<circle cx="${PAD + 24}" cy="${y + 22}" r="11" fill="${c}"/>`;
-    g += text(PAD + 24, y + 27, sum.icon, { size: 13, bold: true, fill: '#FFFFFF', anchor: 'middle' });
+    g += text(PAD + 24, y + 27, sum.icon, { size: 13, bold: true, fill: t.onAccent, anchor: 'middle' });
     lines.forEach((l, i) => {
       const spans: Span[] = i === 0 && sum.head && l.startsWith(sum.head) ? [{ s: sum.head, bold: true }, { s: l.slice(sum.head.length) }] : [{ s: l }];
       g += text(PAD + 46, y + 27 + i * 20, spans, { size: 14 });
@@ -216,7 +202,7 @@ export function reportSvg(L: I18n, p: ReportInput): { svg: string; w: number; h:
       const w = cw * span + gap * (span - 1);
       const maxCh = Math.floor((w - 20) / 6.6);
       const cut = (s: string) => (s.length > maxCh ? s.slice(0, maxCh - 1) + '…' : s);
-      g += `<rect x="${x}" y="${y}" width="${w}" height="${th}" rx="10" fill="${card}"${brand ? ' stroke="#38515D" stroke-width="0.8"' : ''}/>`;
+      g += `<rect x="${x}" y="${y}" width="${w}" height="${th}" rx="10" fill="${card}" stroke="${t.cardBorder}" stroke-width="0.8"/>`;
       g += text(x + 10, y + 18, cut(tl.label), { size: 12, fill: t.muted });
       g += text(x + 10, y + 40, tl.value, { size: 18, bold: true });
       if (tl.sub) g += text(x + 10, y + 57, cut(tl.sub), { size: 12, bold: true, fill: tl.subFill || t.muted });
@@ -250,7 +236,7 @@ export function reportSvg(L: I18n, p: ReportInput): { svg: string; w: number; h:
       const zLo = X(m.lo);
       const zHi = X(m.hi ?? max);
       g += `<rect x="${PAD}" y="${ty}" width="${IW}" height="13" rx="6.5" fill="${track}"/>`;
-      g += `<rect x="${zLo}" y="${ty - 4}" width="${Math.max(zHi - zLo, 4)}" height="21" rx="5" fill="${t.green}" fill-opacity="0.16" stroke="${brand ? '#A4C7CE' : 'rgba(17,24,32,0.45)'}" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+      g += `<rect x="${zLo}" y="${ty - 4}" width="${Math.max(zHi - zLo, 4)}" height="21" rx="5" fill="${t.green}" fill-opacity="0.16" stroke="${t.muted}" stroke-width="1.5" stroke-dasharray="4 3"/>`;
       if (fact > 0) {
         const fw = Math.max(X(fact) - PAD, 13);
         if (kind === 'kcal' && m.status === 'over') {
@@ -378,16 +364,16 @@ export function reportSvg(L: I18n, p: ReportInput): { svg: string; w: number; h:
 
   // ---- подвал ----
   y += 18;
-  g += `<line x1="${PAD}" y1="${y}" x2="${W - PAD}" y2="${y}" stroke="${brand ? '#3E5660' : 'rgba(17,24,32,0.1)'}"/>`;
+  g += `<line x1="${PAD}" y1="${y}" x2="${W - PAD}" y2="${y}" stroke="${t.line}"/>`;
   y += 22;
   g += text(PAD, y, R.footer(tx.app.name), { size: 11.5, fill: t.muted });
   const H = Math.ceil(y + 18);
 
   const defs =
-    `<defs><linearGradient id="brand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${BRAND[0]}"/><stop offset="1" stop-color="${BRAND[1]}"/></linearGradient>` +
+    `<defs>` +
     `<pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="7" fill="#FFFFFF" fill-opacity="0.38"/></pattern></defs>`;
   return {
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${defs}<rect width="${W}" height="${H}" fill="${brand ? t.bg : '#FFFFFF'}"/>${g}</svg>`,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${defs}<rect width="${W}" height="${H}" fill="${t.bg}"/>${g}</svg>`,
     w: W,
     h: H,
   };

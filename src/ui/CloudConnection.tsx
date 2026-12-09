@@ -5,7 +5,7 @@ import { supabase } from '../data/cloud';
 import { useStore } from '../data/store';
 import { useI18n } from '../i18n';
 import { Btn, T } from './kit';
-import { DIARY_MODE_FILL } from './palette';
+import { diaryBadgeHeight, DIARY_MODE_FILL } from './palette';
 
 type State = 'connected' | 'offline' | 'checking' | 'local';
 const Context = createContext<{ state: State; check: () => Promise<void> }>({ state: 'local', check: async () => {} });
@@ -77,23 +77,23 @@ export function CloudConnectionProvider({ children }: { children: React.ReactNod
   return <Context.Provider value={{ state: value, check }}>{children}</Context.Provider>;
 }
 
-const arrow = 'M7.8 29.2C5.8 20.9 12.3 13 20.5 13H30.8V9.7Q30.8 8.1 32.2 9.1L41.1 16.4Q42.2 17.3 41.1 18.2L32.2 25.4Q30.8 26.4 30.8 24.8V21H20.5C16.4 21 13.4 23.8 13.1 26.2Z';
+const arrow = 'M8.5 22v-3.5a7.5 7.5 0 0 1 7.5-7.5h23m-6-5 6 5-6 5';
 
 export function CloudConnectionButton({ expanded, onOpen, compact = false }: { expanded: boolean; onOpen: () => void; compact?: boolean }) {
   const { state } = useContext(Context);
   const { tx } = useI18n();
   const linked = state === 'connected';
   const color = linked ? '#A8F681' : '#FF827A';
-  const outline = linked ? '#1A6042' : '#8F2A40';
+  const size = diaryBadgeHeight(compact);
   return <Pressable accessibilityRole="button" accessibilityLabel={tx.connection[state]} accessibilityState={{ expanded }}
     testID="cloudConnection" onPress={onOpen} style={({ pressed }) => ({
       width: compact ? 28 : 36, height: 36, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1,
     })}>
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={'cloudConnection-' + state}>
-      <Svg width={22} height={22} viewBox="0 0 48 48">
-        <Rect width={48} height={48} rx={5.2} fill={DIARY_MODE_FILL} />
-        <Path d={arrow} fill={color} stroke={outline} strokeWidth={0.55} />
-        <Path d={arrow} fill={color} stroke={outline} strokeWidth={0.55} transform="rotate(180 24 24)" />
+      <Svg width={size} height={size} viewBox="0 0 48 48">
+        <Rect width={48} height={48} rx={11} fill={DIARY_MODE_FILL} />
+        <Path d={arrow} fill="none" stroke={color} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" />
+        <Path d={arrow} fill="none" stroke={color} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" transform="rotate(180 24 24)" />
       </Svg>
     </View>
   </Pressable>;

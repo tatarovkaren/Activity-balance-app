@@ -6,7 +6,7 @@ import { UnusualDayField } from '../ui/UnusualDayField';
 import { DayCuratorShortcut } from '../ui/DayCuratorShortcut';
 import { CoachReplyBanner, CoachReplyPanel } from '../ui/CoachReplies';
 import React, { useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, View, useWindowDimensions } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import { dayDiff, parseISO, shiftDate, todayISO, ageAt, type ISODate } from '../core/dates';
 import { bodyFatNorm, carriedMeasure, extraMeasureKeys, measureHint, missingFatFields, navyBodyFat, nextMeasureDate } from '../core/body';
 import { kcalMismatch, macroKcal } from '../core/energy';
@@ -18,8 +18,7 @@ import { useTextScale, useTheme } from '../ui/theme';
 import { foodName, useI18n } from '../i18n';
 import { FOOD_BY_ID } from '../core/photo/foods';
 import { CATALOG_PROVIDER } from '../core/photo/custom';
-import { downloadBlob, svgToPng } from '../ui/files';
-import { reportSvg } from '../ui/reportsvg';
+import { ReportImageAction } from '../ui/ReportImageAction';
 import { dayPlan, fatTone, type Tone } from '../core/targets';
 import { toneColor } from '../ui/targets';
 import { ProposalCards } from './Goal';
@@ -82,7 +81,6 @@ export function DayScreen({
   const mode = plan.kind === 'none' ? undefined : plan.setting.mode;
   const [confirmClear, setConfirmClear] = useState(false);
   const report = useDayReportAction(sel, plan);
-  const [reportMsg, setReportMsg] = useState<{ date: ISODate; text: string; ok: boolean }>();
   const nutritionTop = useRef(0);
   const { topAnchor, nutritionAnchor, open: openFoodMenu, dialog: foodDialog } = useDayFoodDialog();
   const [foodEdit, setFoodEdit] = useState<ISODate>();
@@ -163,26 +161,19 @@ export function DayScreen({
   const age = ageAt(profile.birthDate, sel);
   const norm = age != null ? bodyFatNorm(profile.sex, age) : null;
 
-  const r = d.adaptive;
-
-  const makeReport = async () => {
-    if (Platform.OS !== 'web') return;
-    const rep = reportSvg(L, { date: sel, name: profile.name || D.report.clientFallback, profile, e, energy: en, adaptive: r, prevWeight: prevW, plan, score, days, colorblind: profile.palette === 'colorblind' });
-    const b = await svgToPng(rep.svg, rep.w, rep.h).catch(() => null);
-    if (b) downloadBlob(`${tx.report.file}-${sel}.png`, b);
-    else setReportMsg({ date: sel, text: compact.pngError, ok: false });
-  };
+  const reportImageInput = () => ({
+    date: sel, name: profile.name || D.report.clientFallback, profile, e, energy: en, adaptive: d.adaptive,
+    prevWeight: prevW, plan, score, days, colorblind: profile.palette === 'colorblind',
+  });
 
   const closeDay = () => set({ closedAt: reportTimestamp() });
   const reportButtons = (
     <Row gap={8} style={{ marginTop: adv ? 8 : 0, marginBottom: 6, alignItems: 'stretch' }}>
       {report.button("sendReport")}
-      {Platform.OS === 'web' ? <View style={{ flex: 1, minWidth: 0 }}>
-        <Btn small title={D.report.image} onPress={() => makeReport()} testID="downloadReport" style={{ flex: 1, minHeight: 44 }} />
-      </View> : null}
+      <ReportImageAction key={sel} testID="downloadReport" input={reportImageInput} />
     </Row>
   );
-  const reportNotice = <>{reportMsg?.date === sel ? <Note color={t.red}>{reportMsg.text}</Note> : null}{report.status}{report.dialog}</>;
+  const reportNotice = <>{report.status}{report.dialog}</>;
   const foodFields = (
     <>
       <NumField big={!adv} label={D.food.kcal} value={kcalShown} onChange={(v) => set({ kcal: v == null ? undefined : Math.round(v), kcalManual: v != null })} placeholder="0" autoFocus={adv} testID="kcal" />

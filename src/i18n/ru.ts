@@ -1397,6 +1397,19 @@ export const ru = {
 
   /** Отчёт дня картинкой (для куратора). */
   report: {
+    imageFormat: {
+      button: 'Отчёт картинкой',
+      detailed: 'Подробный',
+      detailedTitle: 'Подробный отчёт за день',
+      detailedHint: 'Полный отчёт с целями, замерами и комментарием.',
+      social: 'Для соцсетей',
+      socialTitle: 'Итоги дня',
+      socialHint: 'Квадратная картинка без имени и комментария.',
+      goal: (value: string) => `цель ${value}`,
+      proteins: 'Белки',
+      cardio: 'Кардио',
+      workouts: (n: number) => `Тренировок: ${n}`,
+    },
     header: (name: string) => `ОТЧЁТ ДНЯ · ${name}`,
     weight: 'Вес',
     steps: 'Шаги',
