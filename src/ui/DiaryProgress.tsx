@@ -30,7 +30,8 @@ export function DiaryProgress({ date, onRoute, advanced = false }: { date: ISODa
     ? { charts: 'Посмотреть графики', weight: 'Открыть вес', food: 'Открыть питание', profile: 'Открыть профиль' }
     : { charts: 'View charts', weight: 'Open weight', food: 'Open food', profile: 'Open Profile' };
   const range = (from: ISODate, to: ISODate) => f.dmy(from) + ' – ' + f.dmy(to);
-  return <View testID="diaryProgress"><Card title={ru ? 'Прогресс и рекомендации' : 'Progress & recommendations'} style={{ marginTop: 6 }}>
+  return <View testID="diaryProgress"><Card title={ru ? 'Прогресс и рекомендации' : 'Progress & recommendations'} titleAction={<T size={11} bold testID="diaryProgressDemo" style={{ borderWidth: 1, borderColor: '#8A9CAD', borderRadius: 6, paddingHorizontal: 6 }}>{ru ? 'Демо' : 'Demo'}</T>}
+    style={{ marginTop: 6 }}>
     {trendText ? <T size={13} bold testID="diaryProgressTrend">{trendText}</T> : null}
     <T muted size={13} testID="diaryProgressObservation">{copy.text}</T>
     {copy.route ? <Btn kind="link" small title={routeLabel[copy.route]} testID="diaryProgressRoute" onPress={() => {
