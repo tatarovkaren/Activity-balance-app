@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.69.4',
+    ru: ['В Light и Advanced у значка связи снова объёмные залитые стрелки прежней формы, только чуть уже.'],
+    en: ['The connection badge in Light and Advanced brings back the original filled arrows, now slightly narrower.'],
+  },
+  {
     v: '0.69.3',
     ru: [
       'В Light и Advanced кнопка «Отчёт картинкой» предлагает подробный PNG или квадратный отчёт для соцсетей без имени и комментария. Оба в тёмной палитре с логотипом Activity Balance.',
