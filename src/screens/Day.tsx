@@ -2,6 +2,7 @@ import { DiaryDayHeader } from '../ui/DiaryDayHeader';
 import { DayStepsField, DayVitalField } from '../ui/DayVitalField';
 import { useDayReportAction } from '../ui/DayReportAction';
 import { WellbeingScale } from '../ui/WellbeingScale';
+import { UnusualDayField } from '../ui/UnusualDayField';
 import { DayCuratorShortcut } from '../ui/DayCuratorShortcut';
 import { CoachReplyBanner, CoachReplyPanel } from '../ui/CoachReplies';
 import React, { useMemo, useRef, useState } from 'react';
@@ -9,10 +10,10 @@ import { Platform, Pressable, View, useWindowDimensions } from 'react-native';
 import { dayDiff, parseISO, shiftDate, todayISO, ageAt, type ISODate } from '../core/dates';
 import { bodyFatNorm, carriedMeasure, extraMeasureKeys, measureHint, missingFatFields, navyBodyFat, nextMeasureDate } from '../core/body';
 import { kcalMismatch, macroKcal } from '../core/energy';
-import { ANOMALY_REASONS, MEAL_SLOTS, type AnomalyReason } from '../core/types';
+import { MEAL_SLOTS } from '../core/types';
 import { useStore } from '../data/store';
 import { useDerived } from '../data/derived';
-import { Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, TextField, Fields } from '../ui/kit';
+import { Btn, Card, Divider, Gap, Note, NumField, Row, T, TextField, Fields } from '../ui/kit';
 import { useTextScale, useTheme } from '../ui/theme';
 import { foodName, useI18n } from '../i18n';
 import { FOOD_BY_ID } from '../core/photo/foods';
@@ -163,10 +164,6 @@ export function DayScreen({
   const norm = age != null ? bodyFatNorm(profile.sex, age) : null;
 
   const r = d.adaptive;
-  const anomalyOptions: { v: AnomalyReason | 'none'; label: string }[] = [
-    { v: 'none', label: tx.common.no },
-    ...ANOMALY_REASONS.filter((k) => k !== 'cycle' || profile.sex === 'female').map((k) => ({ v: k, label: tx.common.reason[k] })),
-  ];
 
   const makeReport = async () => {
     if (Platform.OS !== 'web') return;
@@ -475,19 +472,7 @@ export function DayScreen({
         <MotionDisclosure open={!adv || commentEdit === sel}>
           {adv ? <TextField multiline value={e.comment} onChange={(v) => set({ comment: v })} placeholder={D.comment.placeholder} testID="comment" /> : null}
         <Gap h={10} />
-        <T muted size={12}>{D.comment.unusual}</T>
-        <Seg
-          testID="anomaly"
-          color={t.violet}
-          options={anomalyOptions}
-          value={e.anomaly || 'none'}
-          onChange={(v) => set({ anomaly: v === 'none' ? undefined : v })}
-        />
-        <Gap h={4} />
-        <T muted size={12}>{D.comment.unusualNote}</T>
-        {profile.sex === 'female' && e.anomaly === 'cycle' ? (
-          <Note color={t.violet}>{D.comment.cycleNote}</Note>
-        ) : null}
+        <UnusualDayField sex={profile.sex} value={e.anomaly} onChange={anomaly => set({ anomaly })} />
         </MotionDisclosure>
       </Card>
 

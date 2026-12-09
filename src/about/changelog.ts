@@ -9,6 +9,17 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.69.2',
+    ru: [
+      'Если синхронизация не удалась, откройте значок связи и нажмите «Повторить синхронизацию». Перезагружать приложение не нужно.',
+      'В Light отметку «Необычный день» можно выбрать в окне «Самочувствие», как в Advanced.',
+    ],
+    en: [
+      'If sync fails, tap the connection icon, then Retry sync. No need to reload the app.',
+      'In Light, you can now mark an unusual day in Wellbeing, just as in Advanced.',
+    ],
+  },
+  {
     v: '0.69.1',
     ru: ['В Light и Advanced текст на фиолетовой кнопке «Отчёт куратору» красный до отправки и зелёный после подтверждения за выбранный день.'],
     en: ['In Light and Advanced, the purple Report to coach button has red text before sending and green text once the selected day’s report is confirmed.'],

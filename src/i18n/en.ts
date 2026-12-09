@@ -75,7 +75,9 @@ export const en: Dict = {
 
   update: { text: 'A new version of the app is available', btn: 'Update' },
   connection: {
-    dismissHint: 'Tap anywhere to close',
+    dismissHint: 'Tap the text or outside the popup to close',
+    retrySync: 'Retry sync',
+    retrying: 'Syncing…',
     connected: 'Server connected',
     offline: 'Server unavailable',
     checking: 'Checking connection',

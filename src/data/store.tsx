@@ -171,7 +171,7 @@ interface StoreApi {
   retryLocalSave: () => void;
   loadingCloud: boolean;
   leaving: boolean;
-  retryCloud: () => void;
+  retryCloud: () => Promise<void>;
   /** Действующий тариф: на ведении у куратора — Премиум, иначе выбранный в профиле. */
   plan: Plan;
   setDay: (date: ISODate, patch: Partial<DayEntry> | ((entry: DayEntry) => Partial<DayEntry>)) => void;
@@ -611,14 +611,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     };
   }, [ready, session.mode, session.userId, session.role]);
 
+  // Queued edits are sent first. On an unhydrated session, pull merges
+  // the server snapshot with pending local days and then schedules their upload.
+  const resumeCloud = useCallback(async () => {
+    if (signingOut.current) return;
+    if (cloudHydrated.current && (pendingDays.current.size || pendingProfile.current)) await pushNow();
+    else await pull();
+  }, [pull, pushNow]);
+
   // уход со страницы — отправить немедленно; возврат без изменений — подтянуть облако
   useEffect(() => {
     if (session.mode !== 'cloud') return;
-    const resume = () => {
-      if (signingOut.current) return;
-      if (cloudHydrated.current && (pendingDays.current.size || pendingProfile.current)) void pushNow();
-      else void pull();
-    };
+    const resume = () => { void resumeCloud(); };
     const sub = AppState.addEventListener('change', (st) => {
       if (signingOut.current) return;
       if (st !== 'active') void pushNow();
@@ -638,7 +642,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       sub.remove();
       off();
     };
-  }, [session.mode, pushNow, pull]);
+  }, [session.mode, pushNow, resumeCloud]);
 
   // ---- действия ----
   const touchDays = (dates: ISODate[]) => {
@@ -674,8 +678,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     retryLocalSave: () => { if (session.mode !== 'none') void writeCache(dataRef.current, scope, readPending()); },
     loadingCloud: session.mode === 'cloud' && loadingCloud,
     leaving,
-    retryCloud: () => {
-      if (ready) void pull();
+    retryCloud: async () => {
+      if (ready) await resumeCloud();
       else {
         setSync({ kind: 'busy', code: 'connecting' });
         setBootRetry((attempt) => attempt + 1);

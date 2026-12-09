@@ -52,8 +52,8 @@ export function DiaryModeHeading({ mode, tight = false }: { mode: 'chill' | 'adv
         closing={connection.closing}
         requestClose={() => setConnection(current => current && { ...current, closing: true })}
         onClosed={() => setConnection(undefined)}
-        testID="cloudConnectionDialog" placement="below-anchor" dismissOnBackdrop dismissContentHint={tx.connection.dismissHint}>
-        <CloudConnectionDetail />
+        testID="cloudConnectionDialog" placement="below-anchor" dismissOnBackdrop>
+        <CloudConnectionDetail onDismiss={() => setConnection(current => current && { ...current, closing: true })} />
       </AnchoredDataDialog> : null}
     </View>
   );
