@@ -67,18 +67,17 @@ const glassNav = `
   }
 `;
 
-function Shell() {
+function Shell({ fatSecretCallback, clearPendingFatSecret }: {
+  fatSecretCallback: ReturnType<typeof readFatSecretCallback>;
+  clearPendingFatSecret: () => void;
+}) {
   const { ready, session, data, sync, loadingCloud, retryCloud, localSaveFailed, retryLocalSave, leaving, logout, setRole } = useStore();
   const t = useTheme();
   const fs = useFs();
   const { tx } = useI18n();
-  const [fatSecretCallback, setFatSecretCallback] = useState(readFatSecretCallback);
   const [fatSecretDate, setFatSecretDate] = useState(() => fatSecretCallback?.date);
   const [fatSecretReturn, setFatSecretReturn] = useState<'day' | 'food' | 'profile'>(() => fatSecretCallback?.source ?? (fatSecretCallback?.date ? 'day' : 'food'));
   const [tab, setTab] = useState<Tab>(() => fatSecretCallback ? 'fatsecret' : 'day');
-  useEffect(() => {
-    if (fatSecretCallback) clearFatSecretCallback();
-  }, [fatSecretCallback]);
   const [sel, setSel] = useState<ISODate>(() => fatSecretCallback?.date ?? todayISO());
   const [foodMeal, setFoodMeal] = useState<MealSlot | null>(null);
   const [photoEntry, setPhotoEntry] = useState<{ from: 'day' } | { from: 'food'; meal: MealSlot }>({ from: 'day' });
@@ -142,7 +141,7 @@ function Shell() {
     if (session.role === 'curator') { setRole('client'); setTab('day'); return; }
     if (tab === 'foodPhoto') { setTab(photoEntry.from); return; }
     if (tab === 'food' && foodMeal) { setFoodMeal(null); return; }
-    if (tab === 'fatsecret') { setFatSecretCallback(null); setTab(fatSecretReturn); return; }
+    if (tab === 'fatsecret') { clearPendingFatSecret(); setTab(fatSecretReturn); return; }
     if (tab === 'hand' || tab === 'help' || tab === 'wiki') { setTab('profile'); return; }
     setTab('day');
   });
@@ -259,9 +258,9 @@ function Shell() {
             ) : null}
             {tab === 'food' && !foodMeal ? <FoodDiary date={sel} setDate={setSel} onClose={() => setTab('day')} onAdd={setFoodMeal} onFatSecret={hasFatSecret ? () => openFatSecret() : undefined} /> : null}
             {tab === 'fatsecret' && hasFatSecret ? <FatSecretManual key={session.userId} callback={fatSecretCallback} date={fatSecretDate}
-              connectionOnly={fatSecretReturn === 'profile'}
+              connectionOnly={fatSecretReturn === 'profile'} onCallbackHandled={clearPendingFatSecret}
               backLabel={fatSecretReturn === 'profile' ? tx.tabs.profile : undefined}
-              onClose={() => { setFatSecretCallback(null); setTab(fatSecretReturn); }} /> : null}
+              onClose={() => { clearPendingFatSecret(); setTab(fatSecretReturn); }} /> : null}
             {tab === 'fact' ? <FactScreen sel={sel} setSel={setSel} /> : null}
             {tab === 'charts' ? <ChartsScreen sel={sel} /> : null}
             {tab === 'foodPhoto' ? (
@@ -317,13 +316,19 @@ function Shell() {
 
 function Themed() {
   const { data, session } = useStore();
+  // Cloud-session restoration remounts the keyed reply scope and Shell.
+  // Keep the one-use return in memory above that boundary, never in browser storage.
+  const [fatSecretCallback, setFatSecretCallback] = useState(readFatSecretCallback);
+  useEffect(() => {
+    if (fatSecretCallback) clearFatSecretCallback();
+  }, [fatSecretCallback]);
   return (
     <I18nProvider pref={data.profile.lang}>
       <ThemeProvider pref={data.profile.theme} palette={data.profile.palette}>
         <TextSizeProvider size={data.profile.textSize}>
           <CloudConnectionProvider>
             <CoachReplyScope key={session.mode + ':' + session.userId}>
-              <AppBackProvider><Shell /></AppBackProvider>
+              <AppBackProvider><Shell fatSecretCallback={fatSecretCallback} clearPendingFatSecret={() => setFatSecretCallback(null)} /></AppBackProvider>
             </CoachReplyScope>
           </CloudConnectionProvider>
         </TextSizeProvider>
