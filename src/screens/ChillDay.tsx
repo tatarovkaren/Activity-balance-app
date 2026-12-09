@@ -6,7 +6,7 @@ import { CoachReplyPanel } from '../ui/CoachReplies';
 // При отмене ничего не записываем. Не создаём отдельный источник данных.
 import React, { useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { shiftDate, type ISODate } from '../core/dates';
+import { shiftDate, todayISO, type ISODate } from '../core/dates';
 import type { DayEntry } from '../core/types';
 import { parseDayVital, type DayVital } from '../core/day-vitals';
 import { kcalMismatch, macroKcal } from '../core/energy';
@@ -30,18 +30,20 @@ import { AnchoredDataDialog, measureDialogAnchor } from '../ui/AnchoredDataDialo
 import { DiaryDayHeader } from '../ui/DiaryDayHeader';
 import { leaveWithConfirmation } from '../ui/AppBack';
 import { DiaryProgress } from '../ui/DiaryProgress';
+import { canShowLightProgress } from '../core/lightProgress';
 
 type Section = 'weight' | 'food' | 'activity' | 'feeling';
 type DataSection = Exclude<Section, 'food'>;
 type Draft = Pick<DayEntry, 'weight' | 'steps' | 'wellbeing' | 'comment' | 'anomaly' | 'neck' | 'waist' | 'hips' | 'chest' | 'biceps'>;
 
-export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, openCharts, scrollToReply }: {
+export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, openCharts, openProfile, scrollToReply }: {
   sel: ISODate;
   setSel: (day: ISODate) => void;
   openFood: () => void;
   openPhoto: () => void;
   openFatSecret?: () => void;
   openCharts?: () => void;
+  openProfile: () => void;
   scrollToReply?: (y: number) => void;
 }) {
   const t = useTheme();
@@ -139,9 +141,13 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
   return (
     <View testID="chillDay">
       <DiaryDayHeader mode="chill" date={sel} onPick={setSel} />
-      <DiaryProgress date={sel} />
+      <DiaryProgress date={sel} onRoute={route => {
+        if (route === 'charts') openCharts?.();
+        else if (route === 'profile') openProfile();
+        else void open(route);
+      }} />
       <DiaryCharts sel={sel} profile={profile} days={days} keep={keep} advanced compact bodyTrend free={storePlan === 'free'}
-        bodyTrendFooter={profile.goalWeightKg != null ? <T muted size={12} style={{marginTop:6}}>{goalText(L,
+        bodyTrendFooter={profile.goalWeightKg != null && canShowLightProgress(profile, todayISO()) ? <T muted size={12} style={{marginTop:6}}>{goalText(L,
           goalForecast(derived.adaptive, sel, profile.goalWeightKg, e.weight ?? derived.weight))}</T> : null} />
       {foodDialog ? <DayFoodDialog {...foodDialog} date={sel} setDate={setSel} openFood={openFood} openPhoto={openPhoto} openFatSecret={openFatSecret} /> : null}
       <Gap h={8} />

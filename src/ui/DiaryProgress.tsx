@@ -1,47 +1,73 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { activeGoal } from '../core/targets';
-import { analyze, ADVICE } from '../core/advice';
-import { dayKcal } from '../core/energy';
-import { shiftDate, type ISODate } from '../core/dates';
+import { todayISO, type ISODate } from '../core/dates';
+import { lightProgress, lightProgressCopy, type ProgressRoute } from '../core/lightProgress';
 import { useStore } from '../data/store';
 import { useI18n } from '../i18n';
-import { actionText, adviceText } from '../screens/Advice';
-import { Card, T } from './kit';
+import { Btn, Card, Gap, T } from './kit';
+import { DisclosureTrigger } from './DayDisclosure';
+import { MotionDisclosure } from './motion';
 
-export function DiaryProgress({date}: {date: ISODate}) {
-  const L = useI18n();
-  const ru = L.lang === 'ru';
-  const {data:{profile, days, keep, curator}} = useStore();
-  const result = useMemo(() => {
-    const goal = activeGoal(profile.goals, date);
-    const dates = Array.from({length: ADVICE.WINDOW}, (_, i) => shiftDate(date, i - ADVICE.WINDOW + 1));
-    const weights = dates.map(d => days[d]?.anomaly ? undefined : days[d]?.weight).filter((v): v is number => !!v);
-    const kcalDays = dates.filter(d => !days[d]?.anomaly && (dayKcal(days[d]) ?? 0) > 0).length;
-    const observation = weights.length >= ADVICE.MIN_WEIGHINGS && kcalDays >= ADVICE.MIN_KCAL_DAYS
-      ? L.f.signed(weights[weights.length - 1] - weights[0], 2) : null;
-    return {goal, observation, kcalDays, weights: weights.length,
-      advice: goal && !curator && observation !== null ? analyze(profile, days, keep, goal, date) : null};
-  }, [date, profile, days, keep, curator, L.f]);
-  const {goal, observation, advice, weights, kcalDays} = result;
-  const title = ru ? 'Прогресс и рекомендации' : 'Progress & recommendations';
-  const needWeight = weights < ADVICE.MIN_WEIGHINGS;
-  const needFood = kcalDays < ADVICE.MIN_KCAL_DAYS;
-  const hint = !goal
-    ? (ru ? 'Укажи цель в профиле, чтобы появились рекомендации.' : 'Set a goal in Profile to see recommendations.')
-    : observation === null
-      ? ru ? `Для тренда не хватает: ${[needWeight && 'замеров веса', needFood && 'дней с питанием'].filter(Boolean).join(' и ')}.`
-        : `To see a trend, log more ${[needWeight && 'weigh-ins', needFood && 'days of food'].filter(Boolean).join(' and ')}.`
-      : null;
-  const recommendation = advice && advice.reason !== 'lowData' ? adviceText(L, advice) : null;
-  const next = advice && 'actions' in advice ? advice.actions?.[0] : undefined;
-  return <View testID="diaryProgress"><Card title={title} style={{marginTop:6}}> 
-    {hint ? <T muted size={13}>{hint}</T> : <>
-      <T size={13} bold>{ru ? 'Изменение веса за 4 недели: ' : 'Weight change over 4 weeks: '}{observation} {L.tx.common.kg}</T>
-      <T muted size={13}>{curator
-        ? (ru ? 'Обсуди баланс питания и активности с куратором.' : 'Review your nutrition and activity balance with your coach.')
-        : recommendation?.text ?? (ru ? 'Продолжай отмечать питание и активность; планка не меняется по одному дню.' : 'Keep logging meals and activity; targets do not change after a single day.')}</T>
-      {next ? <T size={13}>{actionText(L, next)}</T> : null}
-    </>}
+export function DiaryProgress({ date, onRoute, advanced = false }: { date: ISODate; onRoute: (route: ProgressRoute) => void; advanced?: boolean }) {
+  const { lang, f } = useI18n();
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const ru = lang === 'ru';
+  const { data: { profile, days, keep, curator } } = useStore();
+  const today = todayISO();
+  const { trend, status, evidence } = useMemo(() => lightProgress(profile, days, keep, date, today, !!curator),
+    [date, today, profile, days, keep, curator]);
+  const copy = lightProgressCopy[lang][status];
+  const trendText = trend ? (ru ? {
+    down: 'За 28 дней: тенденция к снижению веса',
+    up: 'За 28 дней: тенденция к росту веса',
+    steady: 'За 28 дней: без заметного изменения веса',
+  } : {
+    down: '28-day trend: weight trending down',
+    up: '28-day trend: weight trending up',
+    steady: '28-day trend: no clear change in weight',
+  })[trend] : null;
+  const routeLabel = ru
+    ? { charts: 'Посмотреть графики', weight: 'Открыть вес', food: 'Открыть питание', profile: 'Открыть профиль' }
+    : { charts: 'View charts', weight: 'Open weight', food: 'Open food', profile: 'Open Profile' };
+  const range = (from: ISODate, to: ISODate) => f.dmy(from) + ' – ' + f.dmy(to);
+  return <View testID="diaryProgress"><Card title={ru ? 'Прогресс и рекомендации' : 'Progress & recommendations'} titleAction={<T size={11} bold testID="diaryProgressDemo" style={{ borderWidth: 1, borderColor: '#8A9CAD', borderRadius: 6, paddingHorizontal: 6 }}>{ru ? 'Демо' : 'Demo'}</T>}
+    style={{ marginTop: 6 }}>
+    {trendText ? <T size={13} bold testID="diaryProgressTrend">{trendText}</T> : null}
+    <T muted size={13} testID="diaryProgressObservation">{copy.text}</T>
+    {copy.route ? <Btn kind="link" small title={routeLabel[copy.route]} testID="diaryProgressRoute" onPress={() => {
+      if (copy.route) onRoute(copy.route);
+    }} /> : null}
+    {advanced && evidence ? <>
+      <DisclosureTrigger title={ru ? 'На чём основана сводка' : 'Data behind this summary'}
+        open={detailsOpen} onPress={() => setDetailsOpen(open => !open)} testID="diaryProgressEvidenceToggle" />
+      <MotionDisclosure open={detailsOpen}>
+        <View testID="diaryProgressEvidence" style={{ gap: 4, paddingBottom: 6 }}>
+          <T size={12} bold>{ru ? 'Окно наблюдения: ' : 'Observation window: '}
+            {range(evidence.observation.from, evidence.observation.to)}</T>
+          <T muted size={12}>{ru
+            ? 'Дней с замером веса: ' + f.int(evidence.observation.weights) + ' · Дней с записями о питании: ' + f.int(evidence.observation.foodDays)
+            : 'Days with a weigh-in: ' + f.int(evidence.observation.weights) + ' · Days with food records: ' + f.int(evidence.observation.foodDays)}</T>
+          {evidence.comparison ? <>
+            <T size={12} bold>{ru ? 'Окно недельной сверки: ' : 'Weekly comparison window: '}
+              {range(evidence.comparison.from, evidence.comparison.to)}</T>
+            <T muted size={12}>{ru
+              ? 'Дней с замером веса: ' + f.int(evidence.comparison.weights) + ' · Дней с записями о питании: ' + f.int(evidence.comparison.foodDays)
+              : 'Days with a weigh-in: ' + f.int(evidence.comparison.weights) + ' · Days with food records: ' + f.int(evidence.comparison.foodDays)}</T>
+          </> : null}
+          {evidence.stepCoverage ? <T muted size={12}>{ru
+            ? 'Дней с шагами: ' + f.int(evidence.stepCoverage.recent) + '/7 за последние 7 завершённых дней, '
+              + f.int(evidence.stepCoverage.previous) + '/7 за предшествующие 7 дней.'
+            : 'Days with steps: ' + f.int(evidence.stepCoverage.recent) + '/7 in the latest seven completed days, '
+              + f.int(evidence.stepCoverage.previous) + '/7 in the seven days before that.'}</T> : null}
+          <T muted size={12}>{ru
+            ? 'Наличие записи не означает, что день заполнен полностью. Пропуски не считаются нулём; необычные дни могут быть исключены.'
+            : 'An entry does not mean the day was fully logged. Missing entries are not treated as zero; unusual days may be excluded.'}</T>
+        </View>
+      </MotionDisclosure>
+    </> : null}
+    <Gap h={4} />
+    <T muted size={12} testID="diaryProgressDisclaimer">{ru
+      ? 'Сводка по записям. Не медицинская рекомендация.'
+      : 'Summary of entries. Not medical advice.'}</T>
   </Card></View>;
 }

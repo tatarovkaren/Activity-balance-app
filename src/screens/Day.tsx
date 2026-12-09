@@ -30,7 +30,7 @@ import { dayPart, greetName } from '../core/greeting';
 import { useBackupExport } from '../ui/backup';
 import { DAY_CLOSE_HOUR, dayClosed, scoreDay, type DayScore } from '../core/dayscore';
 import { DayLabel, metricText, scoreColor, ScoreRow } from '../ui/score';
-import { AdviceCard } from './Advice';
+import { DiaryProgress } from '../ui/DiaryProgress';
 import { WeekStrip, WeekCount } from '../ui/week';
 import { weekWorkouts } from '../core/workouts';
 import { workoutSessionPatch, workoutSessions } from '../core/workout-sessions';
@@ -49,6 +49,8 @@ export function DayScreen({
   openFatSecret,
   scrollToNutrition,
   scrollToReply,
+  openCharts,
+  openProfile,
 }: {
   sel: ISODate;
   setSel: (d: ISODate) => void;
@@ -57,6 +59,8 @@ export function DayScreen({
   openFatSecret?: () => void;
   scrollToReply?: (y: number) => void;
   scrollToNutrition?: (y: number) => void;
+  openCharts: () => void;
+  openProfile: () => void;
 }) {
   const t = useTheme();
   const L = useI18n();
@@ -82,6 +86,7 @@ export function DayScreen({
   const [confirmClear, setConfirmClear] = useState(false);
   const report = useDayReportAction(sel, plan);
   const nutritionTop = useRef(0);
+  const vitalsTop = useRef(0);
   const { topAnchor, nutritionAnchor, open: openFoodMenu, dialog: foodDialog } = useDayFoodDialog();
   const [foodEdit, setFoodEdit] = useState<ISODate>();
   const [measureEdit, setMeasureEdit] = useState<ISODate>();
@@ -253,9 +258,11 @@ export function DayScreen({
       ) : null}
 
       <ProposalCards />
-      {!adv && sel === today ? <AdviceCard /> : null}
 
-      <View testID="dayVitalCards" onLayout={adv ? (e) => setVitalsWidth(e.nativeEvent.layout.width) : undefined}
+      <View testID="dayVitalCards" onLayout={adv ? (event) => {
+          vitalsTop.current = event.nativeEvent.layout.y;
+          setVitalsWidth(event.nativeEvent.layout.width);
+        } : undefined}
         style={{ flexDirection: 'row', gap: adv ? 8 : 12, flexWrap: adv ? 'nowrap' : 'wrap' }}>
         {/* Вес */}
         <Card title={compactVitals ? weightLabel : D.weight.title} accent={t.blue} style={vitalCardStyle}>
@@ -282,6 +289,13 @@ export function DayScreen({
 
       {adv ? <DiaryCharts sel={sel} profile={profile} days={days} keep={keep}
         advanced compact bodyTrend weightEmptyHint={weighHint} free={storePlan === 'free'} /> : null}
+
+      {adv ? <DiaryProgress advanced date={sel} onRoute={route => {
+        if (route === 'charts') openCharts();
+        else if (route === 'profile') openProfile();
+        else if (route === 'food') scrollToNutrition?.(nutritionTop.current);
+        else scrollToNutrition?.(vitalsTop.current);
+      }} /> : null}
 
       {/* КБЖУ */}
       <View onLayout={evt => { nutritionTop.current = evt.nativeEvent.layout.y; }}>
@@ -381,8 +395,6 @@ export function DayScreen({
         <Gap h={10} />
         <WorkoutFields key={adv ? sel : undefined} compact={adv} entry={e} onChange={(update) => setDay(sel, (day) => workoutSessionPatch(update(workoutSessions(day)), day))} advanced={adv} pace={d.pace} />
       </Card>
-
-      {adv && sel === today ? <AdviceCard /> : null}
 
       {/* Замеры */}
       <Card title={D.body.title(tx.common.freq[profile.measureFreq])} accent={t.teal}>
