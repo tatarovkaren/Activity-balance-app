@@ -1,5 +1,5 @@
 import { useRef, useState, type ElementRef } from 'react';
-import { Pressable, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 import { CloudConnectionButton, CloudConnectionDetail } from './CloudConnection';
 import { useStore } from '../data/store';
 import { useI18n } from '../i18n';
@@ -28,7 +28,11 @@ export function DiaryModeHeading({ mode, tight = false }: { mode: 'chill' | 'adv
   return (
     <View style={{flexShrink:1,minWidth:0}}>
       <Row gap={tight ? 3 : 7} style={{ flexWrap:'nowrap', minWidth:0 }}>
-        <T bold size={tight ? 13 : 16} numberOfLines={1} style={{flexShrink:1,minWidth:0}}>Activity Balance</T>
+        <Row gap={tight ? 3 : 5} style={{ flexShrink: 1, minWidth: 0, flexWrap: 'nowrap' }}>
+          <Image source={require('../../assets/favicon.png')} accessible={false} testID="diaryBrandMark"
+            style={{ width: tight ? 14 : 18, height: tight ? 14 : 18, borderRadius: 3, flexShrink: 0 }} />
+          <T bold size={tight ? 13 : 16} numberOfLines={1} style={{ flexShrink: 1, minWidth: 0 }}>Activity Balance</T>
+        </Row>
         <Row gap={2} style={{ flexWrap: 'nowrap', flexShrink:0 }}>
           <Pressable
             accessibilityRole="button"
