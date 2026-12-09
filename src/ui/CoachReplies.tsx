@@ -3,7 +3,7 @@ import { Platform, Pressable, View } from 'react-native';
 import { todayISO, type ISODate } from '../core/dates';
 import { load, save } from '../data/storage';
 import { useStore } from '../data/store';
-import { seenReplyIds, unreadReplyGroups } from '../data/coachReplyInbox';
+import { coachReplyInbox, seenReplyIds } from '../data/coachReplyInbox';
 import { clientCommentRepliesFor, coachCommentReplyAvailable, sendClientCommentReply, type DayComment } from '../data/cloud';
 import { COMMENT_REPLY_MAX, DEMO_REPLY_KEY, demoCoachComments, type ClientCommentReply } from '../core/coachConversation';
 import { useAppBackAction } from './AppBack';
@@ -16,7 +16,7 @@ import { AnchoredDataDialog, measureDialogAnchor } from './AnchoredDataDialog';
 const NONE: DayComment[] = [];
 const Ctx = createContext<{
   replies: readonly DayComment[];
-  groups: ReturnType<typeof unreadReplyGroups>;
+  inbox?: ReturnType<typeof coachReplyInbox>;
   target?: ISODate;
   selectTarget: (date: ISODate) => void;
   clearTarget: () => void;
@@ -40,7 +40,7 @@ export function CoachReplyScope({ children }: { children: React.ReactNode }) {
   const setDraft = (id: string, value: string) => setDrafts((current) => ({ ...current, [id]: value }));
   const canReply = session.mode === 'demo' || (session.mode === 'cloud' && coachCommentReplyAvailable());
   const replies = session.mode === 'demo' ? demo : session.mode === 'cloud' ? data.curatorComments ?? NONE : NONE;
-  const groups = useMemo(() => seen ? unreadReplyGroups(replies, seen) : [], [replies, seen]);
+  const inbox = useMemo(() => seen ? coachReplyInbox(replies, seen) : undefined, [replies, seen]);
 
   useEffect(() => {
     let active = true;
@@ -63,7 +63,7 @@ export function CoachReplyScope({ children }: { children: React.ReactNode }) {
     void save(key, [...next]);
     return true;
   }, [key]);
-  return <Ctx.Provider value={{ replies, groups, target, selectTarget: setTarget, clearTarget: () => setTarget(undefined), markRead, canReply, demoMode: session.mode === 'demo', drafts, setDraft }}>
+  return <Ctx.Provider value={{ replies, inbox, target, selectTarget: setTarget, clearTarget: () => setTarget(undefined), markRead, canReply, demoMode: session.mode === 'demo', drafts, setDraft }}>
     {children}
   </Ctx.Provider>;
 }
@@ -85,16 +85,16 @@ export function CoachReplyBanner({compact=false}: {compact?:boolean}) {
   const banner = useRef<React.ElementRef<typeof View>>(null);
   const launching = useRef(false);
   const measureBanner = () => measureDialogAnchor(banner.current);
-  const groups = ctx?.groups ?? [];
+  const groups = ctx?.inbox?.unread ?? [];
+  const dates = ctx?.inbox?.dates ?? [];
   const count = groups.reduce((sum, x) => sum + x.count, 0);
   const header = count === 1 ? copy.single(f.dmy(groups[0].date)) : copy.title;
 
   return <>
-    {count > 0 ? <View ref={banner} collapsable={false} style={{ borderWidth: 1, borderRadius: compact ? 12 : 15, ...(compact ? {flexBasis:0,flexGrow:1,minWidth:0,marginTop:4} : {marginBottom:12}), ...coachSwitchColors(t.dark) }}>
+    {dates.length > 0 ? <View ref={banner} collapsable={false} style={{ borderWidth: 1, borderRadius: compact ? 12 : 15, ...(compact ? {flexBasis:0,flexGrow:1,minWidth:0,marginTop:4} : {marginBottom:12}), ...coachSwitchColors(t.dark) }}>
       <Pressable testID="coachReplyBanner" accessibilityRole="button"
-        accessibilityLabel={header + ', ' + copy.unread(f.int(count))}
+        accessibilityLabel={count > 0 ? header + ', ' + copy.unread(f.int(count)) : header}
         onPress={() => {
-          const dates = groups.map(g => g.date);
           if (!dates.length || opened || launching.current) return;
           launching.current = true;
           void measureBanner().then(anchor => {
@@ -105,9 +105,9 @@ export function CoachReplyBanner({compact=false}: {compact?:boolean}) {
         style={{ flex:compact ? 1 : undefined, minHeight:compact ? 36 : 48, flexDirection:'row', alignItems:'center', paddingHorizontal:compact ? 6 : 10, paddingVertical:compact ? 4 : 8, gap:compact ? 4 : 8 }}>
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><T size={compact ? 13 : 17} color={t.text}>💬</T></View>
         <T bold size={compact ? 12 : 14} style={{ flex: 1, minWidth: 0 }}>{compact ? copy.title : header}</T>
-        <View style={{ borderRadius: 16, backgroundColor: t.dark ? '#CAB2E9' : '#604681', minWidth: 23, paddingHorizontal: 6, alignItems: 'center' }}>
+        {count > 0 ? <View style={{ borderRadius: 16, backgroundColor: t.dark ? '#CAB2E9' : '#604681', minWidth: 23, paddingHorizontal: 6, alignItems: 'center' }}>
           <T bold size={12} color={t.dark ? '#15101E' : '#FFFFFF'} testID="coachReplyCount">{f.int(count)}</T>
-        </View>
+        </View> : null}
         {!compact ? <T size={17}>›</T> : null}
       </Pressable>
     </View> : null}

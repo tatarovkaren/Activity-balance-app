@@ -18,6 +18,16 @@ export function unreadReplyGroups(replies: readonly DayComment[], seen: Readonly
   return [...byDate.values()].sort((a, b) => b.latest.localeCompare(a.latest) || b.date.localeCompare(a.date));
 }
 
+/** Keep the inbox accessible after reading; lead with the newest unread report date. */
+export function coachReplyInbox(replies: readonly DayComment[], seen: ReadonlySet<string>) {
+  const unread = unreadReplyGroups(replies, seen);
+  const all = unreadReplyGroups(replies, new Set());
+  return {
+    unread,
+    dates: [...new Set([...unread, ...all].map(group => group.date))],
+  };
+}
+
 export function seenReplyIds(value: unknown): Set<string> {
   return new Set(Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []);
 }
