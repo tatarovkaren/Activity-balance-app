@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.69.6',
+    ru: ['Исправлено повторное подключение FatSecret после возврата в приложение.', 'В настройках FatSecret можно выбрать период импорта без отключения аккаунта.'],
+    en: ['Fixed FatSecret reconnect when returning to the app.', 'Choose an import date range in FatSecret settings without disconnecting your account.'],
+  },
+  {
     v: '0.69.5',
     ru: ['На вкладке «День» слева от названия Activity Balance появился фирменный логотип в Light и Advanced.'],
     en: ['The Day tab now shows the Activity Balance logo before the app name in Light and Advanced.'],
