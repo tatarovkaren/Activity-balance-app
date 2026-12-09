@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.69.5',
+    ru: ['На вкладке «День» слева от названия Activity Balance появился фирменный логотип в Light и Advanced.'],
+    en: ['The Day tab now shows the Activity Balance logo before the app name in Light and Advanced.'],
+  },
+  {
     v: '0.69.4',
     ru: ['В Light и Advanced у значка связи снова объёмные залитые стрелки прежней формы, только чуть уже.'],
     en: ['The connection badge in Light and Advanced brings back the original filled arrows, now slightly narrower.'],
