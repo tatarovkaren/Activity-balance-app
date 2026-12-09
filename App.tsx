@@ -241,7 +241,7 @@ function Shell() {
               <>
                 {data.basicModeMigrated && data.profile.uiMode === 'chill' ? <BasicModeNotice /> : null}
                 {data.profile.uiMode === 'chill'
-                  ? <ChillDay sel={sel} setSel={setSel} openCharts={() => setTab('charts')} openFood={openFood} openPhoto={openPhotoFromDay} openFatSecret={openFatSecretDay} scrollToReply={scrollToReply} />
+                  ? <ChillDay sel={sel} setSel={setSel} openCharts={() => setTab('charts')} openProfile={() => setTab('profile')} openFood={openFood} openPhoto={openPhotoFromDay} openFatSecret={openFatSecretDay} scrollToReply={scrollToReply} />
                   : <DayScreen sel={sel} setSel={setSel} openFood={openFood} openPhoto={openPhotoFromDay} openFatSecret={openFatSecretDay} scrollToReply={scrollToReply}
                     scrollToNutrition={y => scroll.current?.scrollTo({ y: y + 16, animated: true })} />}
               </>
