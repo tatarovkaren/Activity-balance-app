@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.69.7',
+    ru: ['Кнопка «Сообщения куратора» остаётся в Light и Advanced после прочтения. Прочитанные комментарии можно открыть снова и ответить.'],
+    en: ['Coach messages stay accessible after reading in Light and Advanced. Reopen a previous comment to read it again or reply.'],
+  },
+  {
     v: '0.69.6',
     ru: ['Исправлено повторное подключение FatSecret после возврата в приложение.', 'В настройках FatSecret можно выбрать период импорта без отключения аккаунта.'],
     en: ['Fixed FatSecret reconnect when returning to the app.', 'Choose an import date range in FatSecret settings without disconnecting your account.'],
