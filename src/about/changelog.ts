@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.69.8',
+    ru: ['На вкладке «День» убран логотип перед названием Activity Balance в Light и Advanced.'],
+    en: ['Removed the logo next to the Activity Balance title on the Day tab in Light and Advanced.'],
+  },
+  {
     v: '0.69.7',
     ru: ['Кнопка «Сообщения куратора» остаётся в Light и Advanced после прочтения. Прочитанные комментарии можно открыть снова и ответить.'],
     en: ['Coach messages stay accessible after reading in Light and Advanced. Reopen a previous comment to read it again or reply.'],
