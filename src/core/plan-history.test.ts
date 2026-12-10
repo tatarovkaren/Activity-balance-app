@@ -1,5 +1,5 @@
 import { describe,expect,it } from 'vitest';
-import { capturePlan,dayPlan,mergePlanHistory,withGoal,type DayPlan } from './targets';
+import { capturePlan,dayPlan,mergePlanHistory,savedPlanRisks,withGoal,type DayPlan } from './targets';
 import { shiftDate } from './dates';
 import { DEFAULT_PROFILE,type Profile,type DayMap } from './types';
 const start='2026-06-01', today=shiftDate(start,56);
@@ -38,6 +38,21 @@ describe('append-only adopted plan history',()=>{
     const later=shiftDate(today,35),p=ok(dayPlan(first,days,{},later));
     expect(p.targets.kcal).toBe(first.planHistory![0].targets.kcal);
     expect(p.targets.decision?.source).toBe('held');
+  });
+  it('new goal without enough data cannot present the previous saved plan as current',()=>{
+    const days=history(),saved=capturePlan(profile,days,{},today,1000);
+    const changed={...saved,goals:withGoal(saved.goals,{start:shiftDate(today,1),mode:'surplus',kcalManual:2500})};
+    const next=dayPlan(changed,{}, {},shiftDate(today,1));
+    expect(next.kind).toBe('noData');
+    expect(ok(dayPlan(changed,days,{},today)).targets).toEqual(saved.planHistory![0].targets);
+  });
+  it('current safety review never changes an archived record',()=>{
+    const days=history(),saved=capturePlan(profile,days,{},today,1000);
+    const plan=ok(dayPlan(saved,days,{},today)), t=plan.targets;
+    const r=plan.adaptive!;
+    expect(savedPlanRisks(t,{...r,E:t.kcal-100,quality:{...r.quality!,tier:'high',weightAge:0},trendW:85},saved,today)).toContain('direction');
+    expect(savedPlanRisks(t,{...r,E:t.kcal-100,quality:{...r.quality!,tier:'low',weightAge:0},trendW:85},saved,today)).not.toContain('direction');
+    expect(saved.planHistory![0].targets).toEqual(t);
   });
   it('imports union distinct records and cannot overwrite an existing id',()=>{
     const days=history(),first=capturePlan(profile,days,{},today,1000);

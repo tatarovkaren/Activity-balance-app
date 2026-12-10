@@ -8,6 +8,7 @@ import { lastBodyFat } from '../core/body';
 import {
   activeGoal,
   dayPlan,
+  mergePlanHistory,
   DEFAULT_PACE_PCT,
   GOAL_MODES,
   PACE_LIMITS,
@@ -54,6 +55,8 @@ export function GoalCard() {
   const measured = lastBodyFat(days, today, profile.sex, profile.heightCm) != null;
   const [err, setErr] = useState('');
   const [done, setDone] = useState(false);
+  const [revisionLimit,setRevisionLimit]=useState(0);
+  const revisions=useMemo(()=>mergePlanHistory(profile.planHistory).reverse(),[profile.planHistory]);
   const [dateText, setDateText] = useState(cur?.targetDate ? f.dateInput(cur.targetDate) : '');
   // «свой» и «к дате» выбираются до того, как введено число или дата
   const [pick, setPick] = useState<'custom' | 'date' | null>(() =>
@@ -224,6 +227,17 @@ export function GoalCard() {
           </Row>
         </>
       ) : null}
+      {revisions.length ? <>
+        <Divider />
+        <Btn small testID="planHistoryToggle" title={L.lang==='ru' ? 'История сохранённых планок ('+revisions.length+')' : 'Saved target history ('+revisions.length+')'} onPress={()=>setRevisionLimit(n=>n?0:10)} />
+        {revisionLimit ? <>
+          <T muted size={12}>{L.lang==='ru'?'Показаны фактически сохранённые планки, включая повторные изменения за день.':'Actual saved targets, including same-day revisions.'}</T>
+          {revisions.slice(0,revisionLimit).map(s=><T key={s.id} size={12}>
+            {f.dmy(s.effectiveFrom)} · {new Date(s.savedAt).toLocaleTimeString(L.lang==='ru'?'ru-RU':'en-GB',{hour:'2-digit',minute:'2-digit'})} · {f.int(s.targets.kcal)} {tx.common.kcal} · {G.mode[s.setting.mode]} · {f.int(s.targets.protein)}/{f.int(s.targets.fat)}/{f.int(s.targets.carbs)}
+          </T>)}
+          {revisionLimit<revisions.length?<Btn small title={L.lang==='ru'?'Показать ещё':'Show more'} onPress={()=>setRevisionLimit(n=>n+20)} />:null}
+        </>:null}
+      </>:null}
       {profile.goals && profile.goals.length ? (
         <>
           <Divider />

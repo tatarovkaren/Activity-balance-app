@@ -8,7 +8,7 @@ import { adaptiveTDEE, type AdaptiveResult, type QualityReason } from './adaptiv
 import { ageAt, dayDiff, parseISO, shiftDate, type ISODate } from './dates';
 import { analysisKcal, KCAL_PER_KG, mifflin } from './energy';
 import { planCache } from './dayscore';
-import { activeGoal, CARBS_MIN, FAT_MIN_PER_KG, KCAL_FLOOR, KCAL_MANUAL_LIMITS, MIN_PAL, mondayOf, type GoalSetting, type Targets } from './targets';
+import { activeGoal, CARBS_MIN, FAT_MIN_PER_KG, KCAL_FLOOR, KCAL_MANUAL_LIMITS, MIN_PAL, mondayOf, savedPlanRisks, type GoalSetting, type Targets } from './targets';
 import type { AdviceMark, DayMap, KeepMap, Profile } from './types';
 
 export const ADVICE = {
@@ -162,7 +162,7 @@ export function analyze(profile: Profile, days: DayMap, keep: KeepMap, g: GoalSe
   const age = ageAt(profile.birthDate, end) ?? 30;
   const bmr = mifflin(profile.sex, weight, profile.heightCm, age);
   const floor = Math.max(KCAL_FLOOR[profile.sex], Math.ceil(bmr), Math.ceil(tg.protein * 4 + Math.round(FAT_MIN_PER_KG * tg.weight) * 9 + CARBS_MIN * 4));
-  if (tg.warnings.includes('balanceConflict') || tg.decision?.source === 'held') return { reason: 'review', factKgWeek: kgW(factKgWeek) };
+  if ((cur.snapshot && savedPlanRisks(tg,r,profile,end).length) || tg.warnings.includes('balanceConflict') || tg.decision?.source === 'held') return { reason: 'review', factKgWeek: kgW(factKgWeek) };
   if (mode === 'maintain') {
     // A maintenance trend corridor, not a single daily scale reading.
     return Math.abs(factKgWeek) <= weight * 0.0025

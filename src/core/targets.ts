@@ -473,7 +473,12 @@ function latestSnapshot(history: PlanSnapshot[] | undefined, matches: (s: PlanSn
   return mergePlanHistory(history).filter(matches).pop();
 }
 export function savedPlan(profile: Profile, sel: ISODate): PlanSnapshot | undefined {
-  return latestSnapshot(profile.planHistory, s => s.effectiveFrom <= sel && mondayOf(s.effectiveFrom) === mondayOf(sel));
+  const saved=latestSnapshot(profile.planHistory, s => s.effectiveFrom <= sel && mondayOf(s.effectiveFrom) === mondayOf(sel));
+  const active=activeGoal(profile.goals,sel);
+  // A prospective changed goal cannot masquerade as the saved old goal if
+  // capture failed (missing data/invalid setting). Earlier days retain their revisions.
+  if (saved && active && active.start >= saved.effectiveFrom && !sameSetting(saved.setting,active)) return undefined;
+  return saved;
 }
 export function dayPlan(profile: Profile, days: DayMap, keep: KeepMap, sel: ISODate): DayPlan {
   const saved = savedPlan(profile, sel);
@@ -482,6 +487,26 @@ export function dayPlan(profile: Profile, days: DayMap, keep: KeepMap, sel: ISOD
   return { kind:'ok', setting:saved.setting, anchor:saved.anchor, targets:saved.targets,
     adaptive:adaptiveTDEE(base,{profile,days},keep),
     snapshot:{id:saved.id,effectiveFrom:saved.effectiveFrom,savedAt:saved.savedAt} };
+}
+/** Evaluate present safety separately from the immutable recorded targets.
+ * A model estimate is not a diagnosis; an uncertain estimate is not used to
+ * assert that the balance is reversed. */
+export function savedPlanRisks(t: Targets, r: AdaptiveResult | null, profile: Profile, date: ISODate): ('floor'|'direction'|'pace')[] {
+  const risks: ('floor'|'direction'|'pace')[]=[];
+  const w=r?.quality && r.quality.weightAge<=3 ? r.trendW : null;
+  const age=ageAt(profile.birthDate,date);
+  if(w && age!=null && profile.heightCm>0){
+    const floor=Math.max(KCAL_FLOOR[profile.sex],Math.ceil(mifflin(profile.sex,w,profile.heightCm,age)),
+      round10Up(t.protein*4+Math.round(FAT_MIN_PER_KG*w)*9+CARBS_MIN*4));
+    if(t.kcal<floor) risks.push('floor');
+  }
+  if(w && r?.quality?.tier==='high' && r.E!=null && r.E>0){
+    const balance=t.kcal-r.E;
+    if(t.mode==='deficit'?balance>=0:t.mode==='surplus'?balance<=0:Math.abs(balance)>0.05*r.E) risks.push('direction');
+    const pct=balance*7/KCAL_PER_KG/w*100;
+    if(pct < -1-5*7/KCAL_PER_KG/w*100 || pct>0.5+5*7/KCAL_PER_KG/w*100) risks.push('pace');
+  }
+  return risks;
 }
 /** Record today's real adoption, not a speculative historical calculation.
  * Explicit recalc/goal change appends a new revision even on the same calendar day. */
