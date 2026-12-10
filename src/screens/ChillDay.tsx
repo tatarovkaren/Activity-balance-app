@@ -6,11 +6,12 @@ import { CoachReplyPanel } from '../ui/CoachReplies';
 // При отмене ничего не записываем. Не создаём отдельный источник данных.
 import React, { useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { shiftDate, type ISODate } from '../core/dates';
+import { shiftDate, todayISO, type ISODate } from '../core/dates';
 import type { DayEntry } from '../core/types';
 import { parseDayVital, type DayVital } from '../core/day-vitals';
 import { kcalMismatch, dayKcal } from '../core/energy';
 import { DiaryCharts } from './Charts';
+import { AdviceCard } from './Advice';
 import { DisclosureTrigger } from '../ui/DayDisclosure';
 import { goalForecast } from '../core/adaptive';
 import { goalText } from '../ui/format';
@@ -166,6 +167,7 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
         <ReportImageAction key={sel} testID="chillDownloadReport" input={reportImageInput} />
       </Row>
       {report.status}
+      {sel === todayISO() ? <AdviceCard /> : null}
       <CoachReplyPanel date={sel} onScroll={scrollToReply} />
       {savedMismatch ? (
         <Card title={C.mismatchTitle} accent={t.amber}>

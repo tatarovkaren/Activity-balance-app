@@ -279,7 +279,7 @@ interface AdviceMark {
   week: ISODate;
   at: ISODate;
   action: 'applied' | 'dismissed';
-  reason: 'lowData' | 'overeat' | 'underreport' | 'slow' | 'fast';
+  reason: 'lowData' | 'overeat' | 'underreport' | 'slow' | 'fast' | 'progress' | 'review';
 }
 
 /** Автоматически найденные необычные дни, которые пользователь вернул в расчёт. */
