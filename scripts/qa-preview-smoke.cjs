@@ -90,6 +90,7 @@ async function main() {
           await id('tab-fact').click();
           await id('factDate').waitFor();
           await id('tab-charts').click();
+          await id('chartsPeriodSelect').waitFor();
           await id('tab-profile').click();
           console.info('QA153_BROWSER '+JSON.stringify({device:viewport.id,width,height,lang,mode:mode===0?'Light':'Advanced',target}));
         }

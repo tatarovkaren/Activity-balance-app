@@ -205,7 +205,7 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
                     <T size={12} muted>{tx.day.steps.goal(f.int(profile.stepGoal || 10000))}</T>
                   </View>
                   <Gap h={10} />
-                  <WorkoutFields entry={{ ...e, ...workoutDraft }} pace={derived.pace} showMaxHeartRate
+                  <WorkoutFields entry={{ ...e, ...workoutDraft }} pace={derived.pace} advanced
                     onChange={(update) => setWorkoutDraft((old) => {
                       const entry = { ...e, ...old };
                       return workoutSessionPatch(update(workoutSessions(entry)), entry);

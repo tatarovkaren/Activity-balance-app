@@ -53,7 +53,6 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   const tightPeriods = width < 360;
   const [metric, setMetric] = useState<Metric>('weight');
   const [allCharts, setAllCharts] = useState(false);
-  const [periodMenu, setPeriodMenu] = useState(false);
   const [volume, setVolume] = useState<(typeof VOLUME_KEYS)[number] | 'all'>('all');
   const [volumeMenu, setVolumeMenu] = useState(false);
   const [cFrom, setCFrom] = useState('');
@@ -136,18 +135,12 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       {!bodyTrend ? <T size={22} bold>{C.title}</T> : null}
       {!compact ? <T muted size={13}>{C.subtitle}</T> : null}
       <Gap h={compact ? 4 : 10} />
-      {compact && !bodyTrend ? (
-        <>
-          <DisclosureTrigger title={B.period + ': ' + C.scale[scale]} open={periodMenu}
-            onPress={() => setPeriodMenu(!periodMenu)} testID="chartsPeriodToggle" />
-        </>
-      ) : null}
-      {!bodyTrend ? <MotionDisclosure open={!compact || periodMenu}><Seg<Scale>
+      {!bodyTrend ? <Seg<Scale>
         value={scale}
-        onChange={value => { setScale(value); if (value !== 'custom') setPeriodMenu(false); }}
+        onChange={setScale}
         options={(['week', 'month', '3m', 'all', 'custom'] as Scale[]).map((v) => ({ v, label: C.scale[v] }))}
         fit={compact} testID="chartsPeriodSelect"
-      /></MotionDisclosure> : null}
+      /> : null}
       {scale === 'custom' && !bodyTrend ? (
         <Fields>
           <DateField value={cFrom} onChange={setCFrom} placeholder={C.from(f.dateInputPlaceholder)} />
