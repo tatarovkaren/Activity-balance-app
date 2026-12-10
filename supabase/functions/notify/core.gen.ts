@@ -528,12 +528,33 @@ export function kcalMismatch(e: Pick<DayEntry, 'kcal' | 'kcalManual' | 'protein'
   return { kcal: e.kcal, macro, diff };
 }
 
-/** Ккал дня: введённые вручную или посчитанные по БЖУ. */
+/** Coverage of recorded fields, not proof that all food was logged.
+ * A calorie-only diary remains usable for energy estimates, but is not confirmed complete.
+ * Zero macros are valid; missing or invalid values are not zero.
+ */
+export function nutritionEvidence(e: DayEntry | undefined) {
+  const valid = (v: number | undefined): v is number => v != null && Number.isFinite(v) && v >= 0;
+  const macros = [e?.protein, e?.fat, e?.carbs];
+  const macroCount = macros.filter(valid).length;
+  const fullMacros = macroCount === 3;
+  const explicit = valid(e?.kcal) && e.kcal > 0 && (e.kcalManual !== false || fullMacros);
+  const derived = fullMacros ? macroKcal(e?.protein, e?.fat, e?.carbs) : undefined;
+  const total = explicit ? e.kcal : derived != null && derived > 0 ? derived : undefined;
+  const partial = e?.anomaly === 'incomplete';
+  const coverage: 'none' | 'partial' | 'complete' = total != null && fullMacros && !partial
+    ? 'complete' : total != null || macroCount > 0 || partial ? 'partial' : 'none';
+  return { coverage, total, macroCount, explicitlyIncomplete: partial, source: explicit ? 'recorded' as const : total != null ? 'macros' as const : undefined };
+}
+
+/** Daily total, not the sum of an incomplete set of macros. */
 export function dayKcal(e: DayEntry | undefined): number | undefined {
-  if (!e) return undefined;
-  if (e.kcal != null && e.kcal > 0) return e.kcal;
-  const m = macroKcal(e.protein, e.fat, e.carbs);
-  return m && m > 0 ? m : undefined;
+  return nutritionEvidence(e).total;
+}
+
+/** Explicitly incomplete days cannot establish a full-day energy balance. */
+export function analysisKcal(e: DayEntry | undefined): number | undefined {
+  const n = nutritionEvidence(e);
+  return n.explicitlyIncomplete ? undefined : n.total;
 }
 
 /** Вес из записи дня, а если его нет — ближайший за предыдущие 3 дня. */
@@ -661,7 +682,10 @@ export function energyModel(e: DayEntry, iso: ISODate, ctx: EnergyCtx): EnergyRe
   const P = e.protein || 0;
   const F = e.fat || 0;
   const C = e.carbs || 0;
-  const tef = P || F || C ? 0.25 * P * 4 + 0.07 * C * 4 + 0.02 * F * 9 : 0.1 * (intake || 0);
+  const knownTef = 0.25 * P * 4 + 0.07 * C * 4 + 0.02 * F * 9;
+  // Estimate unallocated energy only when macros are incomplete; never double-count them.
+  const remaining = nutritionEvidence(e).macroCount < 3 ? Math.max(0, (intake || 0) - (P * 4 + F * 9 + C * 4)) : 0;
+  const tef = knownTef + 0.1 * remaining;
 
   return {
     bmr,
@@ -695,7 +719,7 @@ export function windowStats(
     const e = days[d];
     if (!e) continue;
     const m = model(e, d);
-    if (!m || !(m.intake && m.intake > 0)) continue;
+    if (!m || !(m.intake && m.intake > 0) || analysisKcal(e) == null) continue;
     si += m.intake;
     st += m.total;
     k++;
@@ -836,7 +860,7 @@ export function adaptiveTDEE(sel: ISODate, ctx: ModelCtx, keep: KeepMap): Adapti
   const model = makeDayModel(ctx);
   const has = (d: ISODate) => {
     const e = all[d];
-    return !!e && ((e.weight || 0) > 0 || (dayKcal(e) || 0) > 0);
+    return !!e && ((e.weight || 0) > 0 || (analysisKcal(e) || 0) > 0);
   };
   const known = Object.keys(all)
     .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= sel && has(d))
@@ -859,7 +883,7 @@ export function adaptiveTDEE(sel: ISODate, ctx: ModelCtx, keep: KeepMap): Adapti
     const wv = e.weight || 0;
     W[d] = wv > 0 ? wv : 0;
     if (wv > 0) lastW = wv;
-    const k = dayKcal(e) || 0;
+    const k = analysisKcal(e) || 0;
     K[d] = k > 0 ? k : 0;
     man[d] = e.anomaly;
     const m = all[d] && K[d] > 0 ? model(e, d, lastW || undefined) : null;
@@ -900,11 +924,11 @@ export function adaptiveTDEE(sel: ISODate, ctx: ModelCtx, keep: KeepMap): Adapti
           }
         }
       }
-      if (!a && K[d] > 0) {
+      if (K[d] > 0) {
         const ks: number[] = [];
         for (let j = Math.max(0, i - 14); j < i; j++) {
           const dj = days[j];
-          if (K[dj] > 0 && !excl[dj]) ks.push(K[dj]);
+          if (K[dj] > 0 && why[dj] !== 'incomplete') ks.push(K[dj]);
         }
         if (ks.length >= 5) {
           ks.sort((x, y) => x - y);
@@ -948,16 +972,16 @@ export function adaptiveTDEE(sel: ISODate, ctx: ModelCtx, keep: KeepMap): Adapti
       const age = i - j;
       const w = Math.pow(0.5, age / P.HALF_LIFE);
       if (!excl[d] && !rec[d] && W[d] > 0) wp.push([j, W[d], w]);
-      if (!excl[d] && K[d] > 0) kp.push([K[d], w]);
+      if (why[d] !== 'incomplete' && K[d] > 0) kp.push([K[d], w]);
       if (age < 28) {
         if (excl[d]) {
           excl28++;
           reasons[why[d]] = (reasons[why[d]] || 0) + 1;
         } else {
           if (W[d] > 0 && !rec[d]) nW28++;
-          if (K[d] > 0) nK28++;
           if (W[d] > 0 || K[d] > 0) normal28++;
         }
+        if (why[d] !== 'incomplete' && K[d] > 0) nK28++;
       }
     }
     let slope: number | null = null;
