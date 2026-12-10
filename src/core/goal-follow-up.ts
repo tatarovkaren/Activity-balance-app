@@ -26,3 +26,12 @@ export function diaryNeedsRestart(days: DayMap, today: ISODate, result: Adaptive
     return dayDiff(gapStarts, next) >= 14;
   });
 }
+
+export function diaryFollowUpKind({ days, date, adaptive, goal, weight, hasCurator }: {
+  days: DayMap; date: ISODate; adaptive: AdaptiveResult | null;
+  goal: GoalSetting | undefined; weight: number | undefined; hasCurator: boolean;
+}): 'restart' | 'maintenance' | null {
+  if (diaryNeedsRestart(days, date, adaptive)) return 'restart';
+  if (hasCurator) return null;
+  return reachedGoal(goal, weight, adaptive) ? 'maintenance' : null;
+}
