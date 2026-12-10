@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.70.5',
+    ru: ['Переписка с куратором теперь в одном окне, с датой и временем отправки каждого сообщения.', 'Недельные подсказки учитывают движение к цели и реже повторяются.'],
+    en: ['Coach conversations now use one dialog with a send timestamp on each message.', 'Weekly tips reflect progress toward the goal and repeat less often.'],
+  },
+  {
     v: '0.70.4',
     ru: ['После успешного импорта или обновления данных FatSecret приложение возвращает на вкладку «День».'],
     en: ['After a successful FatSecret import or refresh, the app returns to the Day tab.'],
