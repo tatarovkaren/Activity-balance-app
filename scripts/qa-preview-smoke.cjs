@@ -129,15 +129,26 @@ async function main() {
           const commentToggle = id('notify-comment');
           const enableComment = commentToggle.getByRole('button', { name: lang === 'ru' ? 'Вкл' : 'On', exact: true });
           const disableComment = commentToggle.getByRole('button', { name: lang === 'ru' ? 'Выкл' : 'Off', exact: true });
+          // Seg renders the active option with bold text. React Native Web does
+          // not consistently expose aria-selected on its button role.
+          const waitSelected = label => page.waitForFunction(text => {
+            const buttons = document.querySelectorAll('[data-testid="notify-comment"] [role="button"]');
+            const button = Array.from(buttons).find(item => item.textContent.trim() === text);
+            return button?.firstElementChild && getComputedStyle(button.firstElementChild).fontWeight === '700';
+          }, label, { timeout: 5000 }).catch(error => {
+            throw new Error(`[${lang}] expected selected notification option: ${label}`, { cause: error });
+          });
+          const onLabel = lang === 'ru' ? 'Вкл' : 'On';
+          const offLabel = lang === 'ru' ? 'Выкл' : 'Off';
           await enableComment.click();
-          assert.equal(await enableComment.getAttribute('aria-selected'), 'true', `[${lang}] enabling comment notifications failed`);
+          await waitSelected(onLabel);
           await disableComment.click();
-          assert.equal(await disableComment.getAttribute('aria-selected'), 'true', `[${lang}] disabling comment notifications failed`);
+          await waitSelected(offLabel);
           await id('tab-day').click();
           await id('tab-profile').click();
           if(!await commentToggle.isVisible()) await id('profileSection-notifications').click();
           await disableComment.waitFor();
-          assert.equal(await disableComment.getAttribute('aria-selected'), 'true', `[${lang}] explicit notification opt-out lost after navigation`);
+          await waitSelected(offLabel);
           console.info('QA153_ADOPTED_PLAN '+JSON.stringify({lang,initial:start,final:start+2,typingNoRevision:true,recalcNoDuplicate:true,notificationKinds:6,optOutPreserved:true}));
         }
         assert.deepEqual(errors,[],'uncaught browser errors');
