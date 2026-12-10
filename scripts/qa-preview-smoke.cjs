@@ -109,13 +109,13 @@ async function main() {
             const sent = await id('coachReplyDialogTime').innerText();
             assert(/\b\d{2}:\d{2}\b/.test(sent),'coach message has no local send time');
             assert(sent.includes(lang==='ru'?'Отправлено:':'Sent:'),'coach time is not localized');
-            if(mode===0) {
-              await id('clientReplyOpen').click();
-              await id('clientReplyInput').fill('QA synthetic client reply');
-              await id('clientReplySend').click();
-            }
-            await id('clientReplySentTime').waitFor();
-            assert(/\b\d{2}:\d{2}\b/.test(await id('clientReplySentTime').innerText()),'client reply has no send time');
+            const oldReplies=await id('clientReplySentTime').count();
+            await id('clientReplyOpen').click();
+            await id('clientReplyInput').fill('QA synthetic client reply');
+            await id('clientReplySend').click();
+            const stamp=id('clientReplySentTime').nth(oldReplies);
+            await stamp.waitFor();
+            assert(/\b\d{2}:\d{2}\b/.test(await stamp.innerText()),'client reply has no send time');
             await id('coachReplyClose').click();
             await id('coachReplyDialog').waitFor({state:'hidden'});
           }
