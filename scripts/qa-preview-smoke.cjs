@@ -93,6 +93,46 @@ async function main() {
           await id('tab-profile').click();
           console.info('QA153_BROWSER '+JSON.stringify({device:viewport.id,width,height,lang,mode:mode===0?'Light':'Advanced',target}));
         }
+        // Reproduce manual acceptance: typing is a draft, completed input adopts
+        // once, repeated recalc does not append an identical same-day revision.
+        // Exercise both languages at a phone viewport, on local demo data only.
+        if(viewport.id==='phone') {
+          if(!await id('goalMode').isVisible()) await id('profileSection-goals').click();
+          await id('goalMode').waitFor();
+          const toggle=id('planHistoryToggle');
+          await toggle.waitFor();
+          const count=async()=>Number((await toggle.innerText()).match(/\((\d+)\)/)?.[1]);
+          const start=await count();
+          assert(Number.isFinite(start)&&start>0,'missing initial adopted plan');
+          const kcal=id('goalKcal');
+          await kcal.waitFor();
+          await kcal.fill('');
+          await kcal.pressSequentially('2500');
+          assert.equal(await count(),start,'typing created intermediate plan revisions');
+          await kcal.press('Tab');
+          await page.waitForFunction(n=>Number(document.querySelector('[data-testid="planHistoryToggle"]')?.textContent?.match(/\((\d+)\)/)?.[1])===n,start+1);
+          await id('goalRecalc').click();
+          await id('goalRecalc').click();
+          assert.equal(await count(),start+1,'unchanged recalc duplicated saved plan');
+          await kcal.fill('2600');
+          await kcal.press('Tab');
+          await page.waitForFunction(n=>Number(document.querySelector('[data-testid="planHistoryToggle"]')?.textContent?.match(/\((\d+)\)/)?.[1])===n,start+2);
+          await id('goalRecalc').click();
+          assert.equal(await count(),start+2,'second unchanged recalc duplicated saved plan');
+          await toggle.click();
+          // Saved revision list is within the section body, not necessarily the header.
+          assert((await page.locator('body').innerText()).includes(lang==='ru'?'История сохранённых планок':'Saved target history'));
+          if(!await id('notify-comment').isVisible()) await id('profileSection-notifications').click();
+          for(const kind of ['weigh','diary','comment','report','backup','weekly']) {
+            await id('notify-'+kind).waitFor();
+          }
+          await id('notify-comment').getByRole('button').nth(1).click();
+          await id('tab-day').click();
+          await id('tab-profile').click();
+          if(!await id('notify-comment').isVisible()) await id('profileSection-notifications').click();
+          assert.equal(await id('notify-comment').getByRole('button').nth(1).getAttribute('aria-pressed'),'true','explicit notification opt-out lost');
+          console.info('QA153_ADOPTED_PLAN '+JSON.stringify({lang,initial:start,final:start+2,typingNoRevision:true,recalcNoDuplicate:true,notificationKinds:6,optOutPreserved:true}));
+        }
         assert.deepEqual(errors,[],'uncaught browser errors');
       } finally { await context.close(); }
     }
