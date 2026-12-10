@@ -130,7 +130,8 @@ async function main() {
           await id('tab-day').click();
           await id('tab-profile').click();
           if(!await id('notify-comment').isVisible()) await id('profileSection-notifications').click();
-          assert.equal(await id('notify-comment').getByRole('button').nth(1).getAttribute('aria-pressed'),'true','explicit notification opt-out lost');
+          await page.waitForFunction(()=>document.querySelectorAll('[data-testid="notify-comment"] [role="button"]')[1]?.getAttribute('aria-selected')==='true');
+          assert.equal(await id('notify-comment').getByRole('button').nth(1).getAttribute('aria-selected'),'true','explicit notification opt-out lost');
           console.info('QA153_ADOPTED_PLAN '+JSON.stringify({lang,initial:start,final:start+2,typingNoRevision:true,recalcNoDuplicate:true,notificationKinds:6,optOutPreserved:true}));
         }
         assert.deepEqual(errors,[],'uncaught browser errors');
