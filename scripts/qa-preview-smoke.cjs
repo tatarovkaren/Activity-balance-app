@@ -104,6 +104,7 @@ async function main() {
             assert.equal(await id('diaryTarget').innerText(),target,'return resize changed calorie target');
           }
           if(viewport.id==='phone') {
+            assert.equal(await id('coachReplyPanel').count(),0,'duplicate bottom reply panel');
             await id('coachReplyBanner').click();
             await id('coachReplyDialog').waitFor();
             const sent = await id('coachReplyDialogTime').innerText();
@@ -116,6 +117,13 @@ async function main() {
             const stamp=id('clientReplySentTime').nth(oldReplies);
             await stamp.waitFor();
             assert(/\b\d{2}:\d{2}\b/.test(await stamp.innerText()),'client reply has no send time');
+            const reportLabel=await id('coachReplyDialogDate').innerText();
+            const other=page.locator('[data-testid^="coachReplyPick-"]').first();
+            await other.click();
+            assert.notEqual(await id('coachReplyDialogDate').innerText(),reportLabel,'date picker stayed on same thread');
+            await other.click();
+            await stamp.waitFor();
+            assert.equal(await id('coachReplyDialogDate').innerText(),reportLabel,'cannot return to previous thread');
             await id('coachReplyClose').click();
             await id('coachReplyDialog').waitFor({state:'hidden'});
           }

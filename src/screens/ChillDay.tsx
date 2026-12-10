@@ -1,7 +1,6 @@
 import { useDayReportAction } from '../ui/DayReportAction';
 import { WellbeingScale } from '../ui/WellbeingScale';
 import { UnusualDayField } from '../ui/UnusualDayField';
-import { CoachReplyPanel } from '../ui/CoachReplies';
 // Простой режим: данные общие с обычным дневником, но ввод в коротких диалогах.
 // При отмене ничего не записываем. Не создаём отдельный источник данных.
 import React, { useMemo, useRef, useState } from 'react';
@@ -36,14 +35,13 @@ type Section = 'weight' | 'food' | 'activity' | 'feeling';
 type DataSection = Exclude<Section, 'food'>;
 type Draft = Pick<DayEntry, 'weight' | 'steps' | 'wellbeing' | 'comment' | 'anomaly' | 'neck' | 'waist' | 'hips' | 'chest' | 'biceps'>;
 
-export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, openCharts, scrollToReply }: {
+export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, openCharts }: {
   sel: ISODate;
   setSel: (day: ISODate) => void;
   openFood: () => void;
   openPhoto: () => void;
   openFatSecret?: () => void;
   openCharts?: () => void;
-  scrollToReply?: (y: number) => void;
 }) {
   const t = useTheme();
   const L = useI18n();
@@ -168,7 +166,6 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
       </Row>
       {report.status}
       {sel === todayISO() ? <AdviceCard /> : null}
-      <CoachReplyPanel date={sel} onScroll={scrollToReply} />
       {savedMismatch ? (
         <Card title={C.mismatchTitle} accent={t.amber}>
           <T color={t.amber} testID="chillKcalMismatch">{tx.day.food.mismatch(f.int(savedMismatch.kcal), f.int(savedMismatch.macro), (savedMismatch.diff > 0 ? '+' : '−') + f.int(Math.abs(savedMismatch.diff)))}</T>

@@ -4,7 +4,7 @@ import { useDayReportAction } from '../ui/DayReportAction';
 import { WellbeingScale } from '../ui/WellbeingScale';
 import { UnusualDayField } from '../ui/UnusualDayField';
 import { DayCuratorShortcut } from '../ui/DayCuratorShortcut';
-import { CoachReplyBanner, CoachReplyPanel } from '../ui/CoachReplies';
+import { CoachReplyBanner } from '../ui/CoachReplies';
 import React, { useMemo, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { dayDiff, parseISO, shiftDate, todayISO, ageAt, type ISODate } from '../core/dates';
@@ -48,14 +48,12 @@ export function DayScreen({
   openFood,
   openPhoto,
   openFatSecret,
-  scrollToReply,
 }: {
   sel: ISODate;
   setSel: (d: ISODate) => void;
   openFood: () => void;
   openPhoto: () => void;
   openFatSecret?: () => void;
-  scrollToReply?: (y: number) => void;
 }) {
   const t = useTheme();
   const L = useI18n();
@@ -474,9 +472,8 @@ export function DayScreen({
           </Card>
         </View>
       ) : null}
-      {adv ? <CoachReplyPanel date={sel} onScroll={scrollToReply} /> : null}
 
-      {!adv ? <>{reportButtons}{reportNotice}<CoachReplyPanel date={sel} onScroll={scrollToReply} /></> : null}
+      {!adv ? <>{reportButtons}{reportNotice}</> : null}
       <Gap h={6} />
       {confirmClear ? (
         <Row>
