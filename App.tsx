@@ -1,3 +1,4 @@
+import { CURATOR_MAX_WIDTH } from './src/ui/curator-layout';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -163,7 +164,7 @@ function Shell({ fatSecretCallback, clearPendingFatSecret }: {
   }
   const curator = session.mode !== 'none' && session.role === 'curator';
   // Fold uses one readable column; saved manual column preferences are no longer applied.
-  const maxW = curator ? 1200 : 640;
+  const maxW = curator ? CURATOR_MAX_WIDTH : 640;
   // первый шаг клиента — анкета: возраст, рост, вес
   const onboarding = session.mode !== 'none' && !curator && !data.profile.onboarded;
   const compactTabNav = !legal && !curator && !onboarding && session.mode !== 'none' &&

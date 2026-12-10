@@ -32,7 +32,8 @@ import { PromoPanel, PromoSidebar, type PromoActions } from './Promo';
 import { dayPlan, GOAL_MODES, validateSetting, type DayPlan, type GoalMode } from '../core/targets';
 import { historyLine, planLine, settingErrorText } from '../ui/targets';
 import { Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, TextField, Fields } from '../ui/kit';
-import { useTheme } from '../ui/theme';
+import { useTextScale, useTheme } from '../ui/theme';
+import { curatorLayout } from '../ui/curator-layout';
 import { coachSwitchColors } from '../ui/palette';
 import { goalShort, reasonText, qualityLabel, reliabilityDetails } from '../ui/format';
 import { errorText, useI18n, type I18n } from '../i18n';
@@ -101,7 +102,8 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
   const A = C.compact;
   const copy = ARCHIVE_COPY[L.lang];
   const { width, height, fontScale } = useWindowDimensions();
-  const wide = Platform.OS === 'web' && width >= 1024 && fontScale <= 1.25;
+  const layout = curatorLayout(width, Platform.OS === 'web', useTextScale(), fontScale);
+  const { wide, sidebar } = layout;
   const { session, data, createCuratorAccount, setCuratorPlan, endReferral } = useStore();
   const cloud = session.mode === 'cloud';
   const today = todayISO();
@@ -305,7 +307,7 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
           {tx.day.title(f.dmy(today), f.weekday(today))}
           {session.mode !== 'cloud' ? C.demoData : ''}
         </T>
-        <Row style={{ marginTop: 8, marginBottom: 12, flexWrap: 'nowrap', alignItems: 'stretch' }}>
+        <Row style={{ marginTop: 8, marginBottom: 12, flexWrap: 'nowrap', alignItems: 'stretch', maxWidth: wide ? 620 : undefined }}>
           <Btn small title={C.myDiary} onPress={onOpenDiary} testID="curatorMyDiary"
             style={{ minHeight: 44, flex: 1, minWidth: 0, ...coachSwitchColors(t.dark) }} />
           <Btn small title={A.invite} onPress={() => setShowInvite(v => !v)} expanded={showInvite}
@@ -331,7 +333,7 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
 
       </View>
       <View testID={wide ? 'curatorListDetail' : 'curatorSequential'} style={wide ? { flexDirection: 'row', gap: 16, alignItems: 'flex-start' } : undefined}>
-      <CuratorDashboardList wide={wide} height={height} hidden={detailOpen && !!sel}>
+      <CuratorDashboardList wide={wide} width={sidebar} height={height} hidden={detailOpen && !!sel}>
         <Card title={C.receivedReports} accent={t.teal}>
           <View testID="curatorNewReports">
             <T bold size={13} color={t.teal}>{copy.fresh} · {newReports.length}</T>
@@ -393,7 +395,7 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
       {detailOpen && sel ? (
         <View {...motion("appear")} testID="curatorClientDetail" style={wide ? { flex: 1, minWidth: 0 } : undefined}>
           {!wide ? <><Btn kind="link" title={A.back} onPress={back} testID="curatorBackToClients" /><Gap h={8} /></> : null}
-          <MotionScreen screen={sel.id}><ClientDay key={sel.id} c={sel} today={today} cloud={cloud} reload={reload} besideList={wide}
+          <MotionScreen screen={sel.id}><ClientDay key={sel.id} c={sel} today={today} cloud={cloud} reload={reload} layout={layout}
             reportDate={reportDates[sel.id]} drafts={drafts[sel.id]}
             setDraft={(date, text, expected) => setDrafts(cur => {
               const previous = cur[sel.id] || {};
@@ -413,8 +415,9 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
   );
 }
 
-function CuratorDashboardList({ wide, height, hidden, children }: React.PropsWithChildren<{
+function CuratorDashboardList({ wide, width, height, hidden, children }: React.PropsWithChildren<{
   wide: boolean;
+  width: number;
   height: number;
   hidden: boolean;
 }>) {
@@ -425,17 +428,17 @@ function CuratorDashboardList({ wide, height, hidden, children }: React.PropsWit
   }
   return (
     <ScrollView testID="curatorDashboard" keyboardShouldPersistTaps="handled"
-      style={{ width: 296, maxHeight: Math.max(260, height - 205), flexGrow: 0 }}>
+      style={{ width, maxHeight: Math.max(260, height - 205), flexGrow: 0, flexShrink: 0 }}>
       {children}
     </ScrollView>
   );
 }
 
-function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, onDemoComment, formatSentAt, onEnd, drafts, setDraft, onReportViewed, besideList }: {
+function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, onDemoComment, formatSentAt, onEnd, drafts, setDraft, onReportViewed, layout }: {
   c: ClientRow;
   today: ISODate;
   cloud: boolean;
-  besideList: boolean;
+  layout: ReturnType<typeof curatorLayout>;
   drafts?: Record<ISODate, string>;
   setDraft: (date: ISODate, value: string, expected?: string) => void;
   onReportViewed: (id: string, date: ISODate, sentAt: number) => void;
@@ -454,9 +457,7 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
   const R = C.daily;
   const A = C.compact;
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const { width } = useWindowDimensions();
-  const roomy = Platform.OS === 'web' && width >= 760;
-  const twoColumns = roomy && width >= (besideList ? 1180 : 1024);
+  const { roomy, twoColumns, detailWidth } = layout;
   const [dynamicsOverride, setDynamicsOverride] = useState<boolean>();
   const showDynamics = dynamicsOverride ?? roomy;
   const [showManagement, setShowManagement] = useState(false);
@@ -610,6 +611,7 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
   );
   const report = (section: 'all' | 'summary' | 'details') =>
     e ? <CuratorDailyReport date={d} entry={e} days={c.days} profile={c.profile} section={section}
+      availableWidth={section === 'summary' || !twoColumns ? detailWidth : (detailWidth - 12) / 2.2}
       todayPlan={d === today ? c.plan : undefined} todayTrend={d === today ? c.r : undefined} /> :
       section === 'summary' ? null : <T muted size={13}>{C.diaryDateMissing}</T>;
 
@@ -618,14 +620,14 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
       {roomy ? <><Card accent={t.amber}>{header}</Card>{report('summary')}</> : null}
       <View testID={twoColumns ? 'curatorDetailTwoColumns' : roomy ? 'curatorDetailTablet' : 'curatorDetailPhone'}
         style={twoColumns ? { flexDirection: 'row', alignItems: 'flex-start', gap: 12 } : undefined}>
-        <View style={twoColumns ? { flex: 1, minWidth: 0 } : undefined}>
+        <View testID="curatorReportPane" style={twoColumns ? { flex: 1, minWidth: 0 } : undefined}>
           <Card accent={t.amber}>
             {!roomy ? header : null}
             {report(roomy ? 'details' : 'all')}
           </Card>
           {(twoColumns || !roomy) && e ? <Card>{commentsPanel}</Card> : null}
         </View>
-        <View style={twoColumns ? { flex: 1.2, minWidth: 0 } : undefined}>
+        <View testID="curatorAnalyticsPane" style={twoColumns ? { flex: 1.2, minWidth: 0 } : undefined}>
           <Card accent={t.blue}>
             <DisclosureTrigger title={A.dynamics} open={showDynamics} onPress={() => setDynamicsOverride(!showDynamics)} testID="curatorChartsToggle" />
             {showDynamics ? (

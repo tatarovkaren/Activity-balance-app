@@ -96,6 +96,55 @@ async function main() {
         assert.deepEqual(errors,[],'uncaught browser errors');
       } finally { await context.close(); }
     }
+    // Separate curator demo acceptance on desktop/laptop, with genuine reports and no cloud writes.
+    const desktops=[{width:1280,height:720},{width:1366,height:768},{width:1440,height:900},{width:1920,height:1080},{width:2560,height:1440}];
+    for(const viewport of desktops) for(const lang of ['ru','en']) {
+      const context=await browser.newContext({viewport,locale:lang==='ru'?'ru-RU':'en-GB',timezoneId:lang==='ru'?'Europe/Moscow':'Europe/London',colorScheme:lang==='ru'?'light':'dark'});
+      try {
+        await context.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+        const page=await context.newPage();
+        const errors=[];
+        page.on('pageerror',error=>errors.push(error.message));
+        const id=s=>page.getByTestId(s);
+        await page.goto(origin);
+        await id('startCurator').waitFor();
+        for(const consent of ['terms','privacy','consent']) await id('consent-'+consent).click();
+        await id('startCurator').click();
+        await id('curatorWorkspace').waitFor();
+        await id('curatorListDetail').waitFor();
+        const received=page.locator('[data-testid^="curatorReceived-"]').first();
+        await received.waitFor();
+        const reportId=await received.getAttribute('data-testid');
+        const date=reportId.replace('curatorReceived-','');
+        await received.click();
+        await id('curatorDetailTwoColumns').waitFor();
+        await id('curatorClientCharts').waitFor();
+        await id('curatorReportSummary').waitFor();
+        await id('curatorNutritionTable').waitFor();
+        await id('curatorCommentInput').waitFor();
+        const reportDate=await id('curatorActiveReportDate').innerText();
+        const sidebar=await id('curatorDashboard').boundingBox();
+        const detail=await id('curatorClientDetail').boundingBox();
+        const report=await id('curatorReportPane').boundingBox();
+        const analytics=await id('curatorAnalyticsPane').boundingBox();
+        assert(sidebar&&detail&&sidebar.x+sidebar.width<=detail.x+2,'client list overlaps details');
+        assert(report&&analytics&&report.x+report.width<=analytics.x+2,'report overlaps analytics');
+        assert(detail.x+detail.width<=viewport.width+2,'details clipped');
+        await id('curatorDiaryDate').click();
+        await id('cal-'+date).click();
+        assert.equal(await id('curatorActiveReportDate').innerText(),reportDate);
+        await id('curatorCommentInput').fill('QA local draft');
+        await page.setViewportSize({width:760,height:620});
+        await id('curatorSequential').waitFor();
+        assert.equal(await id('curatorActiveReportDate').innerText(),reportDate,'resize lost selected report');
+        await page.setViewportSize(viewport);
+        await id('curatorDetailTwoColumns').waitFor();
+        assert.equal(await id('curatorCommentInput').inputValue(),'QA local draft','resize lost unsent comment');
+        await id('curatorAnalysisInfo').click();
+        assert.deepEqual(errors,[],'uncaught curator browser errors');
+        console.info('QA153_CURATOR '+JSON.stringify({...viewport,lang,reportDate,layout:'list+report+analytics',resize:true,draftPreserved:true}));
+      } finally { await context.close(); }
+    }
   } finally { await browser.close(); await new Promise(resolve=>server.close(resolve)); }
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
