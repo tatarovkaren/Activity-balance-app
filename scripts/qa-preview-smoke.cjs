@@ -18,8 +18,16 @@ async function main() {
   const origin='http://127.0.0.1:'+server.address().port;
   const browser=await chromium.launch({headless:true});
   try {
-    for (const width of [277,390,1024]) for (const lang of ['ru','en']) {
-      const context=await browser.newContext({viewport:{width,height:900},locale:lang==='ru'?'ru-RU':'en-GB',timezoneId:lang==='ru'?'Europe/Moscow':'Europe/London',colorScheme:lang==='ru'?'light':'dark'});
+    const viewports = [
+      { id: 'narrow-fold', width: 277, height: 900 },
+      { id: 'phone', width: 390, height: 900 },
+      { id: 'passport-folded', width: 440, height: 620 },
+      { id: 'passport-open', width: 760, height: 620 },
+      { id: 'tablet', width: 1024, height: 900 },
+    ];
+    for (const viewport of viewports) for (const lang of ['ru','en']) {
+      const {width,height}=viewport;
+      const context=await browser.newContext({viewport:{width,height},locale:lang==='ru'?'ru-RU':'en-GB',timezoneId:lang==='ru'?'Europe/Moscow':'Europe/London',colorScheme:lang==='ru'?'light':'dark'});
       try {
         await context.route('**/*', route => route.request().url().startsWith(origin+'/') ? route.continue() : route.abort());
         const page=await context.newPage();
@@ -61,11 +69,29 @@ async function main() {
           await id('openCalendar').click();
           await id('calCoverageLegend').waitFor();
           await id('calClose').click();
+          // The viewport changes on the same page, as when a passport foldable opens/closes.
+          // Preserve the selected date and target, without relaunching or resetting the diary.
+          if(viewport.id.startsWith('passport-')) {
+            const dateId=mode===0?'chillSelectedDate':'advancedSelectedDate';
+            const selectedDate=await id(dateId).innerText();
+            const other=viewport.id==='passport-folded'?{width:760,height:620}:{width:440,height:620};
+            await page.setViewportSize(other);
+            await id('diaryProgress').waitFor();
+            assert.equal(await id('diaryTarget').innerText(),target,'fold resize changed calorie target');
+            assert.equal(await id(dateId).innerText(),selectedDate,'fold resize changed selected day');
+            const resized=await id('diaryProgress').boundingBox();
+            assert(resized && resized.x>=-2 && resized.x+resized.width<=other.width+2,'fold resize clipped diary summary');
+            await id('openCalendar').click();
+            await id('calCoverageLegend').waitFor();
+            await id('calClose').click();
+            await page.setViewportSize({width,height});
+            assert.equal(await id('diaryTarget').innerText(),target,'return resize changed calorie target');
+          }
           await id('tab-fact').click();
           await id('factDate').waitFor();
           await id('tab-charts').click();
           await id('tab-profile').click();
-          console.info('QA153_BROWSER '+JSON.stringify({width,lang,mode:mode===0?'Light':'Advanced',target}));
+          console.info('QA153_BROWSER '+JSON.stringify({device:viewport.id,width,height,lang,mode:mode===0?'Light':'Advanced',target}));
         }
         assert.deepEqual(errors,[],'uncaught browser errors');
       } finally { await context.close(); }
