@@ -5,8 +5,8 @@ import { WellbeingScale } from '../ui/WellbeingScale';
 import { UnusualDayField } from '../ui/UnusualDayField';
 import { DayCuratorShortcut } from '../ui/DayCuratorShortcut';
 import { CoachReplyBanner, CoachReplyPanel } from '../ui/CoachReplies';
-import React, { useMemo, useRef, useState } from 'react';
-import { Pressable, View, useWindowDimensions } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { View, useWindowDimensions } from 'react-native';
 import { dayDiff, parseISO, shiftDate, todayISO, ageAt, type ISODate } from '../core/dates';
 import { bodyFatNorm, carriedMeasure, extraMeasureKeys, measureHint, missingFatFields, navyBodyFat, nextMeasureDate } from '../core/body';
 import { kcalMismatch, macroKcal } from '../core/energy';
@@ -37,7 +37,7 @@ import { weekWorkouts } from '../core/workouts';
 import { workoutSessionPatch, workoutSessions } from '../core/workout-sessions';
 import { DayAddFood, DayFoodDialog, useDayFoodDialog } from '../ui/DayFoodDialog';
 import { WorkoutFields } from '../ui/WorkoutFields';
-import { MotionDisclosure, motion } from '../ui/motion';
+import { MotionDisclosure } from '../ui/motion';
 import { DisclosureTrigger, InfoCard, InfoDisclosure } from '../ui/DayDisclosure';
 
 const reportTimestamp = () => Date.now();
@@ -48,7 +48,6 @@ export function DayScreen({
   openFood,
   openPhoto,
   openFatSecret,
-  scrollToNutrition,
   scrollToReply,
 }: {
   sel: ISODate;
@@ -57,7 +56,6 @@ export function DayScreen({
   openPhoto: () => void;
   openFatSecret?: () => void;
   scrollToReply?: (y: number) => void;
-  scrollToNutrition?: (y: number) => void;
 }) {
   const t = useTheme();
   const L = useI18n();
@@ -82,9 +80,7 @@ export function DayScreen({
   const mode = plan.kind === 'none' ? undefined : plan.setting.mode;
   const [confirmClear, setConfirmClear] = useState(false);
   const report = useDayReportAction(sel, plan);
-  const nutritionTop = useRef(0);
   const { topAnchor, nutritionAnchor, open: openFoodMenu, dialog: foodDialog } = useDayFoodDialog();
-  const [foodEdit, setFoodEdit] = useState<ISODate>();
   const [measureEdit, setMeasureEdit] = useState<ISODate>();
   const [commentEdit, setCommentEdit] = useState<ISODate>();
   const [photoDetails, setPhotoDetails] = useState<ISODate>();
@@ -206,7 +202,6 @@ export function DayScreen({
       { key: 'carbs', label: compact.carbs, value: e.carbs, target: tg?.carbs, tone: undefined },
     ],
   ];
-  const openFoodEdit = () => setFoodEdit(sel);
 
   return (
     <View>
@@ -234,9 +229,9 @@ export function DayScreen({
       </>}
       {!adv ? <CoachReplyBanner /> : null}
       {!adv ? <DayCuratorShortcut /> : null}
-      <View ref={topAnchor} collapsable={false} style={{ alignSelf: 'flex-start', marginBottom: 8 }}>
+      {!adv ? <View ref={topAnchor} collapsable={false} style={{ alignSelf: 'flex-start', marginBottom: 8 }}>
         <DayAddFood onPress={() => { void openFoodMenu('top'); }} />
-      </View>
+      </View> : null}
       {foodDialog ? <DayFoodDialog {...foodDialog} date={sel} setDate={setSel} openFood={openFood} openPhoto={openPhoto} openFatSecret={openFatSecret} /> : null}
       {!adv ? <DatePicker visible={calOpen} value={sel} max={today} marked={date => diaryDayMarked(days[date])} scores={{ profile, days, keep }} onPick={setSel} onClose={() => setCalOpen(false)} /> : null}
 
@@ -286,7 +281,7 @@ export function DayScreen({
         advanced compact bodyTrend weightEmptyHint={weighHint} free={storePlan === 'free'} /> : null}
 
       {/* КБЖУ */}
-      <View onLayout={evt => { nutritionTop.current = evt.nativeEvent.layout.y; }}>
+      <View>
       <InfoCard key={sel} title={D.food.title} accent={t.amber} right={score ? <DayLabel s={score} testID="dayLabel" /> : null}
         label={compact.foodInfo} infoID="dayNutritionInfo" help={adv ? <>
           <T size={13}>{compact.rules}</T>
@@ -305,22 +300,16 @@ export function DayScreen({
                   {pair.map(({ key, label, value, target, tone }) => {
                     const numbers = (value == null ? '—' : f.num(value, 1)) + (target == null ? '' : ' / ' + int(target));
                     return (
-                      <Pressable key={key} testID={'dayNutrition-' + key} accessibilityRole="button"
-                        accessibilityLabel={label + ': ' + numbers}
-                        onPress={openFoodEdit} style={{ flex: 1, minWidth: 0, padding: 6, borderRadius: 8, backgroundColor: t.input }}>
+                      <View key={key} testID={'dayNutrition-' + key}
+                        style={{ flex: 1, minWidth: 0, padding: 6, borderRadius: 8, backgroundColor: t.input }}>
                         <T muted size={12}>{label}</T>
                         <T bold size={13} color={tone ? scoreColor(t, tone) : t.text}>{numbers}</T>
-                      </Pressable>
+                      </View>
                     );
                   })}
                 </View>
               ))}
             </View>
-            <Row>
-              <DisclosureTrigger title={compact.manual} open={foodEdit === sel}
-                onPress={() => setFoodEdit(foodEdit === sel ? undefined : sel)} testID="dayManualEntry" />
-            </Row>
-            {foodEdit === sel ? <View {...motion("appear")}>{foodFields}</View> : null}
             {score && (score.kcal.status === 'over' || score.kcal.status === 'under' || score.protein.status === 'under') ? (
               <T size={12} testID="dayNutritionWarning">
                 {D.food.kcal}: {metricText(L, score.kcal, 'kcal')} · {D.food.p}: {metricText(L, score.protein, 'protein')}
@@ -476,11 +465,7 @@ export function DayScreen({
             <T muted size={12}>
               {!e.reportSentAt ? compact.notSent : ''}{closeStatus ? (e.reportSentAt ? '' : ' · ') + compact.closed : ''}
             </T>
-            {kcalShown == null ? <DisclosureTrigger title={compact.noFood + ': ' + compact.manual}
-              open={foodEdit === sel} onPress={() => {
-                setFoodEdit(foodEdit === sel ? undefined : sel);
-                if (foodEdit !== sel) scrollToNutrition?.(nutritionTop.current);
-              }} testID="reportMissingNutrition" /> : null}
+            {kcalShown == null ? <T muted size={12} testID="reportMissingNutrition">{compact.noFood}</T> : null}
             {reportButtons}
             {reportNotice}
             {closeStatus == null ? <Btn small title={D.score.close} onPress={closeDay} testID="closeDay" /> : null}

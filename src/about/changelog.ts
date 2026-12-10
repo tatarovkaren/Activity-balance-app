@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.70.3',
+    ru: ['В Продвинутом режиме все способы ввода питания теперь под одной кнопкой «Добавить еду» в карточке «Питание · КБЖУ».'],
+    en: ['In Advanced, all food entry options now open from one Add Food button in the Nutrition card.'],
+  },
+  {
     v: '0.70.2',
     ru: [
       'Когда тренд веса достигает цели, можно посмотреть планку поддержания и подтвердить переход.',

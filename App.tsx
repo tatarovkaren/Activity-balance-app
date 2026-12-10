@@ -18,7 +18,7 @@ import { ChillDay } from './src/screens/ChillDay';
 import { ProfileScreen } from './src/screens/Profile';
 import { FoodScreen } from './src/screens/Food';
 import { FoodDiary } from './src/screens/FoodDiary';
-import { FatSecretManual } from './src/screens/FatSecretManual';
+import { FatSecretManual, type FatSecretSuccess } from './src/screens/FatSecretManual';
 import { clearFatSecretCallback, fatSecretAvailable, readFatSecretCallback } from './src/data/fatsecretManual';
 import { CuratorScreen } from './src/screens/Curator';
 import { LegalView, useLegalRoute } from './src/screens/Legal';
@@ -80,6 +80,12 @@ function Shell({ fatSecretCallback, clearPendingFatSecret }: {
   const [fatSecretReturn, setFatSecretReturn] = useState<'day' | 'food' | 'profile'>(() => fatSecretCallback?.source ?? (fatSecretCallback?.date ? 'day' : 'food'));
   const [tab, setTab] = useState<Tab>(() => fatSecretCallback ? 'fatsecret' : 'day');
   const [sel, setSel] = useState<ISODate>(() => fatSecretCallback?.date ?? todayISO());
+  const [fatSecretResult, setFatSecretResult] = useState<{ date: ISODate; owner: string; result: FatSecretSuccess }>();
+  useEffect(() => {
+    if (!fatSecretResult) return;
+    const timer = setTimeout(() => setFatSecretResult(undefined), 7000);
+    return () => clearTimeout(timer);
+  }, [fatSecretResult]);
   const [foodMeal, setFoodMeal] = useState<MealSlot | null>(null);
   const [photoEntry, setPhotoEntry] = useState<{ from: 'day' } | { from: 'food'; meal: MealSlot }>({ from: 'day' });
   const [legal, closeLegal] = useLegalRoute();
@@ -173,11 +179,20 @@ function Shell({ fatSecretCallback, clearPendingFatSecret }: {
       data.profile.uiMode !== 'basic' && (tab === 'fact' || tab === 'charts'));
   const hasFatSecret = session.mode === 'cloud' && fatSecretAvailable();
   const openFatSecret = (date?: ISODate, from: 'day' | 'food' | 'profile' = date ? 'day' : 'food') => {
+    setFatSecretResult(undefined);
     setFatSecretDate(date);
     setFatSecretReturn(from);
     setTab('fatsecret');
   };
   const scrollToReply = (y: number) => scroll.current?.scrollTo({ y: y + 12, animated: true });
+  const showFatSecretResult = (result: FatSecretSuccess) => {
+    const date = result.date ?? sel;
+    clearPendingFatSecret();
+    setSel(date);
+    setFatSecretResult({ date, owner: session.userId, result });
+    setTab('day');
+  };
+  const fsResult = fatSecretResult?.owner === session.userId && fatSecretResult.date === sel ? fatSecretResult.result : undefined;
   const openFatSecretDay = hasFatSecret ? () => openFatSecret(sel) : undefined;
   const openFood = () => {
     setFoodMeal(null);
@@ -242,11 +257,15 @@ function Shell({ fatSecretCallback, clearPendingFatSecret }: {
             </View> : null}
             {tab === 'day' ? (
               <>
+                {fsResult ? <View accessibilityLiveRegion="polite" testID="fatsecretDayResult"
+                  style={{ padding: 8, marginBottom: 8 }}>
+                  <T size={13} color={t.green}>FatSecret: {fsResult.kind === 'updated'
+                    ? tx.fatsecretManual.updated : tx.fatsecretManual.done(fsResult.added, fsResult.skipped)}</T>
+                </View> : null}
                 {data.basicModeMigrated && data.profile.uiMode === 'chill' ? <BasicModeNotice /> : null}
                 {data.profile.uiMode === 'chill'
                   ? <ChillDay sel={sel} setSel={setSel} openCharts={() => setTab('charts')} openFood={openFood} openPhoto={openPhotoFromDay} openFatSecret={openFatSecretDay} scrollToReply={scrollToReply} />
-                  : <DayScreen sel={sel} setSel={setSel} openFood={openFood} openPhoto={openPhotoFromDay} openFatSecret={openFatSecretDay} scrollToReply={scrollToReply}
-                    scrollToNutrition={y => scroll.current?.scrollTo({ y: y + 16, animated: true })} />}
+                  : <DayScreen sel={sel} setSel={setSel} openFood={openFood} openPhoto={openPhotoFromDay} openFatSecret={openFatSecretDay} scrollToReply={scrollToReply} />}
               </>
             ) : null}
             {(tab === 'food' || tab === 'foodPhoto') && foodMeal ? (
@@ -262,7 +281,7 @@ function Shell({ fatSecretCallback, clearPendingFatSecret }: {
             ) : null}
             {tab === 'food' && !foodMeal ? <FoodDiary date={sel} setDate={setSel} onClose={() => setTab('day')} onAdd={setFoodMeal} onFatSecret={hasFatSecret ? () => openFatSecret() : undefined} /> : null}
             {tab === 'fatsecret' && hasFatSecret ? <FatSecretManual key={session.userId} callback={fatSecretCallback} date={fatSecretDate}
-              connectionOnly={fatSecretReturn === 'profile'} onCallbackHandled={clearPendingFatSecret}
+              connectionOnly={fatSecretReturn === 'profile'} onCallbackHandled={clearPendingFatSecret} onImported={showFatSecretResult}
               backLabel={fatSecretReturn === 'profile' ? tx.tabs.profile : undefined}
               onClose={() => { clearPendingFatSecret(); setTab(fatSecretReturn); }} /> : null}
             {tab === 'fact' ? <FactScreen sel={sel} setSel={setSel} /> : null}
