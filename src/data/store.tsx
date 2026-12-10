@@ -13,7 +13,7 @@ import type { HandProfile } from '../core/photo/estimate';
 import { addPhotoMeal, editsFromMeal, removePhotoMeal, type PhotoEdit } from '../core/photo/meals';
 import type { Food } from '../core/photo/foods';
 import { CATALOG_PROVIDER, mergeCustomFoods, upsertCustomFood } from '../core/photo/custom';
-import { withGoal, type GoalProposal, type GoalSetting } from '../core/targets';
+import { capturePlan, mergePlanHistory, withGoal, type GoalProposal, type GoalSetting } from '../core/targets';
 import { demoCuratorAccount, demoDays, demoProfile, type DemoLabels } from '../core/demo';
 import {
   addReferral,
@@ -36,6 +36,7 @@ import { load, save, clearAll, cloudDraftKey, remove } from './storage';
 import { diaryCheckpoint, readDiaryCheckpoint, type DiaryCache, type PendingSync } from './diaryCache';
 import {
   clientEndLink,
+  cloudPlanHistoryEnabled,
   currentUser,
   myCuratorLink,
   myDayComments,
@@ -245,7 +246,8 @@ function applyDraft(data: AppData, draft: CloudDraft): AppData {
     if (entry) days[date] = entry;
     else delete days[date];
   }
-  return migrateBasicMode({ ...data, days, profile: draft.profile ?? data.profile, keep: draft.keep ?? data.keep });
+  const profile=draft.profile ? {...draft.profile,planHistory:mergePlanHistory(data.profile.planHistory,draft.profile.planHistory)} : data.profile;
+  return migrateBasicMode({ ...data, days, profile, keep: draft.keep ?? data.keep });
 }
 
 const Ctx = createContext<StoreApi | null>(null);
@@ -526,6 +528,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             else delete days[date];
           }
           let profile = keepProfile || !snap.profile ? cur.profile : { ...DEFAULT_PROFILE, ...snap.profile };
+          if (cloudPlanHistoryEnabled()) profile={...profile,planHistory:mergePlanHistory(snap.profile?.planHistory,cur.profile.planHistory)};
           if (profile.onboarded == null && Object.keys(snap.days).length) profile = { ...profile, onboarded: true };
           return migrateBasicMode({ ...cur, days, profile, keep: keepProfile ? cur.keep : snap.keep ?? cur.keep });
         });
@@ -643,6 +646,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       off();
     };
   }, [session.mode, pushNow, resumeCloud]);
+
+  // Capture only a real current-day plan after boot/hydration. The local cache and
+  // existing pending profile queue preserve new revisions; cloud opt-in requires migration.
+  const captureEnabled = session.mode === 'local' || session.mode === 'demo' ||
+    (session.mode === 'cloud' && cloudPlanHistoryEnabled() && !loadingCloud && cloudHydrated.current);
+  useEffect(() => {
+    if (!ready || leaving || !captureEnabled || session.role !== 'client' || !data.profile.onboarded || signingOut.current) return;
+    const next=capturePlan(data.profile,data.days,data.keep,todayISO(),Date.now());
+    if(next===data.profile) return;
+    if(session.mode==='cloud') { pendingProfile.current=++revision.current; schedulePush(); }
+    setData(cur=>cur===data ? {...cur,profile:next} : cur);
+  },[ready,leaving,captureEnabled,session.mode,session.role,data,schedulePush]);
 
   // ---- действия ----
   const touchDays = (dates: ISODate[]) => {
@@ -917,15 +932,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     setGoal: (g) => {
       const start = todayISO();
-      setData((cur) => ({ ...cur, profile: { ...cur.profile, goals: withGoal(cur.profile.goals, { ...g, start }) } }));
+      const at=Date.now();
+      setData(cur=>{
+        const profile={...cur.profile,goals:withGoal(cur.profile.goals,{...g,start})};
+        return {...cur,profile:captureEnabled?capturePlan(profile,cur.days,cur.keep,start,at,true):profile};
+      });
       touchProfile();
     },
     recalcGoal: () => {
       const d = todayISO();
-      setData((cur) => ({
-        ...cur,
-        profile: { ...cur.profile, goalRecalc: [...(cur.profile.goalRecalc || []).filter((x) => x !== d), d].slice(-60) },
-      }));
+      const at=Date.now();
+      setData(cur=>{
+        const profile={...cur.profile,goalRecalc:[...(cur.profile.goalRecalc || []).filter(x=>x!==d),d].slice(-60)};
+        return {...cur,profile:captureEnabled?capturePlan(profile,cur.days,cur.keep,d,at,true):profile};
+      });
       touchProfile();
     },
     answerProposal: async (id, accept) => {
@@ -935,13 +955,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const start = todayISO();
       // цель по шагам (рекомендация «добавить шаги») — в профиль, остальное — новый режим цели
       const { stepGoal, workoutGoal, ...setting } = p.setting;
-      setData((cur) => ({
-        ...cur,
-        goalProposals: (cur.goalProposals || []).filter((x) => x.id !== id),
-        profile: accept
-          ? { ...cur.profile, ...(stepGoal ? { stepGoal } : {}), ...(workoutGoal ? { workoutGoal: clampWorkoutGoal(workoutGoal) } : {}), goals: withGoal(cur.profile.goals, { ...setting, start, by: 'curator' }) }
-          : cur.profile,
-      }));
+      const at=Date.now();
+      setData(cur=>{
+        const profile=accept
+          ? {...cur.profile,...(stepGoal?{stepGoal}:{}),...(workoutGoal?{workoutGoal:clampWorkoutGoal(workoutGoal)}:{}),goals:withGoal(cur.profile.goals,{...setting,start,by:'curator'})}
+          : cur.profile;
+        return {...cur,goalProposals:(cur.goalProposals||[]).filter(x=>x.id!==id),
+          profile:accept&&captureEnabled?capturePlan(profile,cur.days,cur.keep,start,at,true):profile};
+      });
       if (accept) touchProfile();
     },
     startLocal: async (role) => {

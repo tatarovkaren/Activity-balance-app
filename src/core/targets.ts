@@ -232,7 +232,7 @@ export interface Targets {
   /** Поправка к расчётной планке из рекомендации, ккал. */
   adjust?: number;
   warnings: TargetWarning[];
-  /** Reconstructable decision provenance; not an immutable historical snapshot. */
+  /** Calculation provenance. Persisted snapshots are separate from the calculated value. */
   decision?: PlanDecision;
 }
 
@@ -327,11 +327,21 @@ export function computeTargets(i: TargetInput): Targets | { error: SettingError 
 
 // ---- Планка на выбранный день из дневника ----
 
+/** A saved plan is not a backfill: effectiveFrom is the day it was actually adopted. */
+export interface PlanSnapshot {
+  version: 1;
+  id: string;
+  effectiveFrom: ISODate;
+  savedAt: number;
+  anchor: ISODate;
+  setting: GoalSetting;
+  targets: Targets;
+}
 export type DayPlan =
   | { kind: 'none' }
   | { kind: 'noData'; setting: GoalSetting; anchor: ISODate }
   | { kind: 'error'; setting: GoalSetting; anchor: ISODate; error: SettingError }
-  | { kind: 'ok'; setting: GoalSetting; anchor: ISODate; targets: Targets; adaptive: AdaptiveResult | null };
+  | { kind: 'ok'; setting: GoalSetting; anchor: ISODate; targets: Targets; adaptive: AdaptiveResult | null; snapshot?: Pick<PlanSnapshot, 'id' | 'effectiveFrom' | 'savedAt'> };
 
 /**
  * Планка на день sel. Расход и вес берутся на конец дня перед датой отсчёта (понедельник,
@@ -400,10 +410,14 @@ function candidatePlan(profile: Profile, days: DayMap, keep: KeepMap, sel: ISODa
  * With no trusted anchor, retain the original starting calculation, subject to current floors.
  * This is deterministic provenance, not a persisted/immutable plan ledger.
  */
-export function dayPlan(profile: Profile, days: DayMap, keep: KeepMap, sel: ISODate): DayPlan {
+function calculateDayPlan(profile: Profile, days: DayMap, keep: KeepMap, sel: ISODate): DayPlan {
   const current = candidatePlan(profile, days, keep, sel);
   if (current.kind !== 'ok' || current.adaptive?.quality?.tier === 'high') return current;
   const { setting: g, anchor } = current;
+  // Prefer the real previously adopted plan to a reconstruction after old diary edits.
+  const adopted = latestSnapshot(profile.planHistory, s => s.effectiveFrom < sel && sameSetting(s.setting, g));
+  if (adopted) return candidatePlan(profile, days, keep, sel, false,
+    { targets: adopted.targets, anchor: adopted.anchor, starting: adopted.targets.decision?.source === 'starting' });
   const keys = Object.keys(days).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= anchor).sort();
   // Only weeks with observations can have a high-confidence anchor. Include following Monday
   // and explicit recalculations, while avoiding scans over entirely empty periods.
@@ -431,6 +445,62 @@ export function dayPlan(profile: Profile, days: DayMap, keep: KeepMap, sel: ISOD
   if (initial.kind !== 'ok') return candidatePlan(profile, days, keep, sel, true);
   if (initial.anchor === anchor) return initial;
   return candidatePlan(profile, days, keep, sel, false, { targets: initial.targets, anchor: initial.anchor, starting: true });
+}
+
+/** Merge append-only records; first copy wins for a duplicate ID. Never truncate history. */
+export function mergePlanHistory(...sources: (PlanSnapshot[] | undefined)[]): PlanSnapshot[] {
+  const rows = new Map<string, PlanSnapshot>();
+  for (const source of sources) for (const s of Array.isArray(source) ? source : []) {
+    if (!s || s.version !== 1 || typeof s.id !== 'string' || !s.id || !/^\d{4}-\d{2}-\d{2}$/.test(s.effectiveFrom) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(s.anchor) || s.anchor > s.effectiveFrom ||
+        !Number.isFinite(s.savedAt) || !s.setting || !GOAL_MODES.includes(s.setting.mode) ||
+        !s.targets || s.targets.mode !== s.setting.mode || !s.targets.pace ||
+        !Array.isArray(s.targets.warnings) ||
+        ![s.targets.kcal,s.targets.protein,s.targets.fat,s.targets.carbs,s.targets.E,s.targets.weight,s.targets.bmr,s.targets.pct,s.targets.kgPerWeek,s.targets.proteinCoef].every(Number.isFinite) ||
+        s.targets.kcal <= 0 || s.targets.weight <= 0 || s.targets.E <= 0 ||
+        s.targets.protein < 0 || s.targets.fat < 0 || s.targets.carbs < 0) continue;
+    if (!rows.has(s.id)) rows.set(s.id, s);
+  }
+  return [...rows.values()].sort((a,b) => a.effectiveFrom.localeCompare(b.effectiveFrom) || a.savedAt-b.savedAt || a.id.localeCompare(b.id));
+}
+function sameSetting(a: GoalSetting, b: GoalSetting) {
+  return a.start === b.start && a.mode === b.mode && a.pacePct === b.pacePct &&
+    a.targetDate === b.targetDate && a.proteinPerLean === b.proteinPerLean &&
+    a.proteinPerKg === b.proteinPerKg && a.kcalManual === b.kcalManual &&
+    a.kcalAdjust === b.kcalAdjust;
+}
+function latestSnapshot(history: PlanSnapshot[] | undefined, matches: (s: PlanSnapshot)=>boolean) {
+  return mergePlanHistory(history).filter(matches).pop();
+}
+export function savedPlan(profile: Profile, sel: ISODate): PlanSnapshot | undefined {
+  return latestSnapshot(profile.planHistory, s => s.effectiveFrom <= sel && mondayOf(s.effectiveFrom) === mondayOf(sel));
+}
+export function dayPlan(profile: Profile, days: DayMap, keep: KeepMap, sel: ISODate): DayPlan {
+  const saved = savedPlan(profile, sel);
+  if (!saved) return calculateDayPlan(profile, days, keep, sel);
+  const base = shiftDate(saved.anchor,-1);
+  return { kind:'ok', setting:saved.setting, anchor:saved.anchor, targets:saved.targets,
+    adaptive:adaptiveTDEE(base,{profile,days},keep),
+    snapshot:{id:saved.id,effectiveFrom:saved.effectiveFrom,savedAt:saved.savedAt} };
+}
+/** Record today's real adoption, not a speculative historical calculation.
+ * Explicit recalc/goal change appends a new revision even on the same calendar day. */
+export function capturePlan(profile: Profile, days: DayMap, keep: KeepMap, today: ISODate, now: number, explicit = false): Profile {
+  const current = savedPlan(profile,today);
+  if (current && !explicit) return profile;
+  const p = calculateDayPlan(profile,days,keep,today);
+  if (p.kind !== 'ok') return profile;
+  const history = mergePlanHistory(profile.planHistory);
+  const savedAt = Math.max(now, ...history.filter(s=>s.effectiveFrom===today).map(s=>s.savedAt+1));
+  // Stable content suffix prevents different concurrent calculations with equal timestamps
+  // from being treated as the same record. IDs contain no raw health values.
+  let hash=2166136261;
+  const content=JSON.stringify([p.setting,p.targets]);
+  for(let i=0;i<content.length;i++) hash=Math.imul(hash^content.charCodeAt(i),16777619);
+  const id=today+':'+savedAt+':'+(hash>>>0).toString(16);
+  const snap: PlanSnapshot = {version:1,id,effectiveFrom:today,savedAt,anchor:p.anchor,
+    setting:JSON.parse(JSON.stringify(p.setting)),targets:JSON.parse(JSON.stringify(p.targets))};
+  return {...profile,planHistory:mergePlanHistory(history,[snap])};
 }
 
 // ---- Факт / цель ----

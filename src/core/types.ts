@@ -1,6 +1,6 @@
 import type { LayoutMode } from '../ui/layout';
 import type { ISODate } from './dates';
-import type { GoalSetting } from './targets';
+import type { GoalSetting, PlanSnapshot } from './targets';
 import type { NotifyPrefs } from './notify';
 
 export type Sex = 'male' | 'female';
@@ -51,6 +51,8 @@ export interface Profile {
   goals?: GoalSetting[];
   /** Даты ручного «пересчитать сейчас» (последние 60). */
   goalRecalc?: ISODate[];
+  /** Owner-only adopted plan revisions. Never include in the curator-visible cloud profile JSON. */
+  planHistory?: PlanSnapshot[];
   /** Как пользователь ведёт дневник: крупы сухими/мясо сырым или в готовом виде. */
   diaryWeights: 'raw' | 'cooked';
   plan: Plan;

@@ -1,6 +1,7 @@
 // СОБРАНО АВТОМАТИЧЕСКИ из src/core командой `npm run fn:bundle`. Не править руками.
 // Типы, которые серверу не нужны, заменены заглушками.
 type GoalSetting = any;
+type PlanSnapshot = any;
 type NotifyPrefs = any;
 // Compatibility with the stored Fold layout field; the Edge Function does not use this setting.
 type LayoutMode = 'auto' | 'single' | 'double';
@@ -128,6 +129,8 @@ export interface Profile {
   goals?: GoalSetting[];
   /** Даты ручного «пересчитать сейчас» (последние 60). */
   goalRecalc?: ISODate[];
+  /** Owner-only adopted plan revisions. Never include in the curator-visible cloud profile JSON. */
+  planHistory?: PlanSnapshot[];
   /** Как пользователь ведёт дневник: крупы сухими/мясо сырым или в готовом виде. */
   diaryWeights: 'raw' | 'cooked';
   plan: Plan;

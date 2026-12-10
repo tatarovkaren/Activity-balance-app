@@ -23,6 +23,7 @@ export function DiaryProgress({ entry, adaptive, plan }: {entry?: DayEntry; adap
     <T size={12}>{ru ? 'Заполненность показывает наличие основных полей, а не соблюдение цели или полноту фактического рациона. БЖУ и замеры не обязательны для этого счётчика.' : 'Coverage counts recorded core fields, not goal adherence or all food consumed. Macros and body measurements are not required for this count.'}</T>
     <T size={12}>{ru ? 'БЖУ: ' : 'Macros: '}{c.food === 'complete' ? (ru ? 'все поля внесены' : 'all fields logged') : c.food === 'partial' ? (ru ? 'не все поля подтверждены' : 'not all fields confirmed') : (ru ? 'нет данных' : 'no data')}</T>
     {adaptive ? <T muted size={12}>{reliabilityDetails(L, adaptive)}</T> : null}
+    {plan.kind === 'ok' && plan.snapshot ? <T muted size={12}>{ru ? 'Сохранённая планка от ' : 'Saved target from '}{L.f.dmy(plan.snapshot.effectiveFrom)}</T> : null}
     {tg?.decision ? <T muted size={12}>{ru ? 'Основание планки: ' : 'Target basis: '}{L.f.dmy(tg.decision.basisAnchor)}</T> : null}
   </>}>
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,alignItems:'center'}} testID="diaryCoverage">
