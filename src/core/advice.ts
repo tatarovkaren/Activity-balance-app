@@ -6,7 +6,7 @@
 
 import { adaptiveTDEE, type AdaptiveResult } from './adaptive';
 import { ageAt, dayDiff, parseISO, shiftDate, type ISODate } from './dates';
-import { dayKcal, mifflin } from './energy';
+import { analysisKcal, mifflin } from './energy';
 import { planCache } from './dayscore';
 import { activeGoal, KCAL_FLOOR, MIN_PAL, mondayOf, type GoalSetting } from './targets';
 import type { AdviceMark, DayMap, KeepMap, Profile } from './types';
@@ -125,7 +125,7 @@ export function analyze(profile: Profile, days: DayMap, keep: KeepMap, g: GoalSe
     if (!excl.has(d) && !days[d]?.anomaly) win.push(d);
   }
   const weighings = win.filter((d) => (days[d]?.weight || 0) > 0).length;
-  const kcalDays = win.filter((d) => (dayKcal(days[d]) || 0) > 0);
+  const kcalDays = win.filter((d) => (analysisKcal(days[d]) || 0) > 0);
   if (weighings < ADVICE.MIN_WEIGHINGS || kcalDays.length < ADVICE.MIN_KCAL_DAYS) return { reason: 'lowData', weighings, kcalDays: kcalDays.length };
 
   // соблюдение планки: среднее отклонение съеденного от планки дня
@@ -133,7 +133,7 @@ export function analyze(profile: Profile, days: DayMap, keep: KeepMap, g: GoalSe
   const dev: { d: ISODate; pct: number }[] = [];
   for (const d of kcalDays) {
     const p = plan(d);
-    if (p.kind === 'ok') dev.push({ d, pct: (dayKcal(days[d])! - p.targets.kcal) / p.targets.kcal });
+    if (p.kind === 'ok') dev.push({ d, pct: (analysisKcal(days[d])! - p.targets.kcal) / p.targets.kcal });
   }
   if (!dev.length) return null;
   const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
@@ -212,10 +212,10 @@ function underSigns(r: AdaptiveResult, days: DayMap, win: ISODate[], bmr: number
   const wd = (d: ISODate) => parseISO(d).getDay();
   const weekend = win.filter((d) => wd(d) === 0 || wd(d) === 6);
   const weekdays = win.filter((d) => wd(d) !== 0 && wd(d) !== 6);
-  const filled = (list: ISODate[]) => list.filter((d) => (dayKcal(days[d]) || 0) > 0);
+  const filled = (list: ISODate[]) => list.filter((d) => (analysisKcal(days[d]) || 0) > 0);
   if (weekend.length >= 4 && filled(weekend).length <= weekend.length / 2 && filled(weekdays).length >= weekdays.length * 0.8)
     out.push('emptyWeekends');
-  const k = filled(weekdays).map((d) => dayKcal(days[d])!);
+  const k = filled(weekdays).map((d) => analysisKcal(days[d])!);
   if (k.length >= 8) {
     const m = k.reduce((a, b) => a + b, 0) / k.length;
     const sd = Math.sqrt(k.reduce((a, b) => a + (b - m) ** 2, 0) / k.length);

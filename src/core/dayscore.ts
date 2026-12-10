@@ -4,7 +4,7 @@
 // Ядро отдаёт коды и числа, тексты — в src/i18n, цвета — в src/ui.
 
 import { shiftDate, todayISO, type ISODate } from './dates';
-import { dayKcal } from './energy';
+import { dayKcal, nutritionEvidence } from './energy';
 import { anchorDate, activeGoal, dayPlan, KCAL_FLOOR, type DayPlan, type GoalMode, type Targets } from './targets';
 import type { DayEntry, DayMap, KeepMap, Profile, Sex } from './types';
 
@@ -81,7 +81,7 @@ export function scoreProtein(fact: number | undefined, target: number, open: boo
 /** Шаги: от цели ✓, 90–100 % ≈, ниже ▼ жёлтый. Не внесены — не оцениваем. */
 export function scoreSteps(fact: number | undefined, goal: number, open: boolean): MetricScore {
   const base = { target: goal, lo: goal, fact };
-  if (!fact || !(goal > 0)) return { ...base, status: 'none', tone: 'none' };
+  if (fact == null || !(goal > 0)) return { ...base, status: 'none', tone: 'none' };
   if (fact >= goal) return { ...base, status: 'ok', tone: 'ok' };
   if (open) return { ...base, status: 'left', tone: 'progress', diff: goal - fact };
   if (fact >= NEAR_SHARE * goal) return { ...base, status: 'near', tone: 'warn', diff: fact - goal };
@@ -97,6 +97,9 @@ export type DayVerdict = 'ok' | 'near' | 'over' | 'under' | 'open' | 'noData';
 
 export interface DayScore {
   verdict: DayVerdict;
+  /** Data availability is independent of meeting the targets. */
+  coverage: { nutrition: 'none' | 'partial' | 'complete'; weight: boolean; steps: boolean; protein: boolean; fat: boolean; carbs: boolean };
+  goalAssessment: 'met' | 'notMet' | 'unknown' | 'inProgress';
   /** Сколько показателей (ккал, белок, шаги) не в цели — для «! мимо: 2». */
   misses: number;
   open: boolean;
@@ -140,7 +143,16 @@ export function scoreDay(e: DayEntry | undefined, d: ISODate, tg: Targets, profi
   else if (list.some((m) => m.status === 'under')) verdict = 'under';
   else if (misses) verdict = 'near';
   else verdict = 'ok';
-  return { verdict, misses, open, closedBy: closedBy ?? undefined, kcal, protein, steps, mode: tg.mode, tone };
+  const n = nutritionEvidence(e);
+  const has = (v: number | undefined) => v != null && Number.isFinite(v) && v >= 0;
+  const coverage = { nutrition: n.coverage, weight: has(e?.weight) && e!.weight! > 0, steps: has(e?.steps),
+    protein: has(e?.protein), fat: has(e?.fat), carbs: has(e?.carbs) };
+  const allGoalsRecorded = kcal.status !== 'none' && protein.status !== 'none' && (profile.stepGoal <= 0 || steps.status !== 'none');
+  const goalAssessment = open ? 'inProgress' : n.explicitlyIncomplete || kcal.status === 'none' ? 'unknown'
+    : misses > 0 ? 'notMet' : allGoalsRecorded ? 'met' : 'unknown';
+  // Preserve visible recorded deviations; never award an overall success for missing goal metrics.
+  if (!open && (n.explicitlyIncomplete || (verdict === 'ok' && goalAssessment === 'unknown'))) verdict = 'noData';
+  return { verdict, coverage, goalAssessment, misses, open, closedBy: closedBy ?? undefined, kcal, protein, steps, mode: tg.mode, tone: verdict === 'noData' ? 'none' : tone };
 }
 
 /**

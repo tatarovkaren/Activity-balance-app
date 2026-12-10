@@ -9,7 +9,7 @@ import { Pressable, View } from 'react-native';
 import { shiftDate, type ISODate } from '../core/dates';
 import type { DayEntry } from '../core/types';
 import { parseDayVital, type DayVital } from '../core/day-vitals';
-import { kcalMismatch, macroKcal } from '../core/energy';
+import { kcalMismatch, dayKcal } from '../core/energy';
 import { DiaryCharts } from './Charts';
 import { DisclosureTrigger } from '../ui/DayDisclosure';
 import { goalForecast } from '../core/adaptive';
@@ -125,7 +125,7 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
   };
   const workoutCount = completedWorkouts(e).length;
   const empty = L.lang === 'ru' ? 'Не внесено' : 'Not logged';
-  const kcal = e.kcal ?? macroKcal(e.protein, e.fat, e.carbs);
+  const kcal = dayKcal(e);
   const activity = [
     e.steps == null ? null : f.int(e.steps) + (L.lang === 'ru' ? ' шагов' : ' steps'),
     workoutCount ? workoutCount + (L.lang === 'ru' ? ' трен.' : workoutCount === 1 ? ' workout' : ' workouts') : null,

@@ -3,7 +3,7 @@
 
 import { dayDiff, shiftDate, type ISODate } from './dates';
 import { lastBodyFat } from './body';
-import { dayKcal, energyModel, KCAL_PER_KG, PaceIndex, weightNear, type EnergyResult } from './energy';
+import { analysisKcal, energyModel, KCAL_PER_KG, PaceIndex, weightNear, type EnergyResult } from './energy';
 import type { AnomalyReason, DayEntry, DayMap, KeepMap, Profile } from './types';
 
 export const PARAMS = {
@@ -134,7 +134,7 @@ export function adaptiveTDEE(sel: ISODate, ctx: ModelCtx, keep: KeepMap): Adapti
   const model = makeDayModel(ctx);
   const has = (d: ISODate) => {
     const e = all[d];
-    return !!e && ((e.weight || 0) > 0 || (dayKcal(e) || 0) > 0);
+    return !!e && ((e.weight || 0) > 0 || (analysisKcal(e) || 0) > 0);
   };
   const known = Object.keys(all)
     .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= sel && has(d))
@@ -157,7 +157,7 @@ export function adaptiveTDEE(sel: ISODate, ctx: ModelCtx, keep: KeepMap): Adapti
     const wv = e.weight || 0;
     W[d] = wv > 0 ? wv : 0;
     if (wv > 0) lastW = wv;
-    const k = dayKcal(e) || 0;
+    const k = analysisKcal(e) || 0;
     K[d] = k > 0 ? k : 0;
     man[d] = e.anomaly;
     const m = all[d] && K[d] > 0 ? model(e, d, lastW || undefined) : null;
@@ -198,11 +198,11 @@ export function adaptiveTDEE(sel: ISODate, ctx: ModelCtx, keep: KeepMap): Adapti
           }
         }
       }
-      if (!a && K[d] > 0) {
+      if (K[d] > 0) {
         const ks: number[] = [];
         for (let j = Math.max(0, i - 14); j < i; j++) {
           const dj = days[j];
-          if (K[dj] > 0 && !excl[dj]) ks.push(K[dj]);
+          if (K[dj] > 0 && why[dj] !== 'incomplete') ks.push(K[dj]);
         }
         if (ks.length >= 5) {
           ks.sort((x, y) => x - y);
@@ -246,16 +246,16 @@ export function adaptiveTDEE(sel: ISODate, ctx: ModelCtx, keep: KeepMap): Adapti
       const age = i - j;
       const w = Math.pow(0.5, age / P.HALF_LIFE);
       if (!excl[d] && !rec[d] && W[d] > 0) wp.push([j, W[d], w]);
-      if (!excl[d] && K[d] > 0) kp.push([K[d], w]);
+      if (why[d] !== 'incomplete' && K[d] > 0) kp.push([K[d], w]);
       if (age < 28) {
         if (excl[d]) {
           excl28++;
           reasons[why[d]] = (reasons[why[d]] || 0) + 1;
         } else {
           if (W[d] > 0 && !rec[d]) nW28++;
-          if (K[d] > 0) nK28++;
           if (W[d] > 0 || K[d] > 0) normal28++;
         }
+        if (why[d] !== 'incomplete' && K[d] > 0) nK28++;
       }
     }
     let slope: number | null = null;

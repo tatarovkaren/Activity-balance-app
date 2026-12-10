@@ -141,15 +141,15 @@ describe('0.69.8 known defects — #153 baseline', () => {
     expect(r.reliability).toBe('low');
     expect(goalForecast(r, date, 100, undefined).kind).toBe('date');
   });
-  it('DATA-02: partial macros count as calories and missing metrics can yield an OK day', () => {
-    expect(dayKcal({ protein: 100 })).toBe(400);
+  it('DATA-02: partial macros are not total calories, missing goals are not success', () => {
+    expect(dayKcal({ protein: 100 })).toBeUndefined();
     const date = shiftDate(START, 83);
     const p = dayPlan(profile, days, {}, date);
     if (p.kind !== 'ok') throw new Error('Expected baseline plan');
-    expect(scoreDay({ kcal: p.targets.kcal }, date, p.targets, profile, NOW).verdict).toBe('ok');
+    expect(scoreDay({ kcal: p.targets.kcal }, date, p.targets, profile, NOW)).toMatchObject({ verdict: 'noData', goalAssessment: 'unknown' });
     const a = energyModel({ weight: 100, kcal: 2400, protein: 100 }, START, { profile })!;
     const b = energyModel({ weight: 100, kcal: 2400 }, START, { profile })!;
-    expect(a.tef).toBe(100);
+    expect(a.tef).toBe(300);
     expect(b.tef).toBe(240);
   });
   it('SAFE-04: floor can exceed expenditure while displayed planned change is zero', () => {
