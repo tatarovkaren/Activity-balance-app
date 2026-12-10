@@ -254,7 +254,7 @@ export function DayScreen({
       ) : null}
 
       <ProposalCards />
-      {adv ? <DiaryProgress entry={e} adaptive={d.adaptive} plan={plan} /> : null}
+      {adv ? <DiaryProgress date={sel} days={days} entry={e} adaptive={d.adaptive} plan={plan} /> : null}
       {!adv && sel === today ? <AdviceCard /> : null}
 
       <View testID="dayVitalCards" onLayout={adv ? (e) => setVitalsWidth(e.nativeEvent.layout.width) : undefined}

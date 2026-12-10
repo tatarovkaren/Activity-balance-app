@@ -140,7 +140,7 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
   return (
     <View testID="chillDay">
       <DiaryDayHeader mode="chill" date={sel} onPick={setSel} />
-      <DiaryProgress entry={e} adaptive={derived.adaptive} plan={plan} />
+      <DiaryProgress date={sel} days={days} entry={e} adaptive={derived.adaptive} plan={plan} />
       <DiaryCharts sel={sel} profile={profile} days={days} keep={keep} advanced compact bodyTrend free={storePlan === 'free'}
         bodyTrendFooter={profile.goalWeightKg != null ? <T muted size={12} style={{marginTop:6}}>{goalText(L,
           goalForecast(derived.adaptive, sel, profile.goalWeightKg, e.weight ?? derived.weight))}</T> : null} />

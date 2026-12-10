@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.70.1',
+    ru: ['Карточка достоверности показывает заполненность за 28 дней в Лайте, Продвинутом и отчёте клиента у куратора.'],
+    en: ['The reliability card shows 28 days of diary coverage in Light, Advanced, and the client report in the coach workspace.'],
+  },
+  {
     v: '0.70.0',
     ru: [
       'Достоверность расхода учитывает полноту, регулярность и свежесть дневника. При слабых данных приложение удерживает последнюю надёжную планку.',
