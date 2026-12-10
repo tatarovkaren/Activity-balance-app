@@ -246,6 +246,7 @@ export const ru = {
       done: 'Понятно',
     },
     replyInbox: {
+      messageSentAt: (stamp: string) => `Отправлено: ${stamp}`,
       yourResponse: 'Ваш ответ',
       clientResponse: 'Ответ клиента',
       replyToCoach: 'Ответить куратору',

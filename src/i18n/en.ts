@@ -237,6 +237,7 @@ export const en: Dict = {
       done: 'Got it',
     },
     replyInbox: {
+      messageSentAt: (stamp) => `Sent: ${stamp}`,
       yourResponse: 'Your reply',
       clientResponse: 'Client reply',
       replyToCoach: 'Reply to your coach',

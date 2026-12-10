@@ -11,6 +11,7 @@ import { useI18n } from '../i18n';
 import { Btn, Card, Note, Row, T, TextField } from './kit';
 import { coachSwitchColors } from './palette';
 import { useTheme } from './theme';
+import { MessageSentTime } from './MessageSentTime';
 import { AnchoredDataDialog, measureDialogAnchor } from './AnchoredDataDialog';
 
 const NONE: DayComment[] = [];
@@ -151,6 +152,7 @@ function CoachReplyDialog({ opened, measureBanner, onPick, onClose }: {
     {replies.map(reply => <View key={reply.id} style={{ gap: 4 }}>
       {reply.curatorName ? <T bold size={13}>{reply.curatorName}</T> : null}
       <T size={15} testID="coachReplyDialogBody">{reply.text}</T>
+      <MessageSentTime createdAt={reply.createdAt} testID="coachReplyDialogTime" />
       <ClientReplyThread comment={reply} />
     </View>)}
     {replies.length === 0 ? <T muted size={14}>{copy.unavailable}</T> : null}
@@ -204,6 +206,7 @@ export function CoachReplyPanel({ date, onScroll }: { date: ISODate; onScroll?: 
         {replies.map(r => <View key={r.id} style={{ paddingTop: 8 }}>
           {r.curatorName ? <T size={12} bold>{r.curatorName}</T> : null}
           <T size={14} testID="coachReplyBody">{r.text}</T>
+          <MessageSentTime createdAt={r.createdAt} testID="coachReplyPanelTime" />
           <ClientReplyThread comment={r} />
         </View>)}
       </> : <Pressable testID="coachReplyRead" accessibilityRole="button" onPress={() => ctx?.selectTarget(date)}
@@ -268,6 +271,7 @@ function ClientReplyThread({ comment }: { comment: DayComment }) {
     {replies.map(reply => <View key={reply.id} style={{ gap: 2 }}>
       <T size={12} muted>{C.yourResponse}</T>
       <T size={14} testID="clientReplySent">{reply.text}</T>
+      <MessageSentTime createdAt={reply.createdAt} testID="clientReplySentTime" />
     </View>)}
     {loadFailed ? <Note>{C.responseLoadFailed}</Note> : null}
     {open ? <>
