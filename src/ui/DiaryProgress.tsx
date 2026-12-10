@@ -6,6 +6,7 @@ import { todayISO, type ISODate } from '../core/dates';
 import { useStore } from '../data/store';
 import type { DayEntry, DayMap } from '../core/types';
 import { useI18n } from '../i18n';
+import { DiaryFollowUp } from './DiaryFollowUp';
 import { DiaryReliability } from './DiaryReliability';
 import { T } from './kit';
 import { useTheme } from './theme';
@@ -34,5 +35,6 @@ export function DiaryProgress({ date, days, entry, adaptive, plan }: {date: ISOD
     <T size={13} bold testID="diaryTarget">{ru ? 'Планка: ' : 'Target: '}{tg ? L.f.int(tg.kcal) + ' ' + L.tx.common.kcal : '—'}{held ? (ru ? ' · сохранена' : ' · retained') : ''}</T>
     {risks.length ? <T size={12} color={t.amber} testID="savedPlanReview">{ru ? 'По доступным данным планка требует проверки. История не изменена; не усиливайте ограничения.' : 'Available evidence calls for a target review. History is unchanged; do not intensify restriction.'}</T> : null}
     {tg?.warnings.includes('balanceConflict') ? <T size={12} color={t.amber}>{L.tx.target.warn.balanceConflict}</T> : null}
+    {date === todayISO() ? <DiaryFollowUp date={date} adaptive={adaptive} /> : null}
   </DiaryReliability></View>;
 }
