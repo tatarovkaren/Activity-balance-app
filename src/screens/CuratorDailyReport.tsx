@@ -11,6 +11,7 @@ import { completedWorkouts } from '../core/workout-sessions';
 import { reasonText, workoutDetails, workoutName } from '../ui/format';
 import { Divider, Gap, Note, T, Row } from '../ui/kit';
 import { useTextScale, useTheme } from '../ui/theme';
+import { DiaryReliability } from '../ui/DiaryReliability';
 import { InfoDisclosure } from '../ui/DayDisclosure';
 
 export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry, days, profile, todayPlan, todayTrend, availableWidth, section = 'all' }: {
@@ -106,6 +107,7 @@ export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry
 
   return (
     <>
+      <DiaryReliability date={date} days={days} adaptive={trend} curator />
       {reasons.map(reason => <Note key={reason} color={t.amber}>{R.excluded(reasonText(L, reason))}</Note>)}
       {section === 'all' ? <>
         <Gap h={10} />
