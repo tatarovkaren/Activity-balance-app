@@ -71,7 +71,7 @@ const rng = generator();
 const scenarios = PEOPLE.flatMap(p => ([1, 2, 3] as const).map(d => ({ id: p.id + d, discipline: d, ...fixture(p, d, rng) })));
 
 describe('QA-01: synthetic six-month baseline #153', () => {
-  it.each(scenarios)('$id: 182 days, 26 weekly checkpoints', ({ profile, days, truth, discipline }) => {
+  it.each(scenarios)('$id: 182 days, 26 weekly checkpoints', ({ id, profile, days, truth, discipline }) => {
     expect(truth).toHaveLength(DAYS);
     // Independent conservation check of the fixture, not clinical validation.
     const change = truth[DAYS - 1].weight - PEOPLE.find(p => p.mode === profile.goals?.[0].mode)!.w;
@@ -102,6 +102,17 @@ describe('QA-01: synthetic six-month baseline #153', () => {
       expect(Math.abs(r.E! - actual) / actual).toBeLessThan(0.03);
     }
     if (discipline === 3) expect(r.reliability).toBe('low');
+    const finalPlan = dayPlan(profile, days, {}, END);
+    // Machine-readable evidence from actual production functions, with separate synthetic ground truth.
+    console.info('QA153_METRIC ' + JSON.stringify({ id, endWeight: Number(truth[DAYS-1].weight.toFixed(2)),
+      actualTDEE: Math.round(actual), estimate: r.E == null ? null : Math.round(r.E),
+      absoluteErrorPct: r.E == null ? null : Number((100*Math.abs(r.E-actual)/actual).toFixed(2)),
+      quality: r.quality?.tier, score: r.quality?.score, alpha: r.alpha,
+      plan: finalPlan.kind==='ok' ? finalPlan.targets.kcal : null,
+      planSource: finalPlan.kind==='ok' ? finalPlan.targets.decision?.source : null,
+      loggedDays: Object.values(days).filter(e=>e.kcal!=null).length,
+      weighings: Object.values(days).filter(e=>e.weight!=null).length,
+      partialDays: truth.filter(t=>t.partial).length }));
   });
   it('fixture is reproducible and truth is separate from recorded data', () => {
     const a = fixture(PEOPLE[0], 3, generator());
