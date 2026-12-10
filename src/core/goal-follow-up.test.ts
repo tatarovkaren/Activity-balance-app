@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { DataQuality } from './adaptive';
-import { diaryNeedsRestart, reachedGoal } from './goal-follow-up';
+import type { AdaptiveResult, DataQuality } from './adaptive';
+import { diaryFollowUpKind, diaryNeedsRestart, reachedGoal } from './goal-follow-up';
 
 const today = '2026-12-10';
 const quality: DataQuality = {
@@ -27,5 +27,28 @@ describe('diary follow-up', () => {
     expect(diaryNeedsRestart({ ...previous, [today]: { weight: 80 }, '2026-12-01': { steps: 100 } }, today, null)).toBe(true);
     expect(diaryNeedsRestart({ [today]: { weight: 80 } }, today, null)).toBe(false);
     expect(diaryNeedsRestart({ ...previous, '2026-11-29': { weight: 80 } }, today, null)).toBe(false);
+  });
+});
+
+describe('maintenance offer for coached diaries', () => {
+  const adaptive = trend(79) as AdaptiveResult;
+  const baseline = {
+    days: { [today]: { weight: 79 } },
+    date: today, adaptive, weight: 80,
+    goal: { start: today, mode: 'deficit' as const, by: 'user' as const },
+  };
+
+  it('offers maintenance only when the client has no linked curator', () => {
+    expect(diaryFollowUpKind({ ...baseline, hasCurator: false })).toBe('maintenance');
+    expect(diaryFollowUpKind({ ...baseline, hasCurator: true })).toBeNull();
+    expect(diaryFollowUpKind({
+      ...baseline, hasCurator: true, goal: { ...baseline.goal, by: 'curator' },
+    })).toBeNull();
+  });
+
+  it('keeps the return-to-diary prompt for coached and uncoached clients', () => {
+    const afterBreak = { ...baseline, days: { '2026-11-20': { weight: 80 } }, adaptive: null };
+    expect(diaryFollowUpKind({ ...afterBreak, hasCurator: true })).toBe('restart');
+    expect(diaryFollowUpKind({ ...afterBreak, hasCurator: false })).toBe('restart');
   });
 });
