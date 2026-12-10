@@ -1155,7 +1155,7 @@ export const en: Dict = {
       lowData: (w, k) =>
         `Over 4 weeks: ${w} weigh-ins and ${k} days with calories. More reliable history is needed to change the target. Log food and weight regularly, including weekends. Keep the target unchanged.`,
       quality: (score) => `Data quality: ${score}/100`,
-      progress: (fact, maintain) => maintain ? `Trend ${fact} kg/week is within the maintenance range. Continue your usual routine.` : `Trend ${fact} kg/week is close to the plan. Continue your current routine.`,
+      progress: (fact, maintain) => maintain ? `Trend ${fact} kg/week is within the maintenance range. Continue your usual routine.` : `Trend: ${fact} kg/week. Weight is moving toward your goal.`,
       review: (fact) => `Trend ${fact} kg/week calls for a review of the goal and target. Do not restrict food to compensate; discuss with a professional if needed.`,
       safety: (pct) => `Two recent estimates indicate loss above 1% per week (about ${pct}%). Do not intensify restrictions. Check your well-being and discuss the pace with a professional.`,
       overeat: (pct, where) => `On average you eat ${pct}% above the target${where}. No need to lower it: first try to stick to the current one.`,

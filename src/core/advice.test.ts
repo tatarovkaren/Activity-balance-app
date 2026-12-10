@@ -59,6 +59,11 @@ describe('рекомендация недели: причины по поряд�
     expect(r?.advice.reason).toBe('overeat');
     expect(r?.advice).toMatchObject({ under: false });
   });
+  it('не показывает отклонение питания по одной неделе без прогресса', () => {
+    const days = mk(70, i => ({ weight: i < 63 ? 90 - 0.07 * i : 85.66, kcal: 2600, steps: 9000 }));
+    const p = prof({ goals: [{ start: shiftDate(today, -69), mode: 'deficit', kcalManual: 2200 }] });
+    expect(weeklyAdvice(p, days, {}, today)?.advice).toMatchObject({ reason: 'progress', mode: 'deficit' });
+  });
   it('вносит ровно по планке, вес стоит, расход упёрся в минимум — недоучёт', () => {
     const r = weeklyAdvice(prof(), mk(70, () => ({ weight: 80, kcal: 1500, steps: 8000 })), {}, today);
     expect(r?.advice.reason).toBe('underreport');
@@ -85,11 +90,16 @@ describe('когда рекомендаций нет', () => {
   it('нет цели', () => {
     expect(weeklyAdvice(prof({ goals: [] }), days, {}, today)).toBeNull();
   });
-  it('«Не сейчас» прячет до следующего понедельника', () => {
+  it('«Не сейчас» прячет ту же причину на 28 дней', () => {
     const p = prof({ advice: [{ week: today, at: today, action: 'dismissed', reason: 'underreport' }] });
     expect(weeklyAdvice(p, days, {}, today)).toBeNull();
     expect(weeklyAdvice(p, days, {}, shiftDate(today, 3))).toBeNull();
-    expect(weeklyAdvice(p, days, {}, shiftDate(today, 7))).not.toBeNull();
+    expect(weeklyAdvice(p, days, {}, shiftDate(today, 7))?.advice.reason).toBe('lowData'); // different reason is allowed
+    const future = shiftDate(today, 28);
+    const more = { ...days };
+    for (let i = 0; i < 28; i++) more[shiftDate(today, i)] = { weight: 80, kcal: 1500, steps: 8000 };
+    expect(weeklyAdvice(JSON.parse(JSON.stringify(p)), more, {}, shiftDate(today, 21))).toBeNull();
+    expect(weeklyAdvice(JSON.parse(JSON.stringify(p)), more, {}, future)?.advice.reason).toBe('underreport');
   });
   it('после применённой рекомендации — пауза 2 недели', () => {
     const p = prof({ advice: [{ week: shiftDate(today, -7), at: shiftDate(today, -6), action: 'applied', reason: 'slow' }] });

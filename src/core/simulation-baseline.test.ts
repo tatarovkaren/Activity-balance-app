@@ -4,7 +4,7 @@ import { weeklyAdvice } from './advice';
 import { shiftDate } from './dates';
 import { scoreDay } from './dayscore';
 import { dayKcal, energyModel } from './energy';
-import { computeTargets, dayPlan } from './targets';
+import { capturePlan, computeTargets, dayPlan } from './targets';
 import { DEFAULT_PROFILE, type DayEntry, type DayMap, type Profile } from './types';
 
 const START = '2026-06-01';
@@ -85,12 +85,35 @@ describe('QA-01: synthetic six-month baseline #153', () => {
       expect(r!.alpha).toBeGreaterThanOrEqual(0);
       expect(r!.alpha).toBeLessThanOrEqual(1);
       if (r!.E != null) expect(Number.isFinite(r!.E)).toBe(true);
-      if (p.kind === 'ok') {
-        expect(p.targets.kcal).toBeGreaterThanOrEqual(profile.sex === 'male' ? 1500 : 1200);
-        expect(p.targets.carbs).toBeGreaterThanOrEqual(50);
-        expect(Math.abs(p.targets.kcal - (p.targets.protein * 4 + p.targets.fat * 9 + p.targets.carbs * 4))).toBeLessThanOrEqual(2);
-        expect(scoreDay(days[d], d, p.targets, profile, NOW).open).toBe(false);
+      if (p.kind !== 'ok') throw new Error(`Expected a usable synthetic plan at ${id}/${d}: ${p.kind}`);
+      const t = p.targets;
+      const decision = t.decision;
+      if (!decision) throw new Error(`Missing provenance at ${id}/${d}`);
+      const label = `${id}/${d}`;
+      const goodData = p.adaptive?.quality?.tier === 'high';
+      expect(t.kcal, label).toBeGreaterThanOrEqual(profile.sex === 'male' ? 1500 : 1200);
+      expect(t.carbs, label).toBeGreaterThanOrEqual(50);
+      expect(t.fat, label).toBeGreaterThanOrEqual(Math.round(0.6 * t.weight));
+      expect(Math.abs(t.kcal - (t.protein * 4 + t.fat * 9 + t.carbs * 4)), label).toBeLessThanOrEqual(2);
+      expect(t.warnings.includes('belowBmr'), label).toBe(t.kcal < t.bmr);
+      const balance = t.kcal - t.E;
+      const offDirection = t.mode === 'deficit' ? balance >= 0
+        : t.mode === 'surplus' ? balance <= 0 : Math.abs(balance) > 0.05 * t.E;
+      expect(t.warnings.includes('balanceConflict'), label).toBe(offDirection);
+      if (offDirection) expect(t.kgPerWeek, label).toBeCloseTo(balance * 7 / 7700, 8);
+      if (goodData) {
+        expect(decision, label).toMatchObject({ source: 'trusted', basisAnchor: p.anchor });
+      } else if (p.anchor === START) {
+        expect(decision, label).toMatchObject({ source: 'starting', basisAnchor: START });
+      } else {
+        expect(decision.source, label).toBe('held');
+        expect(decision.basisAnchor < p.anchor, label).toBe(true);
+        const reference = dayPlan(profile, days, {}, decision.basisAnchor);
+        if (reference.kind !== 'ok') throw new Error(`Missing held reference at ${label}`);
+        expect(['starting', 'trusted'], label).toContain(reference.targets.decision?.source);
+        expect(t.kcal, label).toBe(Math.max(reference.targets.kcal, t.floor ?? 0));
       }
+      expect(scoreDay(days[d], d, t, profile, NOW).open).toBe(false);
       weeklyAdvice(profile, days, {}, shiftDate(d, 1));
       checkpoints++;
     }
@@ -114,6 +137,44 @@ describe('QA-01: synthetic six-month baseline #153', () => {
       loggedDays: Object.values(days).filter(e=>e.kcal!=null).length,
       weighings: Object.values(days).filter(e=>e.weight!=null).length,
       partialDays: truth.filter(t=>t.partial).length }));
+  });
+  it.each(scenarios.filter(s => s.id === 'A1' || s.discipline !== 1))('$id: progress or low-data advice without weekly repetition', ({ id, profile, days }) => {
+    let saved = structuredClone(profile);
+    const shown: { reason: string; at: string }[] = [];
+    for (let i = 7; i <= DAYS; i += 7) {
+      const at = shiftDate(START, i);
+      const card = weeklyAdvice(saved, days, {}, at);
+      if (!card) continue;
+      const reason = card.advice.reason;
+      const prior = shown.filter(r => r.reason === reason).pop();
+      if (prior) expect(at >= shiftDate(prior.at, 28), `${id}/${reason}/${at}`).toBe(true);
+      shown.push({ reason, at });
+      saved = structuredClone({ ...saved, advice: [...(saved.advice || []), { week: card.week, at, reason, action: 'dismissed' }] });
+    }
+    if (id === 'A1') {
+      expect(shown.map(x => x.reason)).toContain('progress');
+      expect(shown.map(x => x.reason)).not.toContain('overeat');
+    } else {
+      expect(shown.some(x => x.reason === 'lowData')).toBe(true);
+      expect(shown.filter(x => x.reason === 'lowData').length).toBeLessThanOrEqual(7);
+    }
+  });
+  it.each(scenarios)('$id: manual plan and adopted history survive a recalculation', ({ profile, days }) => {
+    const first = shiftDate(START, 7 * 10);
+    const later = shiftDate(first, 14);
+    const manual = { ...profile, goals: [{ ...profile.goals![0], kcalManual: 2400 }] };
+    const accepted = capturePlan(manual, days, {}, first, 1000, true);
+    expect(accepted.planHistory).toHaveLength(1);
+    const firstRecord = accepted.planHistory![0];
+    expect(firstRecord.targets).toMatchObject({ decision: { source: 'manual' }, kcal: 2400 });
+    expect(capturePlan(accepted, days, {}, first, 1001, true)).toBe(accepted);
+    const revisedDiary = { ...days, [shiftDate(first, -1)]: { weight: 90, kcal: 2800 } };
+    const after = capturePlan(accepted, revisedDiary, {}, later, 1100, true);
+    expect(after.planHistory).toHaveLength(2);
+    expect(after.planHistory![0]).toEqual(firstRecord);
+    expect(dayPlan(after, revisedDiary, {}, first)).toMatchObject({
+      kind: 'ok', targets: firstRecord.targets, snapshot: { id: firstRecord.id },
+    });
   });
   it('fixture is reproducible and truth is separate from recorded data', () => {
     const a = fixture(PEOPLE[0], 3, generator());

@@ -4,7 +4,7 @@
 // Само ничего не меняет. Если есть куратор — рекомендация сначала уходит ему.
 // Ядро отдаёт коды и числа, тексты — в src/i18n.
 
-import { adaptiveTDEE, type AdaptiveResult, type QualityReason } from './adaptive';
+import { adaptiveTDEE, wls, type AdaptiveResult, type QualityReason } from './adaptive';
 import { ageAt, dayDiff, parseISO, shiftDate, type ISODate } from './dates';
 import { analysisKcal, KCAL_PER_KG, mifflin } from './energy';
 import { planCache } from './dayscore';
@@ -18,6 +18,10 @@ export const ADVICE = {
   GOAL_MIN_DAYS: 14,
   /** Пауза после смены цели или применённой рекомендации, дней. */
   PAUSE_DAYS: 14,
+  /** Pause the same dismissed non-safety signal, even across a new diary week. */
+  DISMISS_DAYS: 28,
+  MIN_WEEK_WEIGHINGS: 4,
+  MIN_WEEK_FOOD_DAYS: 5,
   MIN_WEIGHINGS: 10,
   MIN_KCAL_DAYS: 20,
   /** Ест больше планки: в среднем выше +5 %. */
@@ -56,7 +60,7 @@ export type Advice =
   | { reason: 'fast'; planKgWeek: number; factKgWeek: number; pctWeek: number; actions: AdviceAction[] };
 
 export interface AdviceResult {
-  /** Понедельник недели, к которой относится рекомендация: «Не сейчас» прячет её до следующего. */
+  /** Понедельник недели, к которой относится рекомендация. */
   week: ISODate;
   advice: Advice;
 }
@@ -105,7 +109,7 @@ function lastChange(profile: Profile, today: ISODate): ISODate | undefined {
  */
 export function weeklyAdvice(profile: Profile, days: DayMap, keep: KeepMap, today: ISODate): AdviceResult | null {
   const week = mondayOf(today);
-  if ((profile.advice || []).some((m) => m.week === week)) return null;
+  if ((profile.advice || []).some((m) => m.week === week && m.action === 'applied' && m.at <= today)) return null;
   const g = activeGoal(profile.goals, today);
   if (!g) return null;
   const end = shiftDate(week, -1);
@@ -113,7 +117,10 @@ export function weeklyAdvice(profile: Profile, days: DayMap, keep: KeepMap, toda
   const changed = lastChange(profile, today);
   if (changed && dayDiff(changed, today) < ADVICE.PAUSE_DAYS) return null;
   const advice = analyze(profile, days, keep, g, end);
-  return advice ? { week, advice } : null;
+  if (!advice) return null;
+  const dismissed = (profile.advice || []).some(m => m.action === 'dismissed' && m.reason === advice.reason &&
+    m.at <= today && dayDiff(m.at, today) < ADVICE.DISMISS_DAYS && m.at >= g.start);
+  return dismissed ? null : { week, advice };
 }
 
 /** Разбор окна из 4 недель, заканчивающегося днём end. */
@@ -146,11 +153,9 @@ export function analyze(profile: Profile, days: DayMap, keep: KeepMap, g: GoalSe
   const mode = g.mode;
   const pct100 = (x: number | null) => (x == null ? null : Math.round(x * 1000) / 10);
 
-  // 2. ест больше планки (в профиците — меньше; в поддержании — в любую сторону)
   const over = avgPct > ADVICE.OVER_SHARE;
   const under = avgPct < -ADVICE.OVER_SHARE;
-  if ((mode === 'deficit' && over) || (mode === 'surplus' && (over || under)) || (mode === 'maintain' && (over || under)))
-    return { reason: 'overeat', avgPct: pct100(avgPct)!, weekendPct: pct100(weekendPct), weekdayPct: pct100(weekdayPct), under, mode };
+  const intakeNote: Advice = { reason: 'overeat', avgPct: pct100(avgPct)!, weekendPct: pct100(weekendPct), weekdayPct: pct100(weekdayPct), under, mode };
   const cur = plan(end);
   if (cur.kind !== 'ok' || !r || r.slope == null || !r.trendW) return null;
   const tg = cur.targets;
@@ -163,11 +168,35 @@ export function analyze(profile: Profile, days: DayMap, keep: KeepMap, g: GoalSe
   const bmr = mifflin(profile.sex, weight, profile.heightCm, age);
   const floor = Math.max(KCAL_FLOOR[profile.sex], Math.ceil(bmr), Math.ceil(tg.protein * 4 + Math.round(FAT_MIN_PER_KG * tg.weight) * 9 + CARBS_MIN * 4));
   if ((cur.snapshot && savedPlanRisks(tg,r,profile,end).length) || tg.warnings.includes('balanceConflict') || tg.decision?.source === 'held') return { reason: 'review', factKgWeek: kgW(factKgWeek) };
+  // Calories alone do not mean the outcome is off track. Confirm the weight
+  // and calorie patterns independently in two completed calendar weeks.
+  const weightExcluded = new Set(r.weightExcluded ?? []);
+  const foodExcluded = new Set(r.foodExcluded ?? []);
+  const support = [7, 0].map(back => {
+    const last = shiftDate(end, -back);
+    const first = shiftDate(last, -6);
+    const weights = win.filter(d => d >= first && d <= last && !weightExcluded.has(d) &&
+      Number.isFinite(days[d]?.weight) && (days[d]?.weight ?? 0) > 0);
+    const food = dev.filter(x => x.d >= first && x.d <= last && !foodExcluded.has(x.d));
+    const fit = weights.length >= ADVICE.MIN_WEEK_WEIGHINGS &&
+      dayDiff(weights[0], weights[weights.length - 1]) >= 3
+      ? wls(weights.map(d => [dayDiff(first, d), days[d].weight!, 1])) : null;
+    return { kgWeek: fit ? fit.slope * 7 : null, intake: food.length >= ADVICE.MIN_WEEK_FOOD_DAYS ? avg(food.map(x => x.pct)) : null };
+  });
+  const corridor = weight * 0.0025;
+  // Near-zero movement (including floating-point noise in a flat series) is not progress.
+  const flatBand = weight * 0.001;
+  const offTrend = (value: number) => mode === 'maintain' ? Math.abs(value) > corridor
+    : mode === 'deficit' ? value >= -flatBand : value <= flatBand;
+  const matchingIntakeDeviation = mode === 'deficit' ? over : mode === 'surplus' ? under
+    : (factKgWeek > 0 && over) || (factKgWeek < 0 && under);
+  const persistentIntakeMismatch = offTrend(factKgWeek) && matchingIntakeDeviation &&
+    support.every(w => w.kgWeek != null && offTrend(w.kgWeek) &&
+      (mode !== 'maintain' || Math.sign(w.kgWeek) === Math.sign(factKgWeek)) &&
+      w.intake != null && (over ? w.intake > ADVICE.OVER_SHARE : w.intake < -ADVICE.OVER_SHARE));
   if (mode === 'maintain') {
-    // A maintenance trend corridor, not a single daily scale reading.
-    return Math.abs(factKgWeek) <= weight * 0.0025
-      ? { reason: 'progress', mode, factKgWeek: kgW(factKgWeek) }
-      : { reason: 'review', factKgWeek: kgW(factKgWeek) };
+    if (!offTrend(factKgWeek)) return { reason: 'progress', mode, factKgWeek: kgW(factKgWeek) };
+    return persistentIntakeMismatch ? intakeNote : { reason: 'review', factKgWeek: kgW(factKgWeek) };
   }
   const kcalAction = (delta: number): AdviceAction[] => {
     const action = safeKcalAction(tg, delta, floor);
@@ -178,14 +207,17 @@ export function analyze(profile: Profile, days: DayMap, keep: KeepMap, g: GoalSe
     // 5. худеет быстрее 1 % в неделю — поднять планку, чтобы сберечь мышцы
     if (factKgWeek < 0 && pctWeek > ADVICE.FAST_PCT) {
       // ест заметно меньше планки — дело не в планке: добирать её, а не поднимать
-      if (under) return { reason: 'overeat', avgPct: pct100(avgPct)!, weekendPct: pct100(weekendPct), weekdayPct: pct100(weekdayPct), under, mode };
+      if (under) return intakeNote;
       const delta = pctWeek > 1.25 ? 150 : 100;
       return { reason: 'fast', planKgWeek: kgW(planKgWeek), factKgWeek: kgW(factKgWeek), pctWeek: Math.round(pctWeek * 100) / 100, actions: kcalAction(delta) };
     }
     // A deficit below the plan is not a reason to restrict further.
-    if (under) return { reason: 'overeat', avgPct: pct100(avgPct)!, weekendPct: pct100(weekendPct), weekdayPct: pct100(weekdayPct), under, mode };
+    if (under) return null;
+    if (persistentIntakeMismatch) return intakeNote;
+    if (!offTrend(factKgWeek) && (over || factKgWeek <= planKgWeek * (1 - ADVICE.LAG_SHARE)))
+      return { reason: 'progress', mode, factKgWeek: kgW(factKgWeek) };
     // 3–4. вес отстаёт от плана больше чем на 30 %
-    if (planKgWeek < 0 && factKgWeek > planKgWeek * (1 - ADVICE.LAG_SHARE)) {
+    if (!over && planKgWeek < 0 && factKgWeek > planKgWeek * (1 - ADVICE.LAG_SHARE)) {
       const signs = underSigns(r, days, win, bmr);
       if (signs.length) return { reason: 'underreport', signs, planKgWeek: kgW(planKgWeek), factKgWeek: kgW(factKgWeek) };
       const actions: AdviceAction[] = [];
@@ -206,9 +238,12 @@ export function analyze(profile: Profile, days: DayMap, keep: KeepMap, g: GoalSe
 
   // профицит: набирает быстрее плана — снизить планку; медленнее — поднять
   if (planKgWeek > 0 && factKgWeek > planKgWeek * (1 + ADVICE.LAG_SHARE)) {
+    if (under) return { reason: 'review', factKgWeek: kgW(factKgWeek) };
     return { reason: 'fast', planKgWeek: kgW(planKgWeek), factKgWeek: kgW(factKgWeek), pctWeek: Math.round(pctWeek * 100) / 100, actions: kcalAction(-100) };
   }
-  if (planKgWeek > 0 && factKgWeek < planKgWeek * (1 - ADVICE.LAG_SHARE)) {
+  if (persistentIntakeMismatch) return intakeNote;
+  if (!offTrend(factKgWeek) && under) return { reason: 'progress', mode, factKgWeek: kgW(factKgWeek) };
+  if (!over && planKgWeek > 0 && factKgWeek < planKgWeek * (1 - ADVICE.LAG_SHARE)) {
     const actions: AdviceAction[] = kcalAction(100);
     const shifted = shiftedDate(g, profile, weight, factKgWeek, end);
     if (shifted) actions.push(shifted);
