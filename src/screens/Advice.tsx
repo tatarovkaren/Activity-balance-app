@@ -94,7 +94,7 @@ export function AdviceCard() {
   const res = useMemo(() => (data.curator ? null : weeklyAdvice(profile, days, keep, today)), [data.curator, profile, days, keep, today]);
   const safety = useMemo(() => safetyNotice(profile, days, keep, today), [profile, days, keep, today]);
   const applying = useRef(false);
-  const alert = safety ? <Note color={t.amber} testID="adviceSafety">{A.safety(L.f.num(safety.pctWeek, 2))}</Note> : null;
+  const alert = safety ? <View testID="adviceSafety"><Note color={t.amber}>{A.safety(L.f.num(safety.pctWeek, 2))}</Note></View> : null;
   if (done) return <>{alert}<Note color={t.green}>{A.applied}</Note></>;
   if (!res) return alert;
   const mark = (action: 'applied' | 'dismissed', extra?: Partial<Profile>) =>
