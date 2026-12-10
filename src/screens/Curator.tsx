@@ -405,7 +405,7 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
           const reason = c.status.tone === 'warn' ? c.status.text : c.r?.reliability === 'low' ? A.lowReliability : c.status.text;
           return <View key={c.id} testID="curatorClientCard">
             {(idx === 0 || needsAttention(listed[idx - 1]) !== warn) ? <T muted size={12} style={{ marginBottom: 6 }}>{warn ? A.attention : A.otherClients}</T> : null}
-            <Pressable {...motion("action")} accessibilityRole="button" accessibilityLabel={A.openClient(c.name)} accessibilityState={{ selected: on }}
+            <Pressable {...motion("action")} accessibilityRole="button" accessibilityLabel={A.openClient(c.name)} accessibilityState={{ selected: on }} aria-pressed={on}
               testID={'curatorOpenClient-' + c.id} onPress={() => openClient(c.id)}
               style={({ pressed }) => ({
                 minHeight: 48, marginBottom: 8, padding: 10, borderWidth: 1, borderRadius: 12,

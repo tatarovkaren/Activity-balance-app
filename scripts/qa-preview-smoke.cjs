@@ -159,8 +159,11 @@ async function main() {
         const last=page.locator('[data-testid^="curatorOpenClient-"]').last();
         await last.scrollIntoViewIfNeeded();
         const beforeSelect=(await left.evaluate(metrics)).top;
+        const lastId=await last.getAttribute('data-testid');
+        const lastName=(await last.innerText()).split('\n')[0];
         await last.click();
-        assert.equal(await last.getAttribute('aria-selected'),'true','client not selected');
+        await page.waitForFunction(testId=>document.querySelector('[data-testid="'+testId+'"]')?.getAttribute('aria-pressed')==='true',lastId);
+        assert((await id('curatorClientDetail').innerText()).includes(lastName),'selected report does not belong to clicked client');
         assert(Math.abs((await left.evaluate(metrics)).top-beforeSelect)<=2,'selection reset list scroll');
         assert.equal((await id('shellScroll').evaluate(metrics)).top,shellBefore.top,'selection moved shell');
         const leftAfter=(await left.evaluate(metrics)).top;
