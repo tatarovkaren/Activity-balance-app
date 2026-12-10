@@ -72,8 +72,8 @@ describe('итог дня целиком', () => {
     expect(s.misses).toBe(2);
     expect(s.tone).toBe('bad');
   });
-  it('шаги не внесены — не влияют; шаги ниже цели — ▼', () => {
-    expect(scoreDay({ kcal: 1842, kcalManual: true, protein: 121 }, past, tg, profile, now).verdict).toBe('ok');
+  it('шаги не внесены — итог не подтверждён; шаги ниже цели — ▼', () => {
+    expect(scoreDay({ kcal: 1842, kcalManual: true, protein: 121 }, past, tg, profile, now)).toMatchObject({ verdict: 'noData', goalAssessment: 'unknown' });
     const s = scoreDay({ kcal: 1842, kcalManual: true, protein: 121, steps: 6300 }, past, tg, profile, now);
     expect(s).toMatchObject({ verdict: 'under', misses: 1, tone: 'warn' });
   });
@@ -106,7 +106,7 @@ describe('календарь', () => {
     expect(monthDates(2026, 1)).toHaveLength(28);
     expect(monthDates(2026, 10)[29]).toBe('2026-11-30');
     const now = at('2026-11-23', 14);
-    const mk = (kcal: number) => scoreDay({ kcal, kcalManual: true, protein: 120 }, '2026-11-02', tg, profile, now);
+    const mk = (kcal: number) => scoreDay({ kcal, kcalManual: true, protein: 120, steps: 10000 }, '2026-11-02', tg, profile, now);
     const sum = monthSummary({ a: mk(1850), b: mk(1860), c: mk(2300), d: mk(1500), e: null, f: scoreDay({}, '2026-11-02', tg, profile, now) });
     expect(sum).toEqual({ ok: 2, total: 4, over: 1, under: 1 });
   });

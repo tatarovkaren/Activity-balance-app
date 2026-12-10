@@ -40,7 +40,9 @@ export function planLine(L: I18n, p: DayPlan, macrosOnNewLine = false): string {
   if (p.kind === 'error') return settingErrorText(L, p.error);
   const t = p.targets;
   const { int } = L.f;
-  return T.planLine(T.modeLower[t.mode], pacePart(L, t), int(t.kcal), int(t.protein), int(t.fat), int(t.carbs), L.f.dm(p.anchor), macrosOnNewLine);
+  const conflict=t.warnings.includes('balanceConflict');
+  const mode=conflict?(L.lang==='ru'?'цель — '+T.modeLower[t.mode]:'goal — '+T.modeLower[t.mode]):T.modeLower[t.mode];
+  return T.planLine(mode, conflict?'':pacePart(L, t), int(t.kcal), int(t.protein), int(t.fat), int(t.carbs), L.f.dm(p.anchor), macrosOnNewLine);
 }
 
 /** Пояснения к планке: темп от даты, белок, предупреждения. */
@@ -49,11 +51,17 @@ export function planNotes(L: I18n, t: Targets): { text: string; warn: boolean }[
   const out: { text: string; warn: boolean }[] = [];
   if (t.pace.clamped) out.push({ text: T.clamped(pctText(L, t.pace.clamped.max), L.f.dmy(t.pace.clamped.realDate)), warn: true });
   else if (t.pace.fromDate) out.push({ text: T.fromDate(pctText(L, t.pct)), warn: false });
+  if(t.warnings.includes('balanceConflict')) out.push({text:L.lang==='ru'
+    ? 'Расчётный баланс: '+L.f.signed(t.kcal-t.E,0)+' ккал/день · изменение веса ≈ '+L.f.signed(t.kgPerWeek,2)+' кг/нед'
+    : 'Estimated balance: '+L.f.signed(t.kcal-t.E,0)+' kcal/day · weight change ≈ '+L.f.signed(t.kgPerWeek,2)+' kg/week',warn:true});
   if (t.manual) out.push({ text: T.manualNote(pctText(L, Math.round(t.pct * 100) / 100)), warn: false });
   if (t.adjust) out.push({ text: T.adjustNote(L.f.signed(t.adjust, 0), pctText(L, Math.round(t.pct * 100) / 100)), warn: false });
   if (t.proteinBasis === 'weight') out.push({ text: T.proteinNoMeasure(L.f.num(t.proteinCoef, 1)), warn: false });
   for (const w of t.warnings)
     out.push({ text: w === 'floored' ? T.warn.floored(L.f.int(t.floor ?? t.kcal)) : T.warn[w], warn: w !== 'start' });
+  if (t.decision?.source === 'held') out.push({ text: L.lang === 'ru'
+    ? `Основание сохранённой планки: ${L.f.dmy(t.decision.basisAnchor)}`
+    : `Retained target basis: ${L.f.dmy(t.decision.basisAnchor)}`, warn: false });
   return out;
 }
 

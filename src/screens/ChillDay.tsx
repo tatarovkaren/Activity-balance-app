@@ -6,11 +6,12 @@ import { CoachReplyPanel } from '../ui/CoachReplies';
 // При отмене ничего не записываем. Не создаём отдельный источник данных.
 import React, { useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { shiftDate, type ISODate } from '../core/dates';
+import { shiftDate, todayISO, type ISODate } from '../core/dates';
 import type { DayEntry } from '../core/types';
 import { parseDayVital, type DayVital } from '../core/day-vitals';
-import { kcalMismatch, macroKcal } from '../core/energy';
+import { kcalMismatch, dayKcal } from '../core/energy';
 import { DiaryCharts } from './Charts';
+import { AdviceCard } from './Advice';
 import { DisclosureTrigger } from '../ui/DayDisclosure';
 import { goalForecast } from '../core/adaptive';
 import { goalText } from '../ui/format';
@@ -125,7 +126,7 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
   };
   const workoutCount = completedWorkouts(e).length;
   const empty = L.lang === 'ru' ? 'Не внесено' : 'Not logged';
-  const kcal = e.kcal ?? macroKcal(e.protein, e.fat, e.carbs);
+  const kcal = dayKcal(e);
   const activity = [
     e.steps == null ? null : f.int(e.steps) + (L.lang === 'ru' ? ' шагов' : ' steps'),
     workoutCount ? workoutCount + (L.lang === 'ru' ? ' трен.' : workoutCount === 1 ? ' workout' : ' workouts') : null,
@@ -139,7 +140,7 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
   return (
     <View testID="chillDay">
       <DiaryDayHeader mode="chill" date={sel} onPick={setSel} />
-      <DiaryProgress date={sel} />
+      <DiaryProgress entry={e} adaptive={derived.adaptive} plan={plan} />
       <DiaryCharts sel={sel} profile={profile} days={days} keep={keep} advanced compact bodyTrend free={storePlan === 'free'}
         bodyTrendFooter={profile.goalWeightKg != null ? <T muted size={12} style={{marginTop:6}}>{goalText(L,
           goalForecast(derived.adaptive, sel, profile.goalWeightKg, e.weight ?? derived.weight))}</T> : null} />
@@ -166,6 +167,7 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
         <ReportImageAction key={sel} testID="chillDownloadReport" input={reportImageInput} />
       </Row>
       {report.status}
+      {sel === todayISO() ? <AdviceCard /> : null}
       <CoachReplyPanel date={sel} onScroll={scrollToReply} />
       {savedMismatch ? (
         <Card title={C.mismatchTitle} accent={t.amber}>
@@ -203,7 +205,7 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
                     <T size={12} muted>{tx.day.steps.goal(f.int(profile.stepGoal || 10000))}</T>
                   </View>
                   <Gap h={10} />
-                  <WorkoutFields entry={{ ...e, ...workoutDraft }} pace={derived.pace} showMaxHeartRate
+                  <WorkoutFields entry={{ ...e, ...workoutDraft }} pace={derived.pace} advanced
                     onChange={(update) => setWorkoutDraft((old) => {
                       const entry = { ...e, ...old };
                       return workoutSessionPatch(update(workoutSessions(entry)), entry);

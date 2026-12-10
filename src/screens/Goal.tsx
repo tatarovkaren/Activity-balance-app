@@ -8,6 +8,7 @@ import { lastBodyFat } from '../core/body';
 import {
   activeGoal,
   dayPlan,
+  mergePlanHistory,
   DEFAULT_PACE_PCT,
   GOAL_MODES,
   PACE_LIMITS,
@@ -21,6 +22,7 @@ import {
 import { useStore } from '../data/store';
 import { Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, DateField, Fields } from '../ui/kit';
 import { useTheme } from '../ui/theme';
+import { parseNum } from '../ui/kit.parse';
 import { errorText, useI18n } from '../i18n';
 import { basisLine, historyLine, pctText, planLine, planNotes, settingErrorText } from '../ui/targets';
 
@@ -54,6 +56,8 @@ export function GoalCard() {
   const measured = lastBodyFat(days, today, profile.sex, profile.heightCm) != null;
   const [err, setErr] = useState('');
   const [done, setDone] = useState(false);
+  const [revisionLimit,setRevisionLimit]=useState(0);
+  const revisions=useMemo(()=>mergePlanHistory(profile.planHistory).reverse(),[profile.planHistory]);
   const [dateText, setDateText] = useState(cur?.targetDate ? f.dateInput(cur.targetDate) : '');
   // «свой» и «к дате» выбираются до того, как введено число или дата
   const [pick, setPick] = useState<'custom' | 'date' | null>(() =>
@@ -66,6 +70,16 @@ export function GoalCard() {
     setErr('');
     setDone(false);
     setGoal({ ...g, by: 'user' });
+  };
+
+  // Commit only on Done/blur. Empty optional field clears its override; invalid
+  // nonempty drafts do not silently clear a previously accepted goal.
+  const commitNumber = (raw: string, digits: number, commit: (v: number | undefined) => void) => {
+    const clean=raw.trim();
+    if(!clean) { commit(undefined); return; }
+    if(!/^-?[\d.,\s]+$/.test(clean)) return;
+    const v=parseNum(clean,f.decimal);
+    if(v!=null) commit(Math.round(v*10**digits)/10**digits);
   };
 
   const paceChoice: PaceChoice | undefined =
@@ -128,7 +142,7 @@ export function GoalCard() {
                   label={G.customLabel(pctText(L, PACE_LIMITS[cur.mode][0]), pctText(L, PACE_LIMITS[cur.mode][1]))}
                   value={cur.pacePct}
                   digits={2}
-                  onChange={(v) => v != null && apply({ ...strip(cur), pacePct: v, targetDate: undefined, kcalManual: undefined, kcalAdjust: undefined })}
+                  onCommitText={(raw) => commitNumber(raw,2,v=>{ if(v!=null) apply({ ...strip(cur), pacePct:v, targetDate:undefined, kcalManual:undefined, kcalAdjust:undefined }); })}
                   testID="goalCustomPace"
                 />
               </Fields>
@@ -166,7 +180,7 @@ export function GoalCard() {
                 value={cur.proteinPerLean}
                 digits={1}
                 placeholder={G.proteinPh(f.num(PROTEIN_DEFAULT[cur.mode], 1))}
-                onChange={(v) => apply({ ...strip(cur), proteinPerLean: v })}
+                onCommitText={(raw) => commitNumber(raw,1,v=>apply({ ...strip(cur), proteinPerLean:v }))}
                 testID="goalProtein"
               />
             ) : (
@@ -175,7 +189,7 @@ export function GoalCard() {
                 value={cur.proteinPerKg}
                 digits={1}
                 placeholder={G.proteinPh(f.num(PROTEIN_NO_MEASURE, 1))}
-                onChange={(v) => apply({ ...strip(cur), proteinPerKg: v })}
+                onCommitText={(raw) => commitNumber(raw,1,v=>apply({ ...strip(cur), proteinPerKg:v }))}
                 testID="goalProteinKg"
               />
             )}
@@ -186,10 +200,11 @@ export function GoalCard() {
               value={cur.kcalManual}
               digits={0}
               placeholder={G.kcalManualPh}
-              onChange={(v) => apply({ ...strip(cur), kcalManual: v == null ? undefined : Math.round(v), kcalAdjust: undefined })}
+              onCommitText={(raw) => commitNumber(raw,0,v=>apply({ ...strip(cur), kcalManual:v, kcalAdjust:undefined }))}
               testID="goalKcal"
             />
           </Fields>
+          <T muted size={12}>{L.lang==='ru'?'Числовые настройки сохраняются после завершения ввода (Готово или выход из поля).':'Numeric settings are saved when you finish editing (Done or leaving the field).'}</T>
         </>
       ) : null}
       {err ? <Note color={t.red}>{err}</Note> : null}
@@ -224,6 +239,17 @@ export function GoalCard() {
           </Row>
         </>
       ) : null}
+      {revisions.length ? <>
+        <Divider />
+        <Btn small testID="planHistoryToggle" title={L.lang==='ru' ? 'История сохранённых планок ('+revisions.length+')' : 'Saved target history ('+revisions.length+')'} onPress={()=>setRevisionLimit(n=>n?0:10)} />
+        {revisionLimit ? <>
+          <T muted size={12}>{L.lang==='ru'?'Показаны фактически сохранённые планки, включая повторные изменения за день.':'Actual saved targets, including same-day revisions.'}</T>
+          {revisions.slice(0,revisionLimit).map(s=><T key={s.id} size={12}>
+            {f.dmy(s.effectiveFrom)} · {new Date(s.savedAt).toLocaleTimeString(L.lang==='ru'?'ru-RU':'en-GB',{hour:'2-digit',minute:'2-digit'})} · {f.int(s.targets.kcal)} {tx.common.kcal} · {G.mode[s.setting.mode]} · {f.int(s.targets.protein)}/{f.int(s.targets.fat)}/{f.int(s.targets.carbs)}
+          </T>)}
+          {revisionLimit<revisions.length?<Btn small title={L.lang==='ru'?'Показать ещё':'Show more'} onPress={()=>setRevisionLimit(n=>n+20)} />:null}
+        </>:null}
+      </>:null}
       {profile.goals && profile.goals.length ? (
         <>
           <Divider />

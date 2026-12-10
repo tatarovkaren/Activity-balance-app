@@ -1,0 +1,246 @@
+// Local-only browser acceptance smoke. No real accounts, credentials, or remote services.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const http = require('node:http');
+const { chromium } = require('playwright');
+const dist = path.resolve(__dirname, '../dist');
+const mime = {'.html':'text/html','.js':'application/javascript','.json':'application/json','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.ttf':'font/ttf','.woff2':'font/woff2'};
+async function main() {
+  const server = http.createServer((req,res) => {
+    const pathname = decodeURIComponent(new URL(req.url,'http://localhost').pathname);
+    let file = path.resolve(dist,'.'+pathname);
+    if (!file.startsWith(dist+path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file=path.join(dist,'index.html');
+    res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');
+    fs.createReadStream(file).pipe(res);
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({headless:true});
+  try {
+    const viewports = [
+      { id: 'narrow-fold', width: 277, height: 900 },
+      { id: 'phone', width: 390, height: 900 },
+      { id: 'passport-folded', width: 440, height: 620 },
+      { id: 'passport-open', width: 760, height: 620 },
+      { id: 'tablet', width: 1024, height: 900 },
+    ];
+    for (const viewport of viewports) for (const lang of ['ru','en']) {
+      const {width,height}=viewport;
+      const context=await browser.newContext({viewport:{width,height},locale:lang==='ru'?'ru-RU':'en-GB',timezoneId:lang==='ru'?'Europe/Moscow':'Europe/London',colorScheme:lang==='ru'?'light':'dark'});
+      try {
+        await context.route('**/*', route => route.request().url().startsWith(origin+'/') ? route.continue() : route.abort());
+        const page=await context.newPage();
+        const errors=[];
+        page.on('pageerror', error=>errors.push(error.message));
+        const id=s=>page.getByTestId(s);
+        await page.goto(origin);
+        await id('startDemo').waitFor();
+        for(const consent of ['terms','privacy','consent']) await id('consent-'+consent).click();
+        await id('startDemo').click();
+        await page.locator('[data-testid=onbNext], [data-testid=tab-day]').first().waitFor();
+        if(await id('onbNext').count()) {
+          await id('onbNext').click();
+          await id('onbDone').click();
+        }
+        await id('tab-day').waitFor();
+        await id('tab-profile').click();
+        async function appearance() {
+          if(!await id('uiMode').isVisible()) await id('profileSection-appearance').click();
+          await id('uiMode').waitFor();
+        }
+        await appearance();
+        await id('textSize').getByRole('button').nth(1).click();
+        await id('theme').getByRole('button').nth(lang==='ru'?1:2).click();
+        let firstTarget;
+        for(const mode of [0,1]) {
+          await appearance();
+          await id('uiMode').getByRole('button').nth(mode).click();
+          await id('tab-day').click();
+          await id('diaryProgress').waitFor();
+          await id('diaryCoverage').waitFor();
+          const target=await id('diaryTarget').innerText();
+          if(mode===0) firstTarget=target;
+          else assert.equal(target,firstTarget,'mode switch changed calorie target');
+          await id('diaryQualityInfo').click();
+          await id('diaryReliability').waitFor();
+          const bounds=await id('diaryProgress').boundingBox();
+          assert(bounds && bounds.x>=-2 && bounds.x+bounds.width<=width+2,'summary horizontally clipped');
+          await id('openCalendar').click();
+          await id('calCoverageLegend').waitFor();
+          await id('calClose').click();
+          // The viewport changes on the same page, as when a passport foldable opens/closes.
+          // Preserve the selected date and target, without relaunching or resetting the diary.
+          if(viewport.id.startsWith('passport-')) {
+            const dateId=mode===0?'chillSelectedDate':'advancedSelectedDate';
+            const selectedDate=await id(dateId).innerText();
+            const other=viewport.id==='passport-folded'?{width:760,height:620}:{width:440,height:620};
+            await page.setViewportSize(other);
+            await id('diaryProgress').waitFor();
+            assert.equal(await id('diaryTarget').innerText(),target,'fold resize changed calorie target');
+            assert.equal(await id(dateId).innerText(),selectedDate,'fold resize changed selected day');
+            const resized=await id('diaryProgress').boundingBox();
+            assert(resized && resized.x>=-2 && resized.x+resized.width<=other.width+2,'fold resize clipped diary summary');
+            await id('openCalendar').click();
+            await id('calCoverageLegend').waitFor();
+            await id('calClose').click();
+            await page.setViewportSize({width,height});
+            assert.equal(await id('diaryTarget').innerText(),target,'return resize changed calorie target');
+          }
+          await id('tab-fact').click();
+          await id('factDate').waitFor();
+          await id('tab-charts').click();
+          await id('chartsPeriodSelect').waitFor();
+          await id('tab-profile').click();
+          console.info('QA153_BROWSER '+JSON.stringify({device:viewport.id,width,height,lang,mode:mode===0?'Light':'Advanced',target}));
+        }
+        // Reproduce manual acceptance: typing is a draft, completed input adopts
+        // once, repeated recalc does not append an identical same-day revision.
+        // Exercise both languages at a phone viewport, on local demo data only.
+        if(viewport.id==='phone') {
+          if(!await id('goalMode').isVisible()) await id('profileSection-goals').click();
+          await id('goalMode').waitFor();
+          const toggle=id('planHistoryToggle');
+          await toggle.waitFor();
+          const count=async()=>Number((await toggle.innerText()).match(/\((\d+)\)/)?.[1]);
+          const start=await count();
+          assert(Number.isFinite(start)&&start>0,'missing initial adopted plan');
+          const kcal=id('goalKcal');
+          await kcal.waitFor();
+          await kcal.fill('');
+          await kcal.pressSequentially('2500');
+          assert.equal(await count(),start,'typing created intermediate plan revisions');
+          await kcal.press('Tab');
+          await page.waitForFunction(n=>Number(document.querySelector('[data-testid="planHistoryToggle"]')?.textContent?.match(/\((\d+)\)/)?.[1])===n,start+1);
+          await id('goalRecalc').click();
+          await id('goalRecalc').click();
+          assert.equal(await count(),start+1,'unchanged recalc duplicated saved plan');
+          await kcal.fill('2600');
+          await kcal.press('Tab');
+          await page.waitForFunction(n=>Number(document.querySelector('[data-testid="planHistoryToggle"]')?.textContent?.match(/\((\d+)\)/)?.[1])===n,start+2);
+          await id('goalRecalc').click();
+          assert.equal(await count(),start+2,'second unchanged recalc duplicated saved plan');
+          await toggle.click();
+          // Saved revision list is within the section body, not necessarily the header.
+          assert((await page.locator('body').innerText()).includes(lang==='ru'?'История сохранённых планок':'Saved target history'));
+          if(!await id('notify-comment').isVisible()) await id('profileSection-notifications').click();
+          for(const kind of ['weigh','diary','comment','report','backup','weekly']) {
+            await id('notify-'+kind).waitFor();
+          }
+          const commentToggle = id('notify-comment');
+          const enableComment = commentToggle.getByRole('button', { name: lang === 'ru' ? 'Вкл' : 'On', exact: true });
+          const disableComment = commentToggle.getByRole('button', { name: lang === 'ru' ? 'Выкл' : 'Off', exact: true });
+          // Seg renders the active option with bold text. React Native Web does
+          // not consistently expose aria-selected on its button role.
+          const waitSelected = label => page.waitForFunction(text => {
+            const buttons = document.querySelectorAll('[data-testid="notify-comment"] [role="button"]');
+            const button = Array.from(buttons).find(item => item.textContent.trim() === text);
+            return button?.firstElementChild && getComputedStyle(button.firstElementChild).fontWeight === '700';
+          }, label, { timeout: 5000 }).catch(error => {
+            throw new Error(`[${lang}] expected selected notification option: ${label}`, { cause: error });
+          });
+          const onLabel = lang === 'ru' ? 'Вкл' : 'On';
+          const offLabel = lang === 'ru' ? 'Выкл' : 'Off';
+          await enableComment.click();
+          await waitSelected(onLabel);
+          await disableComment.click();
+          await waitSelected(offLabel);
+          await id('tab-day').click();
+          await id('tab-profile').click();
+          if(!await commentToggle.isVisible()) await id('profileSection-notifications').click();
+          await disableComment.waitFor();
+          await waitSelected(offLabel);
+          console.info('QA153_ADOPTED_PLAN '+JSON.stringify({lang,initial:start,final:start+2,typingNoRevision:true,recalcNoDuplicate:true,notificationKinds:6,optOutPreserved:true}));
+        }
+        assert.deepEqual(errors,[],'uncaught browser errors');
+      } finally { await context.close(); }
+    }
+    // Separate curator demo acceptance on desktop/laptop, with genuine reports and no cloud writes.
+    const desktops=[{width:1280,height:720},{width:1366,height:768},{width:1440,height:900},{width:1920,height:1080},{width:2560,height:1440}];
+    for(const viewport of desktops) for(const lang of ['ru','en']) {
+      const context=await browser.newContext({viewport,locale:lang==='ru'?'ru-RU':'en-GB',timezoneId:lang==='ru'?'Europe/Moscow':'Europe/London',colorScheme:lang==='ru'?'light':'dark'});
+      try {
+        await context.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+        const page=await context.newPage();
+        const errors=[];
+        page.on('pageerror',error=>errors.push(error.message));
+        const id=s=>page.getByTestId(s);
+        await page.goto(origin+'/?qaCuratorClients=50');
+        await id('startCurator').waitFor();
+        for(const consent of ['terms','privacy','consent']) await id('consent-'+consent).click();
+        await id('startCurator').click();
+        await id('curatorWorkspace').waitFor();
+        await id('curatorListDetail').waitFor();
+        assert.equal(await id('curatorClientCard').count(),50,'long list fixture missing');
+        const received=page.locator('[data-testid^="curatorReceived-"]').first();
+        await received.waitFor();
+        const reportId=await received.getAttribute('data-testid');
+        const date=reportId.replace('curatorReceived-','');
+        await received.click();
+        await id('curatorDetailTwoColumns').waitFor();
+        await id('curatorClientCharts').waitFor();
+        await id('curatorReportSummary').waitFor();
+        await id('curatorNutritionTable').waitFor();
+        await id('curatorCommentInput').waitFor();
+        const reportDate=await id('curatorActiveReportDate').innerText();
+        const sidebar=await id('curatorDashboard').boundingBox();
+        const detail=await id('curatorClientDetail').boundingBox();
+        const report=await id('curatorReportPane').boundingBox();
+        const analytics=await id('curatorAnalyticsPane').boundingBox();
+        assert(sidebar&&detail&&sidebar.x+sidebar.width<=detail.x+2,'client list overlaps details');
+        assert(report&&analytics&&report.x+report.width<=analytics.x+2,'report overlaps analytics');
+        assert(detail.x+detail.width<=viewport.width+2,'details clipped');
+        await id('curatorDiaryDate').click();
+        await id('cal-'+date).click();
+        assert.equal(await id('curatorActiveReportDate').innerText(),reportDate);
+        await id('curatorCommentInput').fill('QA local draft');
+        await page.setViewportSize({width:760,height:620});
+        await id('curatorSequential').waitFor();
+        assert.equal(await id('curatorActiveReportDate').innerText(),reportDate,'resize lost selected report');
+        await page.setViewportSize(viewport);
+        await id('curatorDetailTwoColumns').waitFor();
+        assert.equal(await id('curatorCommentInput').inputValue(),'QA local draft','resize lost unsent comment');
+        await id('curatorAnalysisInfo').click();
+        // Verify actual scroll containers, not a synthetic DOM-only list.
+        const left=id('curatorDashboard'), right=id('curatorDetailScroll');
+        const metrics=el=>({top:el.scrollTop,height:el.clientHeight,full:el.scrollHeight});
+        const a=await left.evaluate(metrics);
+        assert(a.full>a.height+100,'50 clients should overflow left pane');
+        const beforeRight=await right.evaluate(metrics);
+        const shellBefore=await id('shellScroll').evaluate(metrics);
+        await left.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+        await page.waitForTimeout(120);
+        const leftEnd=await left.evaluate(metrics);
+        assert(leftEnd.top>100,'left did not scroll');
+        assert.equal((await right.evaluate(metrics)).top,beforeRight.top,'list scroll moved report');
+        assert.equal((await id('shellScroll').evaluate(metrics)).top,shellBefore.top,'list scroll moved shell');
+        assert.equal(await id('curatorActiveReportDate').innerText(),reportDate,'list scroll changed selection');
+        const last=page.locator('[data-testid^="curatorOpenClient-"]').last();
+        await last.scrollIntoViewIfNeeded();
+        const beforeSelect=(await left.evaluate(metrics)).top;
+        const lastId=await last.getAttribute('data-testid');
+        const lastName=(await last.innerText()).split('\n')[0];
+        await last.click();
+        await page.waitForFunction(testId=>document.querySelector('[data-testid="'+testId+'"]')?.getAttribute('aria-pressed')==='true',lastId);
+        assert((await id('curatorClientDetail').innerText()).includes(lastName),'selected report does not belong to clicked client');
+        assert(Math.abs((await left.evaluate(metrics)).top-beforeSelect)<=2,'selection reset list scroll');
+        assert.equal((await id('shellScroll').evaluate(metrics)).top,shellBefore.top,'selection moved shell');
+        const leftAfter=(await left.evaluate(metrics)).top;
+        const rightSize=await right.evaluate(metrics);
+        if(rightSize.full>rightSize.height+5) {
+          await right.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+          await page.waitForTimeout(120);
+          assert((await right.evaluate(metrics)).top>0,'report pane did not scroll');
+          assert.equal((await left.evaluate(metrics)).top,leftAfter,'report scroll moved list');
+        }
+        await id('curatorAttentionFilter').click();
+        assert((await id('curatorClientCard').count())<=50,'attention filter invalid');
+        await id('curatorAttentionFilter').click();
+        assert.equal(await id('curatorClientCard').count(),50);
+        assert.deepEqual(errors,[],'uncaught curator browser errors');
+        console.info('QA153_CURATOR '+JSON.stringify({...viewport,lang,reportDate,layout:'list+report+analytics',resize:true,draftPreserved:true,clients:50,independentScroll:true}));
+      } finally { await context.close(); }
+    }
+  } finally { await browser.close(); await new Promise(resolve=>server.close(resolve)); }
+}
+main().catch(error=>{console.error(error);process.exitCode=1;});

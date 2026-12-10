@@ -1,6 +1,6 @@
 // Compact Chill charts use only recorded diary data. No missing day is treated as zero.
 import { shiftDate, type ISODate } from './dates';
-import { macroKcal } from './energy';
+import { dayKcal } from './energy';
 import type { DayMap } from './types';
 
 export function chillProgress(days: DayMap, to: ISODate) {
@@ -10,7 +10,7 @@ export function chillProgress(days: DayMap, to: ISODate) {
   const intakePoints = dates.flatMap((d) => {
     const e = days[d];
     if (!e) return [];
-    const v = e.kcal ?? macroKcal(e.protein, e.fat, e.carbs);
+    const v = dayKcal(e);
     return v == null ? [] : [{ d, v: Math.round(v) }];
   });
   const stepsPoints = dates.filter((d) => days[d]?.steps != null).map((d) => ({ d, v: days[d].steps! }));

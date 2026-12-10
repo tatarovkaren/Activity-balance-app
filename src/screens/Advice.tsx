@@ -2,9 +2,9 @@
 // с кнопками «Применить» / «Не сейчас». Без куратора — карточка на «Дне» у клиента;
 // с куратором — подсказка сначала уходит куратору в кабинет, клиенту приходит уже его решение.
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { applyAction, weeklyAdvice, type Advice, type AdviceAction, type AdviceResult } from '../core/advice';
+import { applyAction, safetyNotice, weeklyAdvice, type Advice, type AdviceAction, type AdviceResult } from '../core/advice';
 import { todayISO } from '../core/dates';
 import { activeGoal, type GoalProposal } from '../core/targets';
 import type { DayMap, Profile } from '../core/types';
@@ -22,7 +22,11 @@ export function adviceText(L: I18n, a: Advice): { text: string; list?: string[];
   const pct = (v: number) => f.num(Math.abs(v), 1);
   switch (a.reason) {
     case 'lowData':
-      return { text: A.lowData(a.weighings, a.kcalDays) };
+      return { text: A.lowData(a.weighings, a.kcalDays), after: a.qualityScore == null ? undefined : A.quality(a.qualityScore) };
+    case 'progress':
+      return { text: A.progress(kg(a.factKgWeek), a.mode === 'maintain') };
+    case 'review':
+      return { text: A.review(kg(a.factKgWeek)) };
     case 'overeat': {
       const we = a.weekendPct;
       const wd = a.weekdayPct;
@@ -88,16 +92,21 @@ export function AdviceCard() {
   const today = todayISO();
   const [done, setDone] = useState(false);
   const res = useMemo(() => (data.curator ? null : weeklyAdvice(profile, days, keep, today)), [data.curator, profile, days, keep, today]);
-  if (done) return <Note color={t.green}>{A.applied}</Note>;
-  if (!res) return null;
+  const safety = useMemo(() => safetyNotice(profile, days, keep, today), [profile, days, keep, today]);
+  const applying = useRef(false);
+  const alert = safety ? <View testID="adviceSafety"><Note color={t.amber}>{A.safety(L.f.num(safety.pctWeek, 2))}</Note></View> : null;
+  if (done) return <>{alert}<Note color={t.green}>{A.applied}</Note></>;
+  if (!res) return alert;
   const mark = (action: 'applied' | 'dismissed', extra?: Partial<Profile>) =>
     setProfile({ ...extra, advice: [...(profile.advice || []), { week: res.week, at: today, action, reason: res.advice.reason }].slice(-30) });
   const apply = (a: AdviceAction) => {
+    if (applying.current) return;
+    applying.current = true;
     if (a.kind === 'steps') mark('applied', { stepGoal: a.to });
     else {
       const g = activeGoal(profile.goals, today);
       const next = g ? applyAction(g, a) : null;
-      if (!next) return;
+      if (!next) { applying.current = false; return; }
       setGoal({ ...next, by: 'user' });
       mark('applied');
     }
@@ -105,6 +114,7 @@ export function AdviceCard() {
   };
   return (
     <View testID="adviceCard">
+      {alert}
       <Card title={A.title} accent={t.blue}>
         <AdviceBody res={res} onAction={apply} actionTitle={A.apply} />
         <Gap h={8} />
@@ -130,8 +140,10 @@ export function CuratorAdvice({ id, profile, days }: { id: string; profile: Prof
   const [hidden, setHidden] = useState<Record<string, true>>({});
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const key = id + ':' + (res?.week || '');
+  const sending = useRef(false);
   if (!res || hidden[key]) return msg ? <Note color={msg.ok ? t.green : t.red}>{msg.text}</Note> : null;
   const propose = async (a: AdviceAction) => {
+    if (sending.current) return;
     const g = activeGoal(profile.goals, today);
     if (!g) return;
     const { start: _s, by: _b, ...cur } = g;
@@ -142,13 +154,14 @@ export function CuratorAdvice({ id, profile, days }: { id: string; profile: Prof
       setHidden({ ...hidden, [key]: true });
       return;
     }
+    sending.current = true;
     try {
       await proposeGoal(id, setting, C.noteFrom(actionText(L, a)));
       setMsg({ text: C.sent, ok: true });
       setHidden({ ...hidden, [key]: true });
     } catch (e) {
       setMsg({ text: errorText(L, e), ok: false });
-    }
+    } finally { sending.current = false; }
   };
   return (
     <View testID="curatorAdvice" style={{ marginTop: 8, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: t.blue + '55' }}>

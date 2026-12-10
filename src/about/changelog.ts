@@ -9,6 +9,19 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.70.0',
+    ru: [
+      'Достоверность расхода учитывает полноту, регулярность и свежесть дневника. При слабых данных приложение удерживает последнюю надёжную планку.',
+      'История принятых планок доступна в профиле. Повторный пересчёт с теми же параметрами не добавляет дубли.',
+      'В Лайте можно записать шаги кардио. Периоды графиков видны сразу, а кабинет куратора адаптирован для широких экранов.',
+    ],
+    en: [
+      'Expenditure confidence now accounts for diary completeness, regularity, and recency. When data is sparse, the last reliable target stays in place.',
+      'Saved targets are available in Profile. Recalculating with the same settings does not create duplicate entries.',
+      'Log cardio steps in Light, choose chart periods directly, and use the wide-screen coach workspace.',
+    ],
+  },
+  {
     v: '0.69.8',
     ru: ['На вкладке «День» убран логотип перед названием Activity Balance в Light и Advanced.'],
     en: ['Removed the logo next to the Activity Balance title on the Day tab in Light and Advanced.'],

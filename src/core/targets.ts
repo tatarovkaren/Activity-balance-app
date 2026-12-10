@@ -6,7 +6,7 @@
 import { adaptiveTDEE, makeDayModel, type AdaptiveResult, type Reliability } from './adaptive';
 import { ageAt, dayDiff, parseISO, shiftDate, type ISODate } from './dates';
 import { lastBodyFat } from './body';
-import { KCAL_PER_KG, mifflin } from './energy';
+import { analysisKcal, KCAL_PER_KG, mifflin } from './energy';
 import type { DayMap, KeepMap, Profile, Sex } from './types';
 
 export type GoalMode = 'deficit' | 'maintain' | 'surplus';
@@ -177,7 +177,14 @@ export function resolvePace(
   return err ? { pct, error: err } : { pct };
 }
 
-export type TargetWarning = 'floored' | 'belowBmr' | 'paceHigh' | 'carbsLow' | 'rough' | 'start';
+export type TargetWarning = 'floored' | 'belowBmr' | 'paceHigh' | 'carbsLow' | 'rough' | 'start' | 'held' | 'balanceConflict' | 'gainPaceHigh';
+export interface PlanDecision {
+  version: 'SAFE-04-v1';
+  source: 'trusted' | 'starting' | 'held' | 'manual';
+  basisAnchor: ISODate;
+  observedE: number | null;
+  qualityScore?: number;
+}
 
 export interface TargetInput {
   setting: GoalSetting;
@@ -197,6 +204,8 @@ export interface TargetInput {
   asOf: ISODate;
   /** Расход — стартовая оценка по формуле (дневника с калориями ещё нет). */
   eStart?: boolean;
+  /** Protected automatic calorie target; explicit manual goal takes precedence. */
+  fixedKcal?: number;
 }
 
 export interface Targets {
@@ -223,6 +232,8 @@ export interface Targets {
   /** Поправка к расчётной планке из рекомендации, ккал. */
   adjust?: number;
   warnings: TargetWarning[];
+  /** Calculation provenance. Persisted snapshots are separate from the calculated value. */
+  decision?: PlanDecision;
 }
 
 const round10 = (x: number) => Math.round(x / 10) * 10;
@@ -240,9 +251,8 @@ export function computeTargets(i: TargetInput): Targets | { error: SettingError 
   let kcal = round10(i.E + (kgPerWeek * KCAL_PER_KG) / 7 + adjust);
   // поправка меняет и темп: он — следствие итоговой планки
   if (adjust) kgPerWeek = ((kcal - i.E) * 7) / KCAL_PER_KG;
-  if (manual) {
-    // своя планка: темп — следствие разницы с расходом
-    kcal = round10(g.kcalManual!);
+  if (manual || i.fixedKcal != null) {
+    kcal = round10(manual ? g.kcalManual! : i.fixedKcal!);
     kgPerWeek = ((kcal - i.E) * 7) / KCAL_PER_KG;
   }
 
@@ -259,9 +269,8 @@ export function computeTargets(i: TargetInput): Targets | { error: SettingError 
   if (kcal < floor) {
     floored = floor;
     kcal = floor;
-    // фактический темп при поднятой планке; в дефиците — не «в плюс»
-    if (manual || adjust) kgPerWeek = ((kcal - i.E) * 7) / KCAL_PER_KG;
-    else if (g.mode === 'deficit') kgPerWeek = Math.min(0, ((kcal - i.E) * 7) / KCAL_PER_KG);
+    // Never hide a reversed balance behind a zero or the selected pace.
+    kgPerWeek = ((kcal - i.E) * 7) / KCAL_PER_KG;
   }
 
   let fat = Math.round(FAT_PER_KG * i.weight);
@@ -276,11 +285,22 @@ export function computeTargets(i: TargetInput): Targets | { error: SettingError 
   const warnings: TargetWarning[] = [];
   if (floored != null) warnings.push('floored');
   if (kcal < bmr) warnings.push('belowBmr');
-  const pct = manual || adjust ? (Math.abs(kgPerWeek) / i.weight) * 100 : pace.pct;
-  if ((manual ? kgPerWeek < 0 : g.mode === 'deficit') && pct > 1 + 1e-9) warnings.push('paceHigh');
+  const balance = kcal - i.E;
+  const conflict = g.mode === 'deficit' ? balance >= 0 : g.mode === 'surplus' ? balance <= 0 : Math.abs(balance) > 0.05 * i.E;
+  if (conflict) {
+    warnings.push('balanceConflict');
+    kgPerWeek = balance * 7 / KCAL_PER_KG;
+  }
+  const pct = manual || adjust || floored != null || i.fixedKcal != null || conflict ? (Math.abs(kgPerWeek) / i.weight) * 100 : pace.pct;
+  const actualPct = Math.abs(balance * 7 / KCAL_PER_KG) / i.weight * 100;
+  // Rounding calories to tens can move a boundary by a few kcal.
+  const roundingPct = 5 * 7 / KCAL_PER_KG / i.weight * 100;
+  if (balance < 0 && actualPct > 1 + roundingPct + 1e-9) warnings.push('paceHigh');
+  if (balance > 0 && actualPct > DATE_PACE_MAX.surplus + roundingPct + 1e-9) warnings.push('gainPaceHigh');
   if (carbs < CARBS_WARN) warnings.push('carbsLow');
   if (i.eStart) warnings.push('start');
-  else if (i.reliability === 'low') warnings.push('rough');
+  else if (i.reliability === 'low' || i.reliability === 'medium') warnings.push('rough');
+  if (i.fixedKcal != null && !manual) warnings.push('held');
 
   return {
     mode: g.mode,
@@ -307,18 +327,29 @@ export function computeTargets(i: TargetInput): Targets | { error: SettingError 
 
 // ---- Планка на выбранный день из дневника ----
 
+/** A saved plan is not a backfill: effectiveFrom is the day it was actually adopted. */
+export interface PlanSnapshot {
+  version: 1;
+  id: string;
+  effectiveFrom: ISODate;
+  savedAt: number;
+  anchor: ISODate;
+  setting: GoalSetting;
+  targets: Targets;
+}
 export type DayPlan =
   | { kind: 'none' }
   | { kind: 'noData'; setting: GoalSetting; anchor: ISODate }
   | { kind: 'error'; setting: GoalSetting; anchor: ISODate; error: SettingError }
-  | { kind: 'ok'; setting: GoalSetting; anchor: ISODate; targets: Targets; adaptive: AdaptiveResult | null };
+  | { kind: 'ok'; setting: GoalSetting; anchor: ISODate; targets: Targets; adaptive: AdaptiveResult | null; snapshot?: Pick<PlanSnapshot, 'id' | 'effectiveFrom' | 'savedAt'> };
 
 /**
  * Планка на день sel. Расход и вес берутся на конец дня перед датой отсчёта (понедельник,
  * смена режима или пересчёт), поэтому внутри недели планка не меняется от новых записей.
  * Если до даты отсчёта данных нет (первый день) — по данным самой даты отсчёта.
  */
-export function dayPlan(profile: Profile, days: DayMap, keep: KeepMap, sel: ISODate): DayPlan {
+function candidatePlan(profile: Profile, days: DayMap, keep: KeepMap, sel: ISODate,
+  forceStart = false, held?: { targets: Targets; anchor: ISODate; starting?: boolean }): DayPlan {
   const g = activeGoal(profile.goals, sel);
   if (!g) return { kind: 'none' };
   const anchor = anchorDate(sel, g, profile.goalRecalc);
@@ -327,7 +358,7 @@ export function dayPlan(profile: Profile, days: DayMap, keep: KeepMap, sel: ISOD
 
   const ctx = { profile, days };
   const r = adaptiveTDEE(base, ctx, keep);
-  let weight: number | undefined = r?.trendW ?? undefined;
+  let weight: number | undefined = r?.quality && r.quality.weightAge >= 7 ? undefined : r?.trendW ?? undefined;
   const weightSource: 'trend' | 'last' = weight ? 'trend' : 'last';
   if (!weight) {
     const last = Object.keys(days)
@@ -340,8 +371,8 @@ export function dayPlan(profile: Profile, days: DayMap, keep: KeepMap, sel: ISOD
   if (!weight || age == null || !(profile.heightCm > 0)) return { kind: 'noData', setting: g, anchor };
   const bmr = mifflin(profile.sex, weight, profile.heightCm, age);
 
-  let E = r?.E ?? r?.formula ?? null;
-  const eStart = E == null;
+  let E = held ? held.targets.E : forceStart ? null : r?.E ?? r?.formula ?? null;
+  const eStart = E == null || !!held?.starting;
   if (E == null) {
     // ни одного дня с калориями: стартовая оценка. Модель дня без еды даёт почти голый БМР
     // (нет переваривания, шагов и тренировки), поэтому берём БМР × 1,4 или модель дня, если она больше.
@@ -349,6 +380,7 @@ export function dayPlan(profile: Profile, days: DayMap, keep: KeepMap, sel: ISOD
     E = Math.max(bmr * START_PAL, m ? m.total / 0.9 : 0);
   }
   // неполный дневник (нет шагов, недописанная еда) занижает расход — не ниже БМР × 1,2
+  // Held reference expenditure is not a fresh measured estimate; don't lower it because of missing logs.
   E = Math.max(E, bmr * MIN_PAL);
 
   const res = computeTargets({
@@ -364,9 +396,148 @@ export function dayPlan(profile: Profile, days: DayMap, keep: KeepMap, sel: ISOD
     reliability: r ? r.reliability : 'low',
     asOf: anchor,
     eStart,
+    fixedKcal: held && g.kcalManual == null ? held.targets.kcal : undefined,
   });
   if ('error' in res) return { kind: 'error', setting: g, anchor, error: res.error };
+  res.decision = { version: 'SAFE-04-v1',
+    source: g.kcalManual != null ? 'manual' : held ? 'held' : eStart ? 'starting' : 'trusted',
+    basisAnchor: held?.anchor ?? anchor, observedE: r?.E ?? null, qualityScore: r?.quality?.score };
   return { kind: 'ok', setting: g, anchor, targets: res, adaptive: r };
+}
+
+/** Only high-quality data may automatically refresh a target. Reconstruct the last trusted
+ * anchor within the same goal from existing diary history; no future data or mode carryover.
+ * With no trusted anchor, retain the original starting calculation, subject to current floors.
+ * This is deterministic provenance, not a persisted/immutable plan ledger.
+ */
+function calculateDayPlan(profile: Profile, days: DayMap, keep: KeepMap, sel: ISODate): DayPlan {
+  const current = candidatePlan(profile, days, keep, sel);
+  if (current.kind !== 'ok' || current.adaptive?.quality?.tier === 'high') return current;
+  const { setting: g, anchor } = current;
+  // Prefer the real previously adopted plan to a reconstruction after old diary edits.
+  const adopted = latestSnapshot(profile.planHistory, s => s.effectiveFrom < sel && sameSetting(s.setting, g));
+  if (adopted) return candidatePlan(profile, days, keep, sel, false,
+    { targets: adopted.targets, anchor: adopted.anchor, starting: adopted.targets.decision?.source === 'starting' });
+  const keys = Object.keys(days).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= anchor).sort();
+  // Only weeks with observations can have a high-confidence anchor. Include following Monday
+  // and explicit recalculations, while avoiding scans over entirely empty periods.
+  const anchors = new Set<ISODate>();
+  for (const d of keys) {
+    const a = anchorDate(d, g, profile.goalRecalc);
+    const next = anchorDate(shiftDate(d, 1), g, profile.goalRecalc);
+    if (a >= g.start && a < anchor) anchors.add(a);
+    if (next >= g.start && next < anchor) anchors.add(next);
+  }
+  for (const a of Array.from(anchors).sort().reverse()) {
+    const end = shiftDate(a, -1), from = shiftDate(end, -27);
+    const window = keys.filter(d => d >= from && d <= end);
+    if (window.filter(d => (days[d]?.weight || 0) > 0).length < 14 ||
+        window.filter(d => analysisKcal(days[d]) != null).length < 20) continue;
+    const prior = candidatePlan(profile, days, keep, a);
+    if (prior.kind === 'ok' && prior.adaptive?.quality?.tier === 'high') {
+      return candidatePlan(profile, days, keep, sel, false, { targets: prior.targets, anchor: prior.anchor });
+    }
+  }
+  const hasAtStart = keys.some(d => d <= g.start && (days[d]?.weight || 0) > 0);
+  const firstWeight = keys.find(d => d >= g.start && (days[d]?.weight || 0) > 0);
+  const start = hasAtStart ? g.start : firstWeight && firstWeight <= anchor ? anchorDate(firstWeight, g, profile.goalRecalc) : anchor;
+  const initial = candidatePlan(profile, days, keep, start, true);
+  if (initial.kind !== 'ok') return candidatePlan(profile, days, keep, sel, true);
+  if (initial.anchor === anchor) return initial;
+  return candidatePlan(profile, days, keep, sel, false, { targets: initial.targets, anchor: initial.anchor, starting: true });
+}
+
+/** Merge append-only records; first copy wins for a duplicate ID. Never truncate history. */
+export function mergePlanHistory(...sources: (PlanSnapshot[] | undefined)[]): PlanSnapshot[] {
+  const rows = new Map<string, PlanSnapshot>();
+  for (const source of sources) for (const s of Array.isArray(source) ? source : []) {
+    if (!s || s.version !== 1 || typeof s.id !== 'string' || !s.id || !/^\d{4}-\d{2}-\d{2}$/.test(s.effectiveFrom) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(s.anchor) || s.anchor > s.effectiveFrom ||
+        !Number.isFinite(s.savedAt) || !s.setting || !GOAL_MODES.includes(s.setting.mode) ||
+        !s.targets || s.targets.mode !== s.setting.mode || !s.targets.pace ||
+        !Array.isArray(s.targets.warnings) ||
+        ![s.targets.kcal,s.targets.protein,s.targets.fat,s.targets.carbs,s.targets.E,s.targets.weight,s.targets.bmr,s.targets.pct,s.targets.kgPerWeek,s.targets.proteinCoef].every(Number.isFinite) ||
+        s.targets.kcal <= 0 || s.targets.weight <= 0 || s.targets.E <= 0 ||
+        s.targets.protein < 0 || s.targets.fat < 0 || s.targets.carbs < 0) continue;
+    if (!rows.has(s.id)) rows.set(s.id, s);
+  }
+  return [...rows.values()].sort((a,b) => a.effectiveFrom.localeCompare(b.effectiveFrom) || a.savedAt-b.savedAt || a.id.localeCompare(b.id));
+}
+function sameSetting(a: GoalSetting, b: GoalSetting) {
+  return a.start === b.start && a.mode === b.mode && a.pacePct === b.pacePct &&
+    a.targetDate === b.targetDate && a.proteinPerLean === b.proteinPerLean &&
+    a.proteinPerKg === b.proteinPerKg && a.kcalManual === b.kcalManual &&
+    a.kcalAdjust === b.kcalAdjust;
+}
+function latestSnapshot(history: PlanSnapshot[] | undefined, matches: (s: PlanSnapshot)=>boolean) {
+  return mergePlanHistory(history).filter(matches).pop();
+}
+export function savedPlan(profile: Profile, sel: ISODate): PlanSnapshot | undefined {
+  const saved=latestSnapshot(profile.planHistory, s => s.effectiveFrom <= sel && mondayOf(s.effectiveFrom) === mondayOf(sel));
+  const active=activeGoal(profile.goals,sel);
+  // A prospective changed goal cannot masquerade as the saved old goal if
+  // capture failed (missing data/invalid setting). Earlier days retain their revisions.
+  if (saved && active && active.start >= saved.effectiveFrom && !sameSetting(saved.setting,active)) return undefined;
+  return saved;
+}
+export function dayPlan(profile: Profile, days: DayMap, keep: KeepMap, sel: ISODate): DayPlan {
+  const saved = savedPlan(profile, sel);
+  if (!saved) return calculateDayPlan(profile, days, keep, sel);
+  const base = shiftDate(saved.anchor,-1);
+  return { kind:'ok', setting:saved.setting, anchor:saved.anchor, targets:saved.targets,
+    adaptive:adaptiveTDEE(base,{profile,days},keep),
+    snapshot:{id:saved.id,effectiveFrom:saved.effectiveFrom,savedAt:saved.savedAt} };
+}
+/** Evaluate present safety separately from the immutable recorded targets.
+ * A model estimate is not a diagnosis; an uncertain estimate is not used to
+ * assert that the balance is reversed. */
+export function savedPlanRisks(t: Targets, r: AdaptiveResult | null, profile: Profile, date: ISODate): ('floor'|'direction'|'pace')[] {
+  const risks: ('floor'|'direction'|'pace')[]=[];
+  const w=r?.quality && r.quality.weightAge<=3 ? r.trendW : null;
+  const age=ageAt(profile.birthDate,date);
+  if(w && age!=null && profile.heightCm>0){
+    const floor=Math.max(KCAL_FLOOR[profile.sex],Math.ceil(mifflin(profile.sex,w,profile.heightCm,age)),
+      round10Up(t.protein*4+Math.round(FAT_MIN_PER_KG*w)*9+CARBS_MIN*4));
+    if(t.kcal<floor) risks.push('floor');
+  }
+  if(w && r?.quality?.tier==='high' && r.E!=null && r.E>0){
+    const balance=t.kcal-r.E;
+    if(t.mode==='deficit'?balance>=0:t.mode==='surplus'?balance<=0:Math.abs(balance)>0.05*r.E) risks.push('direction');
+    const pct=balance*7/KCAL_PER_KG/w*100;
+    if(pct < -1-5*7/KCAL_PER_KG/w*100 || pct>0.5+5*7/KCAL_PER_KG/w*100) risks.push('pace');
+  }
+  return risks;
+}
+/** Record today's real adoption, not a speculative historical calculation.
+ * Explicit recalc/goal change appends only a materially changed same-day revision.
+ * A new effective date/weekly anchor is still recorded. */
+export function capturePlan(profile: Profile, days: DayMap, keep: KeepMap, today: ISODate, now: number, explicit = false): Profile {
+  const current = savedPlan(profile,today);
+  if (current && !explicit) return profile;
+  const p = calculateDayPlan(profile,days,keep,today);
+  if (p.kind !== 'ok') return profile;
+  const history = mergePlanHistory(profile.planHistory);
+  const previous=history.filter(s=>s.effectiveFrom===today).pop();
+  // A repeat click, blur followed by recalc, or identical re-entry must not
+  // create a second adopted plan. Keep changes to goal, macros, balance and safety.
+  if(previous && sameSetting(previous.setting,p.setting) &&
+      previous.targets.kcal===p.targets.kcal && previous.targets.protein===p.targets.protein &&
+      previous.targets.fat===p.targets.fat && previous.targets.carbs===p.targets.carbs &&
+      previous.targets.E===p.targets.E && previous.targets.kgPerWeek===p.targets.kgPerWeek &&
+      previous.targets.proteinBasis===p.targets.proteinBasis &&
+      previous.targets.floor===p.targets.floor &&
+      previous.targets.decision?.source===p.targets.decision?.source &&
+      [...previous.targets.warnings].sort().join('|')===[...p.targets.warnings].sort().join('|')) return profile;
+  const savedAt = Math.max(now, ...history.filter(s=>s.effectiveFrom===today).map(s=>s.savedAt+1));
+  // Stable content suffix prevents different concurrent calculations with equal timestamps
+  // from being treated as the same record. IDs contain no raw health values.
+  let hash=2166136261;
+  const content=JSON.stringify([p.setting,p.targets]);
+  for(let i=0;i<content.length;i++) hash=Math.imul(hash^content.charCodeAt(i),16777619);
+  const id=today+':'+savedAt+':'+(hash>>>0).toString(16);
+  const snap: PlanSnapshot = {version:1,id,effectiveFrom:today,savedAt,anchor:p.anchor,
+    setting:JSON.parse(JSON.stringify(p.setting)),targets:JSON.parse(JSON.stringify(p.targets))};
+  return {...profile,planHistory:mergePlanHistory(history,[snap])};
 }
 
 // ---- Факт / цель ----
@@ -403,6 +574,7 @@ export type PlanForecast =
 /** Прогноз по выбранному темпу (от текущего веса, темп в кг/нед — по плану). */
 export function planForecast(t: Targets, goalWeight: number | undefined, from: number, asOf: ISODate): PlanForecast {
   if (!goalWeight || (t.mode === 'maintain' && !t.manual) || !t.kgPerWeek) return { kind: 'none' };
+  if (t.mode !== 'maintain' && t.warnings.includes('balanceConflict')) return { kind: 'wrongWay' };
   const need = goalWeight - from;
   if (Math.abs(need) < 0.1) return { kind: 'reached' };
   if (Math.sign(need) !== Math.sign(t.kgPerWeek)) return { kind: 'wrongWay' };

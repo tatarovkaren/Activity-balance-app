@@ -7,7 +7,7 @@ import { useStore } from '../data/store';
 import { useDerived } from '../data/derived';
 import { Btn, Card, Divider, Gap, Note, Row, T } from '../ui/kit';
 import { useTheme } from '../ui/theme';
-import { calibLine, detailText, factLine, goalText, reasonText, reliabilityDetails } from '../ui/format';
+import { calibLine, detailText, factLine, goalText, reasonText, reliabilityDetails, qualityLabel } from '../ui/format';
 import { useI18n } from '../i18n';
 import { Chart } from '../ui/Chart';
 import { dayPlan, factLags, planForecast } from '../core/targets';
@@ -116,7 +116,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
 
   const c = r ? calibLine(L, r) : null;
   const relColor = r?.reliability === 'high' ? t.green : r?.reliability === 'low' ? t.amber : t.text;
-  const pts = r?.series.filter((p) => p.E != null) || [];
+  const pts = r?.series.filter((p) => p.E != null && p.qualityTier !== 'low' && p.qualityTier !== 'insufficient') || [];
 
   const historyChart = r && pts.length >= 7 ? (
         <InfoCard title={F.chartTitle(PARAMS.WIN)} accent={t.amber} label={tx.charts.compact.scrubInfo} infoID="chartHelp"
@@ -132,7 +132,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
               to: pts[pts.length - 1].d,
               yStep: 100,
               series: [
-                { label: F.seriesFact, color: t.amber, width: 2.4, points: pts.map((p) => ({ d: p.d, v: p.E! })) },
+                { label: F.seriesFact, color: t.amber, width: 2.4, gapDays: 1, points: pts.map((p) => ({ d: p.d, v: p.E! })) },
                 { label: F.seriesFormula, color: t.muted, dash: true, width: 1.5, points: r.series.filter((p) => p.formula != null).map((p) => ({ d: p.d, v: p.formula! })) },
               ],
               marks: r.series.filter((p) => p.excl).map((p) => p.d),
@@ -145,7 +145,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
       <Card title={F.excluded} accent={t.red}>
         {r.exclList.length ? (
           r.exclList.map((x) => (
-            <Row key={x.d} gap={6} style={{ marginBottom: 4 }}>
+            <Row key={x.d + ':' + x.why} gap={6} style={{ marginBottom: 4 }}>
               <T size={13}>
                 {dm(x.d)} — {reasonText(L, x.why)} <T muted size={12}>{x.auto ? F.auto(detailText(L, x.detail)) : F.yours}</T>
               </T>
@@ -170,7 +170,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
             <Divider />
             <T bold size={13}>{F.kept}</T>
             {r.kept.map((x) => (
-              <Row key={x.d} gap={6}>
+              <Row key={x.d + ':' + x.detail.kind} gap={6}>
                 <T size={13}>
                   {dm(x.d)} — {detailText(L, x.detail)}
                 </T>
@@ -269,7 +269,12 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
         {r && c ? <>
           <T bold mono size={25} color={t.amber}>{c.main}</T>
           <T muted size={13}>{c.sub}</T>
-          <T size={13}>{F.reliability}<T bold color={relColor}>{tx.common.reliability[r.reliability]}</T></T>
+          <T size={13}>{F.reliability}<T bold color={relColor}>{qualityLabel(L, r.quality)}</T></T>
+          {line(L.lang === 'ru' ? 'Расчёт по формуле' : 'Formula estimate', r.formula != null ? kcal(r.formula) : '—')}
+          {line(L.lang === 'ru' ? 'Оценка по дневнику' : 'Diary estimate', r.reliability !== 'low' && r.fact != null ? kcal(r.fact) : '—')}
+          {line(L.lang === 'ru' ? 'Действующая планка' : 'Active target', tg ? kcal(tg.kcal) : '—')}
+          {tg?.decision?.source === 'held' ? <T muted size={12}>{tx.target.warn.held}</T> : null}
+          {tg?.warnings.includes('balanceConflict') ? <T color={t.amber} size={12}>{tx.target.warn.balanceConflict}</T> : null}
           {premiumLocked ? <T muted size={12}>{F.premium}</T> : null}
         </> : <T muted size={13}>{F.empty}</T>}
       </InfoCard>
@@ -299,9 +304,10 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
     <View>
       {header}
       {daily}
-      <Card accent={t.amber}>
+      <InfoCard title={A.weightEstimate} accent={t.amber} label={A.estimateInfo} help={<T muted size={12}>{reliabilityDetails(L, r)}</T>}>
         <T bold mono size={32} color={t.amber}>{c.main}</T>
         <T muted size={13}>{c.sub}</T>
+        <T size={13}>{F.reliability}{qualityLabel(L, r.quality)}</T>
         {r.exclList.length ? <Note>{F.moreInAdvanced(r.exclList.length)}</Note> : null}
         {premiumLocked ? (
           <>
@@ -309,7 +315,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
             <T muted size={12}>{F.premium}</T>
           </>
         ) : null}
-      </Card>
+      </InfoCard>
 
       {forecast}
     </View>

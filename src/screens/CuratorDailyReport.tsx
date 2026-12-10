@@ -1,4 +1,4 @@
-import React, { memo, useMemo } from 'react';
+import React, { memo, useMemo, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import { adaptiveTDEE, makeDayModel, type AdaptiveResult } from '../core/adaptive';
 import { type ISODate } from '../core/dates';
@@ -10,10 +10,10 @@ import { useI18n } from '../i18n';
 import { completedWorkouts } from '../core/workout-sessions';
 import { reasonText, workoutDetails, workoutName } from '../ui/format';
 import { Divider, Gap, Note, T, Row } from '../ui/kit';
-import { useTheme } from '../ui/theme';
+import { useTextScale, useTheme } from '../ui/theme';
 import { InfoDisclosure } from '../ui/DayDisclosure';
 
-export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry, days, profile, todayPlan, todayTrend, section = 'all' }: {
+export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry, days, profile, todayPlan, todayTrend, availableWidth, section = 'all' }: {
   date: ISODate;
   entry: DayEntry;
   days: DayMap;
@@ -21,13 +21,17 @@ export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry
   todayPlan?: DayPlan;
   todayTrend?: AdaptiveResult | null;
   section?: 'all' | 'summary' | 'details';
+  availableWidth?: number;
 }) {
   const t = useTheme();
   const L = useI18n();
   const { tx, f } = L;
   const R = tx.curator.daily;
   const A = tx.curator.compact;
-  const narrow = useWindowDimensions().width < 440;
+  const { width, fontScale } = useWindowDimensions();
+  const scale = useTextScale() * Math.max(1, fontScale);
+  const [tableWidth, setTableWidth] = useState(0);
+  const narrow = (tableWidth || availableWidth || width) < 440 * scale;
   const summary = section === 'summary';
   const model = useMemo(() => section === 'details' ? null : makeDayModel({ profile, days }), [profile, days, section]);
   const weightDate = entry.weight != null ? date : Object.keys(days).reduce<ISODate | undefined>((latest, day) =>
@@ -40,8 +44,8 @@ export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry
   const goalNote = target ? undefined : targetSource === 'hidden' ? R.targetsHidden
     : targetSource === 'legacy' && entry.reportSentAt ? R.targetsLegacy : R.targetsMissing;
   const trend = summary ? null : todayTrend === undefined ? adaptiveTDEE(date, { days, profile }, {}) : todayTrend;
-  const exclusion = trend?.exclList.find((item) => item.d === date);
-  const reason = exclusion?.why ?? entry.anomaly;
+  const exclusion = trend?.exclList.filter((item) => item.d === date) ?? [];
+  const reasons = exclusion.length ? exclusion.map(item => item.why) : entry.anomaly ? [entry.anomaly] : [];
   const display = (value: number | undefined, kcal = false) =>
     value == null ? '—' : kcal || Number.isInteger(value) ? f.int(value) : f.num(value, 1);
   const diff = (value: number | undefined, goal: number | undefined, kcal: boolean) => {
@@ -66,7 +70,7 @@ export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry
     { label: tx.report.wellbeing, value: entry.wellbeing != null ? `${entry.wellbeing}/10` : '—' },
   ];
 
-  const tile = { flex: 1, minWidth: 0, padding: 12, borderColor: t.cardBorder, borderWidth: 1, borderRadius: 12, backgroundColor: t.card } as const;
+  const tile = { flexGrow: 1, flexBasis: 175 * scale, flexShrink: 1, minWidth: 0, padding: 12, borderColor: t.cardBorder, borderWidth: 1, borderRadius: 12, backgroundColor: t.card } as const;
   const weightLabel = weightDate && weightDate !== date ? R.lastWeight(f.dmy(weightDate)) : tx.curator.weight;
   const weightValue = <T size={summary ? 22 : 18} bold testID="curatorReportWeight">{weight == null ? '—' : f.num(weight, 2) + ' ' + tx.common.kg}</T>;
   const balanceTile = (
@@ -93,7 +97,7 @@ export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry
     </View>
   );
   if (summary) return (
-    <View testID="curatorReportSummary" style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
+    <View testID="curatorReportSummary" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
       <View style={tile}><T size={13} bold>{weightLabel}</T>{weightValue}</View>
       {balanceTile}
       {targetTile}
@@ -102,7 +106,7 @@ export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry
 
   return (
     <>
-      {reason ? <Note color={t.amber}>{R.excluded(reasonText(L, reason))}</Note> : null}
+      {reasons.map(reason => <Note key={reason} color={t.amber}>{R.excluded(reasonText(L, reason))}</Note>)}
       {section === 'all' ? <>
         <Gap h={10} />
         <Row gap={8} style={{ flexWrap: 'wrap', alignItems: 'baseline' }}>
@@ -117,7 +121,7 @@ export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry
       </> : null}
       <T size={14} bold>{tx.report.food}</T>
       {goalNote ? <T muted size={12} testID="curatorNutritionGoalNote">{goalNote}</T> : null}
-      <View testID="curatorNutritionTable">
+      <View testID="curatorNutritionTable" onLayout={event => setTableWidth(event.nativeEvent.layout.width)}>
         {!narrow ? <NutritionRow values={[R.metric, R.fact, R.target, R.delta]} header /> : null}
         {nutrition.map(({ label, fact, goal, kcal }) => {
           const title = `${label}, ${kcal ? tx.common.kcal : tx.common.g}`;

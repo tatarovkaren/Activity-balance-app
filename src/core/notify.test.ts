@@ -1,6 +1,6 @@
 // Уведомления: настройки, расписание (местное время), тексты, команды бота и шифрование веб-пуша.
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_NOTIFY, appUrlOf, isTime, maskTime, withDefaults } from './notify';
+import { DEFAULT_NOTIFY, appUrlOf, isTime, maskTime, withDefaults, notificationCount, prefsAfterChannelConsent } from './notify';
 import { dueReminders, localParts, makeLinkCode, message, normPrefs, parseCommand, telegramPayload, weekKey, type Prefs } from '../../supabase/functions/notify/logic';
 import { b64url, concat, deriveKeys, encryptPayload, fromB64url, generateVapidKeys, vapidAuth } from '../../supabase/functions/notify/webpush';
 
@@ -14,6 +14,15 @@ describe('настройки уведомлений', () => {
     const s = normPrefs(undefined);
     expect({ weigh: s.weigh, diary: s.diary, comment: s.comment, report: s.report, backup: s.backup, weekly: s.weekly }).toEqual(DEFAULT_NOTIFY);
     expect(withDefaults({ weigh: { on: false, time: '07:30' } }).diary).toEqual(DEFAULT_NOTIFY.diary);
+  });
+  it('all six categories default on after delivery consent, preserving explicit opt-outs',()=>{
+    expect(notificationCount(prefsAfterChannelConsent(undefined))).toEqual({enabled:6,total:6});
+    const previous={comment:{on:false},weigh:{on:true,time:'07:30'}};
+    const prefs=prefsAfterChannelConsent(previous);
+    expect(notificationCount(prefs)).toEqual({enabled:5,total:6});
+    expect(prefs.comment.on).toBe(false);
+    expect(prefs.weigh.time).toBe('07:30');
+    expect(normPrefs(prefs).comment.on).toBe(false);
   });
   it('мусор в настройках заменяется значениями по умолчанию', () => {
     const s = normPrefs({ weigh: { on: 'yes', time: '25:00' }, tz: 'Mars/Base', lang: 'de', appUrl: 'http://x' }, 'en');

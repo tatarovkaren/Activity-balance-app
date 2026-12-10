@@ -30,9 +30,9 @@ describe('шаг изменения планки и шагов', () => {
     expect(kcalStepDown(1600, 1500)).toBe(50);
     expect(kcalStepDown(1540, 1500)).toBe(0);
   });
-  it('шаги от своей средней: <5 тыс. → 7,5; 5–8 → +2; 8–14 → +1, не выше 14; >14 — не предлагаем', () => {
-    expect(stepsUp(3200)).toBe(7500);
-    expect(stepsUp(6000)).toBe(8000);
+  it('шаги от своей средней: небольшой прирост, не выше 14 тыс.', () => {
+    expect(stepsUp(3200)).toBe(3500);
+    expect(stepsUp(6000)).toBe(7000);
     expect(stepsUp(9000)).toBe(10000);
     expect(stepsUp(13600)).toBe(14000);
     expect(stepsUp(15000)).toBeNull();

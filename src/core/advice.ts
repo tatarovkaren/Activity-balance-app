@@ -4,11 +4,11 @@
 // Само ничего не меняет. Если есть куратор — рекомендация сначала уходит ему.
 // Ядро отдаёт коды и числа, тексты — в src/i18n.
 
-import { adaptiveTDEE, type AdaptiveResult } from './adaptive';
+import { adaptiveTDEE, type AdaptiveResult, type QualityReason } from './adaptive';
 import { ageAt, dayDiff, parseISO, shiftDate, type ISODate } from './dates';
-import { dayKcal, mifflin } from './energy';
+import { analysisKcal, KCAL_PER_KG, mifflin } from './energy';
 import { planCache } from './dayscore';
-import { activeGoal, KCAL_FLOOR, MIN_PAL, mondayOf, type GoalSetting } from './targets';
+import { activeGoal, CARBS_MIN, FAT_MIN_PER_KG, KCAL_FLOOR, KCAL_MANUAL_LIMITS, MIN_PAL, mondayOf, savedPlanRisks, type GoalSetting, type Targets } from './targets';
 import type { AdviceMark, DayMap, KeepMap, Profile } from './types';
 
 export const ADVICE = {
@@ -43,7 +43,9 @@ export type UnderSign = 'lowExpenditure' | 'atMinimum' | 'emptyWeekends' | 'flat
 
 export type Advice =
   /** Мало данных: взвешиваться 4 раза в неделю и вносить все дни. Планку не трогаем. */
-  | { reason: 'lowData'; weighings: number; kcalDays: number }
+  | { reason: 'lowData'; weighings: number; kcalDays: number; qualityScore?: number; qualityReasons?: QualityReason[] }
+  | { reason: 'progress'; mode: GoalSetting['mode']; factKgWeek: number }
+  | { reason: 'review'; factKgWeek: number }
   /** Ест больше планки (в профиците — меньше): где перебор. Планку не трогаем. */
   | { reason: 'overeat'; avgPct: number; weekendPct: number | null; weekdayPct: number | null; under: boolean; mode: GoalSetting['mode'] }
   /** Вносит по планке, а вес отстаёт: подозрение на недоучёт. Чек-лист и контрольная неделя. */
@@ -77,10 +79,9 @@ const round500 = (x: number) => Math.round(x / 500) * 500;
 
 /** Новая цель по шагам от своей средней за 4 недели; null — шаги не предлагаем (больше 14 тыс.). */
 export function stepsUp(avg: number): number | null {
-  if (avg > ADVICE.STEPS_MAX) return null;
-  if (avg < 5000) return 7500;
-  if (avg < 8000) return round500(avg + 2000);
-  return Math.min(ADVICE.STEPS_MAX, round500(avg + 1000));
+  if (!Number.isFinite(avg) || avg < 0 || avg >= ADVICE.STEPS_MAX) return null;
+  const target = Math.min(ADVICE.STEPS_MAX, round500(avg + (avg < 5000 ? 500 : 1000)));
+  return target > avg ? target : null;
 }
 
 /** Честный эффект добавленных шагов: ≈ 0,5–0,65 ккал на шаг на 1000 кг (+2000 при 70 кг ≈ 70–90 ккал). */
@@ -92,10 +93,10 @@ export function stepsEffect(extra: number, weight: number): { kcalMin: number; k
 }
 
 /** Последняя дата, когда что-то меняли в цели: смена режима или применённая рекомендация. */
-function lastChange(profile: Profile): ISODate | undefined {
+function lastChange(profile: Profile, today: ISODate): ISODate | undefined {
   const g = profile.goals || [];
   const applied = (profile.advice || []).filter((m) => m.action === 'applied').map((m) => m.at);
-  return [...g.map((x) => x.start), ...applied].sort().pop();
+  return [...g.map((x) => x.start), ...applied].filter(d => d <= today).sort().pop();
 }
 
 /**
@@ -109,7 +110,7 @@ export function weeklyAdvice(profile: Profile, days: DayMap, keep: KeepMap, toda
   if (!g) return null;
   const end = shiftDate(week, -1);
   if (dayDiff(g.start, week) < ADVICE.GOAL_MIN_DAYS) return null;
-  const changed = lastChange(profile);
+  const changed = lastChange(profile, today);
   if (changed && dayDiff(changed, today) < ADVICE.PAUSE_DAYS) return null;
   const advice = analyze(profile, days, keep, g, end);
   return advice ? { week, advice } : null;
@@ -118,22 +119,23 @@ export function weeklyAdvice(profile: Profile, days: DayMap, keep: KeepMap, toda
 /** Разбор окна из 4 недель, заканчивающегося днём end. */
 export function analyze(profile: Profile, days: DayMap, keep: KeepMap, g: GoalSetting, end: ISODate): Advice | null {
   const r = adaptiveTDEE(end, { profile, days }, keep);
-  const excl = new Set((r?.exclList || []).map((x) => x.d));
+  const excl = new Set((r?.exclList || []).filter(x => x.why === 'incomplete').map((x) => x.d));
   const win: ISODate[] = [];
   for (let i = ADVICE.WINDOW - 1; i >= 0; i--) {
     const d = shiftDate(end, -i);
-    if (!excl.has(d) && !days[d]?.anomaly) win.push(d);
+    if (!excl.has(d) && days[d]?.anomaly !== 'incomplete' && d >= g.start) win.push(d);
   }
-  const weighings = win.filter((d) => (days[d]?.weight || 0) > 0).length;
-  const kcalDays = win.filter((d) => (dayKcal(days[d]) || 0) > 0);
-  if (weighings < ADVICE.MIN_WEIGHINGS || kcalDays.length < ADVICE.MIN_KCAL_DAYS) return { reason: 'lowData', weighings, kcalDays: kcalDays.length };
+  const weighings = r?.nW28 ?? 0;
+  const kcalDays = win.filter((d) => (analysisKcal(days[d]) || 0) > 0);
+  if (weighings < ADVICE.MIN_WEIGHINGS || kcalDays.length < ADVICE.MIN_KCAL_DAYS || r?.quality?.tier !== 'high')
+    return { reason: 'lowData', weighings, kcalDays: kcalDays.length, qualityScore: r?.quality?.score, qualityReasons: r?.quality?.reasons };
 
   // соблюдение планки: среднее отклонение съеденного от планки дня
   const plan = planCache(profile, days, keep);
   const dev: { d: ISODate; pct: number }[] = [];
   for (const d of kcalDays) {
     const p = plan(d);
-    if (p.kind === 'ok') dev.push({ d, pct: (dayKcal(days[d])! - p.targets.kcal) / p.targets.kcal });
+    if (p.kind === 'ok') dev.push({ d, pct: (analysisKcal(days[d])! - p.targets.kcal) / p.targets.kcal });
   }
   if (!dev.length) return null;
   const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
@@ -147,10 +149,8 @@ export function analyze(profile: Profile, days: DayMap, keep: KeepMap, g: GoalSe
   // 2. ест больше планки (в профиците — меньше; в поддержании — в любую сторону)
   const over = avgPct > ADVICE.OVER_SHARE;
   const under = avgPct < -ADVICE.OVER_SHARE;
-  if ((mode === 'deficit' && over) || (mode === 'surplus' && under) || (mode === 'maintain' && (over || under)))
+  if ((mode === 'deficit' && over) || (mode === 'surplus' && (over || under)) || (mode === 'maintain' && (over || under)))
     return { reason: 'overeat', avgPct: pct100(avgPct)!, weekendPct: pct100(weekendPct), weekdayPct: pct100(weekdayPct), under, mode };
-  if (mode === 'maintain') return null;
-
   const cur = plan(end);
   if (cur.kind !== 'ok' || !r || r.slope == null || !r.trendW) return null;
   const tg = cur.targets;
@@ -161,7 +161,18 @@ export function analyze(profile: Profile, days: DayMap, keep: KeepMap, g: GoalSe
   const kgW = (x: number) => Math.round(x * 100) / 100;
   const age = ageAt(profile.birthDate, end) ?? 30;
   const bmr = mifflin(profile.sex, weight, profile.heightCm, age);
-  const floor = Math.max(KCAL_FLOOR[profile.sex], Math.round(bmr));
+  const floor = Math.max(KCAL_FLOOR[profile.sex], Math.ceil(bmr), Math.ceil(tg.protein * 4 + Math.round(FAT_MIN_PER_KG * tg.weight) * 9 + CARBS_MIN * 4));
+  if ((cur.snapshot && savedPlanRisks(tg,r,profile,end).length) || tg.warnings.includes('balanceConflict') || tg.decision?.source === 'held') return { reason: 'review', factKgWeek: kgW(factKgWeek) };
+  if (mode === 'maintain') {
+    // A maintenance trend corridor, not a single daily scale reading.
+    return Math.abs(factKgWeek) <= weight * 0.0025
+      ? { reason: 'progress', mode, factKgWeek: kgW(factKgWeek) }
+      : { reason: 'review', factKgWeek: kgW(factKgWeek) };
+  }
+  const kcalAction = (delta: number): AdviceAction[] => {
+    const action = safeKcalAction(tg, delta, floor);
+    return action ? [action] : [];
+  };
 
   if (mode === 'deficit') {
     // 5. худеет быстрее 1 % в неделю — поднять планку, чтобы сберечь мышцы
@@ -169,15 +180,17 @@ export function analyze(profile: Profile, days: DayMap, keep: KeepMap, g: GoalSe
       // ест заметно меньше планки — дело не в планке: добирать её, а не поднимать
       if (under) return { reason: 'overeat', avgPct: pct100(avgPct)!, weekendPct: pct100(weekendPct), weekdayPct: pct100(weekdayPct), under, mode };
       const delta = pctWeek > 1.25 ? 150 : 100;
-      return { reason: 'fast', planKgWeek: kgW(planKgWeek), factKgWeek: kgW(factKgWeek), pctWeek: Math.round(pctWeek * 100) / 100, actions: [{ kind: 'kcal', delta, from: tg.kcal, to: tg.kcal + delta }] };
+      return { reason: 'fast', planKgWeek: kgW(planKgWeek), factKgWeek: kgW(factKgWeek), pctWeek: Math.round(pctWeek * 100) / 100, actions: kcalAction(delta) };
     }
+    // A deficit below the plan is not a reason to restrict further.
+    if (under) return { reason: 'overeat', avgPct: pct100(avgPct)!, weekendPct: pct100(weekendPct), weekdayPct: pct100(weekdayPct), under, mode };
     // 3–4. вес отстаёт от плана больше чем на 30 %
     if (planKgWeek < 0 && factKgWeek > planKgWeek * (1 - ADVICE.LAG_SHARE)) {
       const signs = underSigns(r, days, win, bmr);
       if (signs.length) return { reason: 'underreport', signs, planKgWeek: kgW(planKgWeek), factKgWeek: kgW(factKgWeek) };
       const actions: AdviceAction[] = [];
       const step = kcalStepDown(tg.kcal, floor);
-      if (step) actions.push({ kind: 'kcal', delta: -step, from: tg.kcal, to: tg.kcal - step });
+      if (step) actions.push(...kcalAction(-step));
       const steps = win.map((d) => days[d]?.steps || 0).filter((x) => x > 0);
       const avgSteps = avg(steps);
       const to = avgSteps != null && steps.length >= 10 ? stepsUp(avgSteps) : null;
@@ -187,20 +200,43 @@ export function analyze(profile: Profile, days: DayMap, keep: KeepMap, g: GoalSe
       if (!actions.length) return null;
       return { reason: 'slow', planKgWeek: kgW(planKgWeek), factKgWeek: kgW(factKgWeek), actions };
     }
-    return null;
+    return factKgWeek < 0 && Math.abs(factKgWeek) >= Math.abs(planKgWeek) * 0.7 && Math.abs(factKgWeek) <= Math.abs(planKgWeek) * 1.3
+      ? { reason: 'progress', mode, factKgWeek: kgW(factKgWeek) } : null;
   }
 
   // профицит: набирает быстрее плана — снизить планку; медленнее — поднять
   if (planKgWeek > 0 && factKgWeek > planKgWeek * (1 + ADVICE.LAG_SHARE)) {
-    return { reason: 'fast', planKgWeek: kgW(planKgWeek), factKgWeek: kgW(factKgWeek), pctWeek: Math.round(pctWeek * 100) / 100, actions: [{ kind: 'kcal', delta: -100, from: tg.kcal, to: tg.kcal - 100 }] };
+    return { reason: 'fast', planKgWeek: kgW(planKgWeek), factKgWeek: kgW(factKgWeek), pctWeek: Math.round(pctWeek * 100) / 100, actions: kcalAction(-100) };
   }
   if (planKgWeek > 0 && factKgWeek < planKgWeek * (1 - ADVICE.LAG_SHARE)) {
-    const actions: AdviceAction[] = [{ kind: 'kcal', delta: 100, from: tg.kcal, to: tg.kcal + 100 }];
+    const actions: AdviceAction[] = kcalAction(100);
     const shifted = shiftedDate(g, profile, weight, factKgWeek, end);
     if (shifted) actions.push(shifted);
     return { reason: 'slow', planKgWeek: kgW(planKgWeek), factKgWeek: kgW(factKgWeek), actions };
   }
-  return null;
+  return factKgWeek > 0 && planKgWeek > 0 && Math.abs(factKgWeek - planKgWeek) <= planKgWeek * ADVICE.LAG_SHARE
+    ? { reason: 'progress', mode, factKgWeek: kgW(factKgWeek) } : null;
+}
+
+/** Every actionable calorie proposal must still fit the selected direction and computational limits. */
+export function safeKcalAction(tg: Targets, delta: number, floor: number): Extract<AdviceAction, { kind: 'kcal' }> | null {
+  const to = tg.kcal + delta;
+  if (!Number.isFinite(to) || !delta || to < floor || to < KCAL_MANUAL_LIMITS[0] || to > KCAL_MANUAL_LIMITS[1]) return null;
+  if (tg.warnings.includes('balanceConflict') || tg.decision?.source === 'held') return null;
+  const balance = to - tg.E;
+  const pace = balance * 7 / KCAL_PER_KG / tg.weight * 100;
+  if (tg.mode === 'deficit' && (balance >= 0 || pace < -1) || tg.mode === 'surplus' && (balance <= 0 || pace > 0.5)) return null;
+  return { kind: 'kcal', delta, from: tg.kcal, to };
+}
+
+/** A separate non-actionable safety notice, unaffected by ordinary recommendation pauses or a curator.
+ * Requires two agreeing, recent trends; never infers body composition from scale weight.
+ */
+export function safetyNotice(profile: Profile, days: DayMap, keep: KeepMap, today: ISODate): { pctWeek: number } | null {
+  const r = adaptiveTDEE(shiftDate(today, -1), { profile, days }, keep);
+  if (!r?.quality || r.quality.weightAge > 3 || r.nW28 < 14 || !r.trendW || r.slope == null || r.recentSlope == null) return null;
+  const pct = -Math.max(r.slope, r.recentSlope) * 7 / r.trendW * 100;
+  return pct > ADVICE.FAST_PCT ? { pctWeek: Math.round(pct * 100) / 100 } : null;
 }
 
 /** Признаки недоучёта еды в окне. */
@@ -212,11 +248,11 @@ function underSigns(r: AdaptiveResult, days: DayMap, win: ISODate[], bmr: number
   const wd = (d: ISODate) => parseISO(d).getDay();
   const weekend = win.filter((d) => wd(d) === 0 || wd(d) === 6);
   const weekdays = win.filter((d) => wd(d) !== 0 && wd(d) !== 6);
-  const filled = (list: ISODate[]) => list.filter((d) => (dayKcal(days[d]) || 0) > 0);
+  const filled = (list: ISODate[]) => list.filter((d) => (analysisKcal(days[d]) || 0) > 0);
   if (weekend.length >= 4 && filled(weekend).length <= weekend.length / 2 && filled(weekdays).length >= weekdays.length * 0.8)
     out.push('emptyWeekends');
-  const k = filled(weekdays).map((d) => dayKcal(days[d])!);
-  if (k.length >= 8) {
+  const k = filled(weekdays).map((d) => analysisKcal(days[d])!);
+  if (out.length && k.length >= 8) {
     const m = k.reduce((a, b) => a + b, 0) / k.length;
     const sd = Math.sqrt(k.reduce((a, b) => a + (b - m) ** 2, 0) / k.length);
     if (m > 0 && sd / m < 0.03) out.push('flatWeekdays');
@@ -237,8 +273,10 @@ function shiftedDate(g: GoalSetting, profile: Profile, weight: number, factKgWee
 /** Настройка цели после применения действия (для setGoal или предложения куратора). */
 export function applyAction(g: GoalSetting, a: AdviceAction): Omit<GoalSetting, 'start' | 'by'> | null {
   const { start: _s, by: _b, ...rest } = g;
-  if (a.kind === 'kcal')
-    return g.kcalManual != null ? { ...rest, kcalManual: g.kcalManual + a.delta } : { ...rest, kcalAdjust: (g.kcalAdjust || 0) + a.delta || undefined };
+  if (a.kind === 'kcal') {
+    if (!Number.isFinite(a.delta) || !a.delta || a.to !== a.from + a.delta || a.to < KCAL_MANUAL_LIMITS[0] || a.to > KCAL_MANUAL_LIMITS[1]) return null;
+    return g.kcalManual != null ? { ...rest, kcalManual: a.to } : { ...rest, kcalAdjust: (g.kcalAdjust || 0) + a.delta || undefined };
+  }
   if (a.kind === 'date') return { ...rest, targetDate: a.to };
   return null;
 }

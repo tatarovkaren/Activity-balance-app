@@ -32,7 +32,7 @@ import { CuratorRequestBlock } from './CuratorRequest';
 import { ProfileSection } from '../ui/ProfileSection';
 import { APP_VERSION } from '../about';
 import { dayPlan } from '../core/targets';
-import { NOTIFY_KINDS, withDefaults } from '../core/notify';
+import { notificationCount, withDefaults } from '../core/notify';
 import { callFatSecret } from '../data/fatsecretManual';
 
 type Section = 'goals' | 'appearance' | 'sources' | 'curator' | 'notifications' | 'account';
@@ -156,7 +156,7 @@ export function ProfileScreen({ openHand, openHelp, openWiki, openFatSecret }: {
   const notify = withDefaults(p.notify);
   const notificationSummary = session.mode !== 'cloud' ? A.localNotifications :
     [
-      A.enabledNotifications(NOTIFY_KINDS.filter((kind) => notify[kind].on).length),
+      A.enabledNotifications(notificationCount(notify).enabled, notificationCount(notify).total),
       notify.weigh.on ? A.weighTime(notify.weigh.time) : null,
       notify.diary.on ? A.diaryTime(notify.diary.time) : null,
     ].filter(Boolean).join(' · ');

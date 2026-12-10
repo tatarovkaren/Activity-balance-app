@@ -10,7 +10,7 @@ import { COMMENT_REPLY_MAX, type ClientCommentReply } from '../core/coachConvers
 import { AppError } from '../core/errors';
 import { keepBotWrites } from '../core/merge';
 import type { DayEntry, DayMap, KeepMap, PhotoMeal, Profile } from '../core/types';
-import type { GoalProposal } from '../core/targets';
+import { mergePlanHistory, type GoalProposal, type PlanSnapshot } from '../core/targets';
 import { latinSurname, type CuratorPlan, type Referral, type ReferralOffer } from '../core/promo';
 
 const URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -24,6 +24,8 @@ export function supabase(): SupabaseClient | null {
 }
 
 export const cloudConfigured = () => !!(URL && KEY);
+// Keep off until the owner-only ledger migration has passed isolated database acceptance.
+export const cloudPlanHistoryEnabled = () => process.env.EXPO_PUBLIC_PLAN_HISTORY === '1';
 
 export type OAuthProvider = 'google' | 'apple' | 'yandex' | 'vk';
 
@@ -99,7 +101,24 @@ export function supabaseRepo(userId: string): CloudRepo {
       if (days.error) throw days.error;
       const map: DayMap = {};
       for (const r of days.data || []) map[r.date as string] = r.data as DayEntry;
-      return { profile: (prof.data?.data as Profile) || undefined, keep: (prof.data?.anomaly_keep as KeepMap) || undefined, days: map };
+      let profile = (prof.data?.data as Profile) || undefined;
+      if (profile) {
+        // Never trust a private ledger accidentally supplied in the ordinary shared profile.
+        const {planHistory: _privateHistory,...shared} = profile;
+        profile = shared;
+      }
+      if (profile && cloudPlanHistoryEnabled()) {
+        const history: PlanSnapshot[] = [];
+        for(let start=0;;start+=500) {
+          const {data,error}=await sb.from('plan_history').select('snapshot').eq('user_id',userId)
+            .order('id').range(start,start+499);
+          if(error) throw error;
+          history.push(...(data || []).map(row=>row.snapshot as PlanSnapshot));
+          if((data || []).length<500) break;
+        }
+        profile={...profile,planHistory:mergePlanHistory(history)};
+      }
+      return { profile, keep: (prof.data?.anomaly_keep as KeepMap) || undefined, days: map };
     },
     async pushDays(input) {
       if (!workoutListsSupported && Object.values(input).some((day) => day?.additionalWorkouts?.length)) {
@@ -131,7 +150,16 @@ export function supabaseRepo(userId: string): CloudRepo {
       }
     },
     async pushProfile(p, keep) {
-      const { error } = await sb.from('profiles').upsert({ id: userId, data: p, anomaly_keep: keep, sex: p.sex });
+      const {planHistory,...shared}=p;
+      if (cloudPlanHistoryEnabled() && planHistory?.length) {
+        const rows=mergePlanHistory(planHistory);
+        for(let i=0;i<rows.length;i+=100) {
+          const {error}=await sb.from('plan_history').upsert(rows.slice(i,i+100).map(s=>({user_id:userId,id:s.id,snapshot:s})),
+            {onConflict:'user_id,id',ignoreDuplicates:true});
+          if(error) throw error;
+        }
+      }
+      const { error } = await sb.from('profiles').upsert({ id: userId, data: shared, anomaly_keep: keep, sex: p.sex });
       if (error) throw error;
     },
   };

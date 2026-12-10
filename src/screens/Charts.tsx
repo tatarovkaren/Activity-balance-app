@@ -53,7 +53,6 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   const tightPeriods = width < 360;
   const [metric, setMetric] = useState<Metric>('weight');
   const [allCharts, setAllCharts] = useState(false);
-  const [periodMenu, setPeriodMenu] = useState(false);
   const [volume, setVolume] = useState<(typeof VOLUME_KEYS)[number] | 'all'>('all');
   const [volumeMenu, setVolumeMenu] = useState(false);
   const [cFrom, setCFrom] = useState('');
@@ -76,8 +75,9 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
 
   const series = useMemo(() => {
     const range = dateRange(from, to);
-    const excl = new Set(d.adaptive?.exclList.map((x) => x.d) || []);
-    const manualOrAuto = (dd: ISODate) => !!days[dd]?.anomaly || excl.has(dd);
+    const excl = new Set(d.adaptive?.weightExcluded ?? d.adaptive?.exclList.filter(x => x.why !== 'incomplete').map(x => x.d) ?? []);
+    const foodExcl = new Set(d.adaptive?.foodExcluded ?? d.adaptive?.exclList.filter(x => x.why === 'incomplete').map(x => x.d) ?? []);
+    const manualOrAuto = (dd: ISODate) => (!!days[dd]?.anomaly && days[dd]?.anomaly !== 'incomplete') || excl.has(dd);
     const weights = range.filter((x) => days[x]?.weight).map((x) => ({ d: x, v: days[x].weight! }));
     const fit = bodyTrend ? null : wls(weights.filter((p) => !manualOrAuto(p.d)).map((p) => [dayDiff(from, p.d), p.v, 1]));
     const trend = fit && weights.length >= 3 ? [from, to].map((x) => ({ d: x, v: fit.at(dayDiff(from, x)) })) : [];
@@ -95,13 +95,15 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       if (m && m.intake) {
         intake.push({ d: x, v: m.intake });
         total.push({ d: x, v: m.total });
-        cum += (m.intake - m.total) / 7700;
-        expected.push({ d: x, v: cum });
+        if (!foodExcl.has(x) && days[x]?.anomaly !== 'incomplete') {
+          cum += (m.intake - m.total) / 7700;
+          expected.push({ d: x, v: cum });
+        }
       }
     }
     const w0 = fit ? fit.at(0) : weights[0]?.v;
     const actual = w0 != null ? weights.filter((p) => !manualOrAuto(p.d)).map((p) => ({ d: p.d, v: p.v - w0 })) : [];
-    const factE = (bodyTrend ? [] : d.adaptive?.series || []).filter((p) => p.E != null && p.d >= from && p.d <= to).map((p) => ({ d: p.d, v: p.E! }));
+    const factE = (bodyTrend ? [] : d.adaptive?.series || []).filter((p) => p.E != null && p.qualityTier !== 'low' && p.qualityTier !== 'insufficient' && p.d >= from && p.d <= to).map((p) => ({ d: p.d, v: p.E! }));
     // объёмы: изменение от первого замера за период, у каждого замера своя линия
     const volumes = (bodyTrend ? [] : VOLUME_KEYS).map((k) => {
       const pts = range.filter((x) => days[x]?.[k]).map((x) => ({ d: x, v: days[x][k]! }));
@@ -133,18 +135,12 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       {!bodyTrend ? <T size={22} bold>{C.title}</T> : null}
       {!compact ? <T muted size={13}>{C.subtitle}</T> : null}
       <Gap h={compact ? 4 : 10} />
-      {compact && !bodyTrend ? (
-        <>
-          <DisclosureTrigger title={B.period + ': ' + C.scale[scale]} open={periodMenu}
-            onPress={() => setPeriodMenu(!periodMenu)} testID="chartsPeriodToggle" />
-        </>
-      ) : null}
-      {!bodyTrend ? <MotionDisclosure open={!compact || periodMenu}><Seg<Scale>
+      {!bodyTrend ? <Seg<Scale>
         value={scale}
-        onChange={value => { setScale(value); if (value !== 'custom') setPeriodMenu(false); }}
+        onChange={setScale}
         options={(['week', 'month', '3m', 'all', 'custom'] as Scale[]).map((v) => ({ v, label: C.scale[v] }))}
         fit={compact} testID="chartsPeriodSelect"
-      /></MotionDisclosure> : null}
+      /> : null}
       {scale === 'custom' && !bodyTrend ? (
         <Fields>
           <DateField value={cFrom} onChange={setCFrom} placeholder={C.from(f.dateInputPlaceholder)} />
@@ -226,7 +222,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
         {series.weights.length ? (
           <>
             {compact && series.slope != null ? <T bold size={13}>{C.pace(f.signed(series.slope * 7, 2))}</T> : null}
-            {forecast?.kind === 'date' ? <T muted size={13} testID="chartGoalDate">{B.goalDate(f.num(forecast.goal, 1), f.dmy(forecast.date))}</T> : null}
+            {forecast?.kind === 'date' ? <T muted size={13} testID="chartGoalDate">{B.goalDate(f.num(forecast.goal, 1), forecast.range ? `${f.dmy(forecast.range.from)} – ${f.dmy(forecast.range.to)}` : f.dmy(forecast.date))}</T> : null}
             {forecast?.kind === 'reached' ? <T muted size={13} testID="chartGoalDate">{B.goalReached(f.num(forecast.goal, 1))}</T> : null}
             <Chart
               compact={compact} unit={tx.common.kg}
@@ -264,7 +260,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
               series: [
                 { label: C.eaten, color: t.amber, bars: true, points: series.intake },
                 { label: C.formula, color: t.muted, dash: true, points: series.total },
-                ...(adv ? [{ label: C.fact, color: t.green, points: series.factE }] : []),
+                ...(adv ? [{ label: C.fact, color: t.green, gapDays: 1, points: series.factE }] : []),
               ],
             }}
           />

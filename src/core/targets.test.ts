@@ -115,7 +115,8 @@ describe('цели КБЖУ: правила', () => {
     expect(t.warnings).toContain('floored');
     expect(t.warnings).toContain('belowBmr');
     expect(t.carbs).toBeGreaterThanOrEqual(50);
-    expect(t.kgPerWeek).toBe(0); // расход ниже минимума — снижения по плану нет
+    expect(t.kgPerWeek).toBeCloseTo((1500 - 1100) * 7 / 7700, 8);
+    expect(t.warnings).toContain('balanceConflict'); // floor wins, direction shown honestly
     const f = calc({}, { E: 900, sex: 'female' });
     expect(f.kcal).toBe(1200);
     expect(f.carbs).toBeGreaterThanOrEqual(50);
