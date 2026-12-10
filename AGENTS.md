@@ -39,3 +39,10 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Activity Balance regression policy
+
+- Before changing application code or configuration, including UI-only changes, verify the QA-01 baseline on the unmodified base revision: 9 six-month cases (three goals × three recording patterns) plus 15 edge cases. From a clean dependency install, run `npm test -- src/core/simulation-baseline.test.ts src/core/simulation-expanded.test.ts`. Record the base commit and any pre-existing failures before editing the algorithm.
+- Before merging any change to the application, the candidate commit must pass the full GitHub Actions `Chill Preview checks / validate` run: lint, typecheck, all tests (including both QA-01 suites), web build and local browser smoke. Browser checks include Light and Advanced, Russian and English, responsive screens and the curator cabinet. A prior commit's green run is not evidence for a changed candidate.
+- Do not skip or weaken the regression scenarios to get a green run. For intentional changes to expected algorithm behavior, document the reason, compare against the baseline and add a test for the new behavior. Use synthetic data; these tests do not replace live acceptance for auth, sync, or delivery.
+- Make changes in a branch and use a pull request. Do not merge on a failing, cancelled, missing or pending check, even if repository settings let you bypass it. Production publication still requires the owner's approval.

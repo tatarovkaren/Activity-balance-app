@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.70.4',
+    ru: ['После успешного импорта или обновления данных FatSecret приложение возвращает на вкладку «День».'],
+    en: ['After a successful FatSecret import or refresh, the app returns to the Day tab.'],
+  },
+  {
     v: '0.70.3',
     ru: ['В Продвинутом режиме все способы ввода питания теперь под одной кнопкой «Добавить еду» в карточке «Питание · КБЖУ».'],
     en: ['In Advanced, all food entry options now open from one Add Food button in the Nutrition card.'],
