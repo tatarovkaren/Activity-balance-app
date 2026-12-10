@@ -101,7 +101,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
     }
     const w0 = fit ? fit.at(0) : weights[0]?.v;
     const actual = w0 != null ? weights.filter((p) => !manualOrAuto(p.d)).map((p) => ({ d: p.d, v: p.v - w0 })) : [];
-    const factE = (bodyTrend ? [] : d.adaptive?.series || []).filter((p) => p.E != null && p.d >= from && p.d <= to).map((p) => ({ d: p.d, v: p.E! }));
+    const factE = (bodyTrend ? [] : d.adaptive?.series || []).filter((p) => p.E != null && p.qualityTier !== 'low' && p.qualityTier !== 'insufficient' && p.d >= from && p.d <= to).map((p) => ({ d: p.d, v: p.E! }));
     // объёмы: изменение от первого замера за период, у каждого замера своя линия
     const volumes = (bodyTrend ? [] : VOLUME_KEYS).map((k) => {
       const pts = range.filter((x) => days[x]?.[k]).map((x) => ({ d: x, v: days[x][k]! }));
@@ -264,7 +264,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
               series: [
                 { label: C.eaten, color: t.amber, bars: true, points: series.intake },
                 { label: C.formula, color: t.muted, dash: true, points: series.total },
-                ...(adv ? [{ label: C.fact, color: t.green, points: series.factE }] : []),
+                ...(adv ? [{ label: C.fact, color: t.green, gapDays: 1, points: series.factE }] : []),
               ],
             }}
           />

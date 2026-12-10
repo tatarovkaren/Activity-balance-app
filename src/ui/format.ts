@@ -1,7 +1,7 @@
 // Тексты «расхода по факту» и прогноза цели на языке интерфейса. Ядро (core/adaptive) отдаёт
 // коды и числа, здесь они превращаются в строки через словарь (src/i18n).
 
-import { PARAMS, type AdaptiveResult, type AutoDetail, type ExclReason, type GoalForecast } from '../core/adaptive';
+import { PARAMS, type AdaptiveResult, type AutoDetail, type ExclReason, type GoalForecast, type DataQuality, type QualityReason } from '../core/adaptive';
 import type { WorkoutSession } from '../core/types';
 import type { I18n } from '../i18n/core';
 
@@ -34,9 +34,25 @@ export function calibLine(L: I18n, r: AdaptiveResult): { main: string; sub: stri
   return { main: '—', sub: tx.fact.needData };
 }
 
+const qualityCopy = {
+  ru: { tiers: { high: 'Высокая', good: 'Хорошая', medium: 'Средняя', low: 'Низкая', insufficient: 'Недостаточная' },
+    reasons: { shortHistory: 'Короткая история', missingWeekends: 'Мало записей в выходные', missingWeekdays: 'Мало записей в будни', stale: 'Данные устарели', sparseWeight: 'Мало взвешиваний', sparseFood: 'Мало дней с питанием', inconsistent: 'Есть несогласованные записи', noTrend: 'Недостаточно данных для тренда' } },
+  en: { tiers: { high: 'High', good: 'Good', medium: 'Medium', low: 'Low', insufficient: 'Insufficient' },
+    reasons: { shortHistory: 'Short history', missingWeekends: 'Few weekend logs', missingWeekdays: 'Few weekday logs', stale: 'Stale records', sparseWeight: 'Few weigh-ins', sparseFood: 'Few food logs', inconsistent: 'Inconsistent entries', noTrend: 'Insufficient trend data' } },
+} as const;
+export function qualityLabel(L: I18n, q?: DataQuality): string {
+  if (!q) return L.lang === 'ru' ? 'Нет оценки' : 'Not assessed';
+  return qualityCopy[L.lang].tiers[q.tier] + ' · ' + q.score + '/100';
+}
+export function qualityReason(L: I18n, reason: QualityReason): string { return qualityCopy[L.lang].reasons[reason]; }
 export function reliabilityDetails(L: I18n, r: AdaptiveResult): string {
   const reasons = (Object.keys(r.reasons) as ExclReason[]).map((k) => reasonText(L, k) + ' ' + r.reasons[k]).join(', ');
-  return L.tx.fact.relDetails(r.normal28, r.excl28, reasons, r.gap);
+  const base = L.tx.fact.relDetails(r.normal28, r.excl28, reasons, r.gap);
+  const q = r.quality;
+  if (!q) return base;
+  const detail = L.lang === 'ru' ? `Питание: будни ${q.weekdayFood}/20, выходные ${q.weekendFood}/8. Оценка качества записей, не вероятность точности.`
+    : `Food: weekdays ${q.weekdayFood}/20, weekends ${q.weekendFood}/8. Evidence score, not probability of accuracy.`;
+  return [detail, ...q.reasons.map(x => qualityReason(L, x)), base].join(' · ');
 }
 
 export function goalText(L: I18n, g: GoalForecast): string {

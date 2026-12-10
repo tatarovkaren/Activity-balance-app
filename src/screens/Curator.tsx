@@ -34,7 +34,7 @@ import { historyLine, planLine, settingErrorText } from '../ui/targets';
 import { Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, TextField, Fields } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 import { coachSwitchColors } from '../ui/palette';
-import { goalShort, reasonText } from '../ui/format';
+import { goalShort, reasonText, qualityLabel, reliabilityDetails } from '../ui/format';
 import { errorText, useI18n, type I18n } from '../i18n';
 import { CalendarIcon, DatePicker } from '../ui/DatePicker';
 import { MotionDisclosure, MotionScreen, motion } from '../ui/motion';
@@ -632,10 +632,11 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
               <View testID="curatorClientCharts">
                 {c.weight != null && c.weightDate ? <T size={13}>{A.lastWeighIn(f.num(c.weight, 2), f.dm(c.weightDate))}</T> : null}
                 <T size={13}>{A.goalForecast(c.goal)}</T>
+                {c.r?.quality ? <T size={12} muted>{C.cols[4]}: {qualityLabel(L, c.r.quality)}</T> : null}
                 <T size={13} bold={historyPlan.kind === 'ok'}>{historyPlan.kind === 'none' ? C.goalNone : planLine(L, historyPlan, true)}</T>
                 {c.profile.goals?.length ? <T muted size={12}>{C.goalHistory([...c.profile.goals].reverse().slice(0, 6).map(g => historyLine(L, g)).join('; '))}</T> : null}
                 <InfoDisclosure label={A.analysisInfo} testID="curatorAnalysisInfo">
-                  {c.r?.reliability ? <T muted size={12}>{C.cols[4]}: {tx.common.reliability[c.r.reliability]}</T> : null}
+                  {c.r?.quality ? <T muted size={12}>{C.cols[4]}: {qualityLabel(L, c.r.quality)}. {reliabilityDetails(L, c.r)}</T> : null}
                   {c.r?.E != null ? <T muted size={12}>{C.cols[3]}: {f.int(c.r.E)} {tx.common.kcal}{c.r.alpha === 0 ? C.formula : ''}</T> : null}
                   {c.r?.exclList.length ? <T muted size={12}>{C.excluded(c.r.exclList.map(x => `${f.dm(x.d)} ${reasonText(L, x.why)}${x.auto ? C.autoMark : ''}`).join(', '))}</T> : null}
                 </InfoDisclosure>

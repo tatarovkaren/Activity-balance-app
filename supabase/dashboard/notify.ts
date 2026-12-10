@@ -801,6 +801,7 @@ interface ExclItem {
 
 interface SeriesPoint {
   d: ISODate;
+  qualityTier?: QualityTier;
   E: number | null;
   formula: number | null;
   excl: boolean;
@@ -1079,7 +1080,7 @@ function adaptiveTDEE(sel: ISODate, ctx: ModelCtx, keep: KeepMap): AdaptiveResul
       const T = (1 - alpha) * formula + alpha * (fact != null ? fact : formula);
       E = E == null ? formula : E + Math.max(-P.STEP, Math.min(P.STEP, T - E));
     }
-    if (n - 1 - i < P.WIN) series.push({ d: t, E, formula, excl: !!excl[t] });
+    if (n - 1 - i < P.WIN) series.push({ d: t, E, formula, excl: !!excl[t], qualityTier: quality.tier });
     if (i === n - 1) {
       let gapW = 0;
       let runW = 0;

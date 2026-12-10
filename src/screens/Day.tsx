@@ -31,6 +31,7 @@ import { useBackupExport } from '../ui/backup';
 import { DAY_CLOSE_HOUR, dayClosed, scoreDay, type DayScore } from '../core/dayscore';
 import { DayLabel, metricText, scoreColor, ScoreRow } from '../ui/score';
 import { AdviceCard } from './Advice';
+import { DiaryProgress } from '../ui/DiaryProgress';
 import { WeekStrip, WeekCount } from '../ui/week';
 import { weekWorkouts } from '../core/workouts';
 import { workoutSessionPatch, workoutSessions } from '../core/workout-sessions';
@@ -253,6 +254,7 @@ export function DayScreen({
       ) : null}
 
       <ProposalCards />
+      {adv ? <DiaryProgress entry={e} adaptive={d.adaptive} plan={plan} /> : null}
       {!adv && sel === today ? <AdviceCard /> : null}
 
       <View testID="dayVitalCards" onLayout={adv ? (e) => setVitalsWidth(e.nativeEvent.layout.width) : undefined}

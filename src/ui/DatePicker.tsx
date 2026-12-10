@@ -6,6 +6,7 @@ import { Modal, Pressable, Text, View } from 'react-native';
 import Svg, { Line, Rect } from 'react-native-svg';
 import { monthCells, parseISO, type ISODate } from '../core/dates';
 import { monthDates, monthSummary, scoreDays } from '../core/dayscore';
+import { diaryCoverage } from '../core/diary-coverage';
 import { completedWorkouts } from '../core/workout-sessions';
 import type { DayEntry, DayMap, KeepMap, Profile } from '../core/types';
 import { scoreColor, VERDICT_ICON } from './score';
@@ -45,7 +46,7 @@ export function CalendarButton({ onPress }: { onPress: () => void }) {
 }
 
 export function diaryDayMarked(entry?: DayEntry) {
-  return !!entry && !!(entry.weight || entry.steps || entry.kcal || entry.protein ||
+  return !!entry && !!(entry.weight || entry.steps != null || entry.kcal || entry.protein != null || entry.fat != null || entry.carbs != null ||
     completedWorkouts(entry).length || entry.comment || entry.photoMeals?.length);
 }
 
@@ -77,7 +78,7 @@ function OpenDatePicker({
 }: DatePickerProps) {
   const t = useTheme();
   const fs = useFs();
-  const { tx } = useI18n();
+  const { tx, lang } = useI18n();
   const C = tx.day.calendar;
   const [ym, setYm] = useState(() => {
     const d = parseISO(value);
@@ -155,6 +156,7 @@ function OpenDatePicker({
               const today = d === max;
               const has = !future && marked(d);
               const ds = sc?.[d];
+              const coverage = scores && !future ? diaryCoverage(scores.days[d]) : null;
               // итог дня: значок с цветом; день без калорий — серая точка, сегодня — ◷
               const icon = ds && (ds.verdict !== 'noData' || has) ? VERDICT_ICON[ds.verdict] : null;
               const iconColor = ds ? (ds.verdict === 'open' || ds.verdict === 'noData' ? t.muted : ds.verdict === 'ok' ? t.green : scoreColor(t, ds.tone)) : t.muted;
@@ -162,6 +164,7 @@ function OpenDatePicker({
                 <View key={i} style={{ width: `${100 / 7}%`, height: 42, alignItems: 'center', justifyContent: 'center' }}>
                   <Pressable
                     testID={`cal-${d}`}
+                    accessibilityLabel={d + (coverage ? (lang === 'ru' ? ', заполнено ' : ', logged ') + coverage.count + '/3' : '')}
                     disabled={future}
                     onPress={() => pick(d)}
                     style={({ pressed }) => ({
@@ -187,13 +190,16 @@ function OpenDatePicker({
                         style={{ position: 'absolute', bottom: 4, width: 5, height: 5, borderRadius: 3, backgroundColor: sel ? t.onAccent : t.green }}
                       />
                     ) : null}
+                    {coverage && coverage.kind !== 'none' ? <View testID={`cal-coverage-${d}`}
+                      style={{position:'absolute',top:2,right:2,width:6,height:6,borderRadius:3,borderWidth:1,borderColor:sel ? t.onAccent : t.teal,backgroundColor:coverage.kind === 'core' ? (sel ? t.onAccent : t.teal) : 'transparent'}} /> : null}
                   </Pressable>
                 </View>
               );
             })}
           </View>
 
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 }}>
+          {scores ? <Text testID="calCoverageLegend" style={{color:t.muted,fontSize:fs(11),marginTop:6}}>{lang === 'ru' ? '● 3 поля · ○ частично (вес, шаги, калории). Значок цели отдельно.' : '● 3 fields · ○ partial (weight, steps, calories). Goal symbol is separate.'}</Text> : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap:'wrap', gap:6, justifyContent: 'space-between', marginTop: 12 }}>
             {anyScore ? (
               <Text style={{ color: t.muted, fontSize: fs(11), flexShrink: 1, marginRight: 8 }}>{C.legendScore}</Text>
             ) : (
