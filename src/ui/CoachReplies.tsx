@@ -8,13 +8,14 @@ import { clientCommentRepliesFor, coachCommentReplyAvailable, sendClientCommentR
 import { COMMENT_REPLY_MAX, DEMO_REPLY_KEY, demoCoachComments, type ClientCommentReply } from '../core/coachConversation';
 import { useAppBackAction } from './AppBack';
 import { useI18n } from '../i18n';
-import { Btn, Card, Note, Row, T, TextField } from './kit';
+import { Btn, Note, Row, T, TextField } from './kit';
 import { coachSwitchColors } from './palette';
 import { useTheme } from './theme';
 import { MessageSentTime } from './MessageSentTime';
 import { AnchoredDataDialog, measureDialogAnchor } from './AnchoredDataDialog';
 
 const NONE: DayComment[] = [];
+const NO_DATES: ISODate[] = [];
 const Ctx = createContext<{
   replies: readonly DayComment[];
   inbox?: ReturnType<typeof coachReplyInbox>;
@@ -88,7 +89,7 @@ export function CoachReplyBanner({compact=false}: {compact?:boolean}) {
   const launching = useRef(false);
   const measureBanner = () => measureDialogAnchor(banner.current);
   const groups = ctx?.inbox?.unread ?? [];
-  const dates = ctx?.inbox?.dates ?? [];
+  const dates = ctx?.inbox?.dates ?? NO_DATES;
   const noticeDate = ctx?.target;
   const clearTarget = ctx?.clearTarget;
   const hasNoticeDate = noticeDate != null && dates.includes(noticeDate);
