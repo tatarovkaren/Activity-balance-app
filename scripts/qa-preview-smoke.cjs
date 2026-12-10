@@ -106,12 +106,13 @@ async function main() {
         const errors=[];
         page.on('pageerror',error=>errors.push(error.message));
         const id=s=>page.getByTestId(s);
-        await page.goto(origin);
+        await page.goto(origin+'/?qaCuratorClients=50');
         await id('startCurator').waitFor();
         for(const consent of ['terms','privacy','consent']) await id('consent-'+consent).click();
         await id('startCurator').click();
         await id('curatorWorkspace').waitFor();
         await id('curatorListDetail').waitFor();
+        assert.equal(await id('curatorClientCard').count(),50,'long list fixture missing');
         const received=page.locator('[data-testid^="curatorReceived-"]').first();
         await received.waitFor();
         const reportId=await received.getAttribute('data-testid');
@@ -141,8 +142,41 @@ async function main() {
         await id('curatorDetailTwoColumns').waitFor();
         assert.equal(await id('curatorCommentInput').inputValue(),'QA local draft','resize lost unsent comment');
         await id('curatorAnalysisInfo').click();
+        // Verify actual scroll containers, not a synthetic DOM-only list.
+        const left=id('curatorDashboard'), right=id('curatorDetailScroll');
+        const metrics=el=>({top:el.scrollTop,height:el.clientHeight,full:el.scrollHeight});
+        const a=await left.evaluate(metrics);
+        assert(a.full>a.height+100,'50 clients should overflow left pane');
+        const beforeRight=await right.evaluate(metrics);
+        const shellBefore=await id('shellScroll').evaluate(metrics);
+        await left.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+        await page.waitForTimeout(120);
+        const leftEnd=await left.evaluate(metrics);
+        assert(leftEnd.top>100,'left did not scroll');
+        assert.equal((await right.evaluate(metrics)).top,beforeRight.top,'list scroll moved report');
+        assert.equal((await id('shellScroll').evaluate(metrics)).top,shellBefore.top,'list scroll moved shell');
+        assert.equal(await id('curatorActiveReportDate').innerText(),reportDate,'list scroll changed selection');
+        const last=page.locator('[data-testid^="curatorOpenClient-"]').last();
+        await last.scrollIntoViewIfNeeded();
+        const beforeSelect=(await left.evaluate(metrics)).top;
+        await last.click();
+        assert.equal(await last.getAttribute('aria-selected'),'true','client not selected');
+        assert(Math.abs((await left.evaluate(metrics)).top-beforeSelect)<=2,'selection reset list scroll');
+        assert.equal((await id('shellScroll').evaluate(metrics)).top,shellBefore.top,'selection moved shell');
+        const leftAfter=(await left.evaluate(metrics)).top;
+        const rightSize=await right.evaluate(metrics);
+        if(rightSize.full>rightSize.height+5) {
+          await right.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+          await page.waitForTimeout(120);
+          assert((await right.evaluate(metrics)).top>0,'report pane did not scroll');
+          assert.equal((await left.evaluate(metrics)).top,leftAfter,'report scroll moved list');
+        }
+        await id('curatorAttentionFilter').click();
+        assert((await id('curatorClientCard').count())<=50,'attention filter invalid');
+        await id('curatorAttentionFilter').click();
+        assert.equal(await id('curatorClientCard').count(),50);
         assert.deepEqual(errors,[],'uncaught curator browser errors');
-        console.info('QA153_CURATOR '+JSON.stringify({...viewport,lang,reportDate,layout:'list+report+analytics',resize:true,draftPreserved:true}));
+        console.info('QA153_CURATOR '+JSON.stringify({...viewport,lang,reportDate,layout:'list+report+analytics',resize:true,draftPreserved:true,clients:50,independentScroll:true}));
       } finally { await context.close(); }
     }
   } finally { await browser.close(); await new Promise(resolve=>server.close(resolve)); }

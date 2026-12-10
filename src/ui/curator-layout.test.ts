@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { curatorLayout } from './curator-layout';
+import { curatorLayout, curatorPaneHeight } from './curator-layout';
 describe('curator responsive workspace', () => {
   it.each([1280,1366,1440,1920,2560])('desktop %i keeps client list and details beside each other', width => {
     const l = curatorLayout(width,true);
@@ -15,6 +15,11 @@ describe('curator responsive workspace', () => {
   });
   it('large monitor supports larger fonts without sacrificing columns', () => {
     expect(curatorLayout(1920,true,1.2).twoColumns).toBe(true);
+  });
+  it('fits both independent panes into the available viewport', () => {
+    expect(curatorPaneHeight(720, 160)).toBe(528);
+    expect(curatorPaneHeight(1080, 200)).toBe(848);
+    expect(curatorPaneHeight(620, 500)).toBe(220);
   });
   it('passport and mobile use sequential layout; native remains sequential', () => {
     for(const w of [277,390,440,760]) expect(curatorLayout(w,true).wide).toBe(false);

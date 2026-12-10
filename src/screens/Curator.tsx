@@ -2,8 +2,8 @@
 // у кого низкая надёжность, темп и прогноз цели; ниже — отчёт дня выбранного клиента и комментарий.
 
 import { clampWorkoutGoal } from '../core/workouts';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AppState, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, Platform, Pressable, ScrollView, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { dayDiff, isISODate, shiftDate, todayISO, type ISODate } from '../core/dates';
 import { adaptiveTDEE, goalForecast, type AdaptiveResult } from '../core/adaptive';
 import { demoClients } from '../core/demo';
@@ -33,7 +33,7 @@ import { dayPlan, GOAL_MODES, validateSetting, type DayPlan, type GoalMode } fro
 import { historyLine, planLine, settingErrorText } from '../ui/targets';
 import { Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, TextField, Fields } from '../ui/kit';
 import { useTextScale, useTheme } from '../ui/theme';
-import { curatorLayout } from '../ui/curator-layout';
+import { curatorLayout, curatorPaneHeight } from '../ui/curator-layout';
 import { coachSwitchColors } from '../ui/palette';
 import { goalShort, reasonText, qualityLabel, reliabilityDetails } from '../ui/format';
 import { errorText, useI18n, type I18n } from '../i18n';
@@ -90,7 +90,8 @@ function statusOf(L: I18n, days: DayMap, today: ISODate): ClientRow['status'] {
   return { text: S.filled, tone: 'ok' };
 }
 
-export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNoticeOpened }: {
+export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNoticeOpened, viewportHeight }: {
+  viewportHeight?: number;
   onViewChange: (opened: boolean) => void; onOpenDiary: () => void;
   noticeReport?: { noticeId: string; clientId: string; date: ISODate };
   onNoticeOpened?: () => void;
@@ -104,6 +105,11 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
   const { width, height, fontScale } = useWindowDimensions();
   const layout = curatorLayout(width, Platform.OS === 'web', useTextScale(), fontScale);
   const { wide, sidebar } = layout;
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const paneHeight = curatorPaneHeight(viewportHeight || height, headerHeight);
+  const detailScroll = useRef<ScrollViewInstance>(null);
+  const listScroll = useRef<ScrollViewInstance>(null);
+  const listOffset = useRef(0);
   const { session, data, createCuratorAccount, setCuratorPlan, endReferral } = useStore();
   const cloud = session.mode === 'cloud';
   const today = todayISO();
@@ -114,6 +120,7 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
   const [viewed, setViewed] = useState<ReadonlySet<string>>(() => new Set());
   const [checkedReports, setCheckedReports] = useState(false);
   const [onlyUnreadClients, setOnlyUnreadClients] = useState(false);
+  const [onlyAttentionClients, setOnlyAttentionClients] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [activeMonth, setActiveMonth] = useState<string>();
   const [monthLimit, setMonthLimit] = useState(MONTH_BATCH);
@@ -179,6 +186,17 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
       const from = data.curator!.diaryFrom ?? data.curator!.linkedAt;
       const days = Object.fromEntries(Object.entries(data.days).filter(([date]) => date >= from));
       list.push({ id: SELF_ID, name, profile: data.profile, days });
+    }
+    // Local-only, explicitly requested QA fixture. Never affects ordinary demo or cloud accounts.
+    if (session.mode === 'demo' && Platform.OS === 'web' && typeof window !== 'undefined' &&
+        ['localhost', '127.0.0.1'].includes(window.location.hostname) &&
+        new URLSearchParams(window.location.search).get('qaCuratorClients') === '50' && list.length) {
+      const source = list[0];
+      for (let i = list.length; i < 50; i++) {
+        const name = 'QA Client ' + String(i + 1).padStart(2, '0');
+        list.push({ id: 'qa-client-' + (i + 1), name, profile: { ...source.profile, name },
+          days: { [today]: { weight: 80 + i / 10, kcal: 2200, steps: 8000 } } });
+      }
     }
     return list;
   }, [cloud, acc, session.mode, today, tx.demo, tx.curatorPromo.selfName, self, data.curator, data.profile, data.days]);
@@ -254,7 +272,7 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
   }, [reports, viewed, demoReviewed]);
   const archiveMonths = useMemo(() => curatorReportMonths(archived), [archived]);
   const unreadClients = new Set(newReports.map(r => r.id));
-  const listed = onlyUnreadClients ? ordered.filter(c => unreadClients.has(c.id)) : ordered;
+  const listed = onlyUnreadClients ? ordered.filter(c => unreadClients.has(c.id)) : onlyAttentionClients ? ordered.filter(needsAttention) : ordered;
   const monthText = useMemo(() => new Intl.DateTimeFormat(L.lang === 'ru' ? 'ru-RU' : 'en-GB', {
     month: 'long', year: 'numeric', timeZone: 'UTC',
   }), [L.lang]);
@@ -262,12 +280,18 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
     day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
   }), [L.lang]);
   const openClient = useCallback((id: string, date?: ISODate) => {
-    if (!detailOpen || !wide) onViewChange(true);
+    if (!wide) onViewChange(true);
+    else detailScroll.current?.scrollTo({ y: 0, animated: false });
     setLastAction('');
     setSelId(id);
     if (date) setReportDates(dates => dates[id] === date ? dates : { ...dates, [id]: date });
     setDetailOpen(true);
-  }, [detailOpen, onViewChange, wide]);
+  }, [onViewChange, wide]);
+  useEffect(() => {
+    if (!wide) return;
+    const frame = requestAnimationFrame(() => listScroll.current?.scrollTo({ y: listOffset.current, animated: false }));
+    return () => cancelAnimationFrame(frame);
+  }, [wide]);
   useEffect(() => {
     if (!cloud || !noticeReport || !reports.some(r => r.id === noticeReport.clientId && r.date === noticeReport.date)) return;
     const frame = requestAnimationFrame(() => {
@@ -301,7 +325,7 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
 
   return (
     <View testID="curatorWorkspace">
-      <View testID="curatorDashboardTop" style={{ display: !wide && detailOpen && sel ? 'none' : 'flex' }}>
+      <View testID="curatorDashboardTop" onLayout={wide ? event => setHeaderHeight(event.nativeEvent.layout.height) : undefined} style={{ display: !wide && detailOpen && sel ? 'none' : 'flex' }}>
         <T size={22} bold>{C.title}</T>
         <T muted size={13}>
           {tx.day.title(f.dmy(today), f.weekday(today))}
@@ -332,8 +356,9 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
         </View></MotionDisclosure>
 
       </View>
-      <View testID={wide ? 'curatorListDetail' : 'curatorSequential'} style={wide ? { flexDirection: 'row', gap: 16, alignItems: 'flex-start' } : undefined}>
-      <CuratorDashboardList wide={wide} width={sidebar} height={height} hidden={detailOpen && !!sel}>
+      <View testID={wide ? 'curatorListDetail' : 'curatorSequential'} style={wide ? { flexDirection: 'row', gap: 16, alignItems: 'stretch', height: paneHeight, minHeight: 0 } : undefined}>
+      <CuratorDashboardList wide={wide} width={sidebar} height={paneHeight} hidden={detailOpen && !!sel}
+        scrollRef={listScroll} onOffset={value => { listOffset.current = value; }}>
         <Card title={C.receivedReports} accent={t.teal}>
           <View testID="curatorNewReports">
             <T bold size={13} color={t.teal}>{copy.fresh} · {newReports.length}</T>
@@ -366,17 +391,21 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
 
         <T bold size={15} style={{ marginBottom: 6 }}>{A.clientList}</T>
         {ordered.length ? <View style={{ marginBottom: 8 }}>
-          <Btn small title={onlyUnreadClients ? copy.all : copy.unreadOnly} onPress={() => setOnlyUnreadClients(v => !v)}
-            testID="curatorNewClientsFilter" />
+          <Row gap={6}>
+            <Btn small title={onlyUnreadClients ? copy.all : copy.unreadOnly} onPress={() => { setOnlyAttentionClients(false); setOnlyUnreadClients(v => !v); }}
+              testID="curatorNewClientsFilter" />
+            <Btn small title={onlyAttentionClients ? copy.all : A.attention} onPress={() => { setOnlyUnreadClients(false); setOnlyAttentionClients(v => !v); }}
+              testID="curatorAttentionFilter" />
+          </Row>
         </View> : null}
-        {!listed.length ? <Card><T muted size={13}>{onlyUnreadClients ? copy.noFiltered : A.emptyClients}</T></Card> : null}
+        {!listed.length ? <Card><T muted size={13}>{onlyUnreadClients ? copy.noFiltered : onlyAttentionClients ? (L.lang === 'ru' ? 'Нет клиентов, требующих внимания' : 'No clients need attention') : A.emptyClients}</T></Card> : null}
         {listed.map((c, idx) => {
           const warn = needsAttention(c);
           const on = selId === c.id;
           const reason = c.status.tone === 'warn' ? c.status.text : c.r?.reliability === 'low' ? A.lowReliability : c.status.text;
           return <View key={c.id} testID="curatorClientCard">
             {(idx === 0 || needsAttention(listed[idx - 1]) !== warn) ? <T muted size={12} style={{ marginBottom: 6 }}>{warn ? A.attention : A.otherClients}</T> : null}
-            <Pressable {...motion("action")} accessibilityRole="button" accessibilityLabel={A.openClient(c.name)}
+            <Pressable {...motion("action")} accessibilityRole="button" accessibilityLabel={A.openClient(c.name)} accessibilityState={{ selected: on }}
               testID={'curatorOpenClient-' + c.id} onPress={() => openClient(c.id)}
               style={({ pressed }) => ({
                 minHeight: 48, marginBottom: 8, padding: 10, borderWidth: 1, borderRadius: 12,
@@ -393,7 +422,8 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
       </CuratorDashboardList>
 
       {detailOpen && sel ? (
-        <View {...motion("appear")} testID="curatorClientDetail" style={wide ? { flex: 1, minWidth: 0 } : undefined}>
+        <View testID="curatorClientDetail" style={wide ? { flex: 1, minWidth: 0, minHeight: 0, height: paneHeight } : undefined}>
+          <CuratorDetailPane wide={wide} height={paneHeight} scrollRef={detailScroll}>
           {!wide ? <><Btn kind="link" title={A.back} onPress={back} testID="curatorBackToClients" /><Gap h={8} /></> : null}
           <MotionScreen screen={sel.id}><ClientDay key={sel.id} c={sel} today={today} cloud={cloud} reload={reload} layout={layout}
             reportDate={reportDates[sel.id]} drafts={drafts[sel.id]}
@@ -408,6 +438,7 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
               setDemoComments((cur) => ({ ...cur, [sel.id]: [...(cur[sel.id] || []), entry] }));
             }}
           /></MotionScreen>
+          </CuratorDetailPane>
         </View>
       ) : wide ? <Card style={{ flex: 1 }}><T muted size={14}>{copy.pick}</T></Card> : null}
       </View>
@@ -415,11 +446,13 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
   );
 }
 
-function CuratorDashboardList({ wide, width, height, hidden, children }: React.PropsWithChildren<{
+function CuratorDashboardList({ wide, width, height, hidden, scrollRef, onOffset, children }: React.PropsWithChildren<{
   wide: boolean;
   width: number;
   height: number;
   hidden: boolean;
+  scrollRef: React.RefObject<ScrollViewInstance | null>;
+  onOffset: (value: number) => void;
 }>) {
   // On narrow screens the outer Shell owns vertical scrolling. On web a disabled
   // nested ScrollView sets touch-action: none and blocks swipes on its descendants.
@@ -427,11 +460,22 @@ function CuratorDashboardList({ wide, width, height, hidden, children }: React.P
     return <View testID="curatorDashboard" style={hidden ? { display: 'none' } : undefined}>{children}</View>;
   }
   return (
-    <ScrollView testID="curatorDashboard" keyboardShouldPersistTaps="handled"
-      style={{ width, maxHeight: Math.max(260, height - 205), flexGrow: 0, flexShrink: 0 }}>
+    <ScrollView ref={scrollRef} testID="curatorDashboard" keyboardShouldPersistTaps="handled"
+      onScroll={event => onOffset(event.nativeEvent.contentOffset.y)} scrollEventThrottle={16}
+      style={{ width, height, minHeight: 0, flexGrow: 0, flexShrink: 0 }}>
       {children}
     </ScrollView>
   );
+}
+
+function CuratorDetailPane({ wide, height, scrollRef, children }: React.PropsWithChildren<{
+  wide: boolean; height: number; scrollRef: React.RefObject<ScrollViewInstance | null>;
+}>) {
+  if (!wide) return <>{children}</>;
+  return <ScrollView ref={scrollRef} testID="curatorDetailScroll" keyboardShouldPersistTaps="handled"
+    style={{ height, flexGrow: 0, minHeight: 0 }} contentContainerStyle={{ paddingBottom: 12 }}>
+    {children}
+  </ScrollView>;
 }
 
 function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, onDemoComment, formatSentAt, onEnd, drafts, setDraft, onReportViewed, layout }: {

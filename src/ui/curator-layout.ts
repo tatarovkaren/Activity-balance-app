@@ -10,3 +10,9 @@ export function curatorLayout(windowWidth: number, web: boolean, textScale = 1, 
   const twoColumns = roomy && detailWidth >= 900 * scale;
   return { wide, sidebar, detailWidth, roomy, twoColumns, scale };
 }
+
+/** Actual shell viewport minus its padding and measured common heading. If tools are expanded
+ * or the window is very short, allow the outer shell to scroll instead of hiding controls. */
+export function curatorPaneHeight(viewportHeight: number, headerHeight: number) {
+  return Math.max(220, Math.floor(viewportHeight - 32 - headerHeight));
+}

@@ -108,6 +108,7 @@ function Shell({ fatSecretCallback, clearPendingFatSecret }: {
 
   const scroll = useRef<ScrollViewInstance>(null);
   const scrollY = useRef(0);
+  const [shellHeight, setShellHeight] = useState(0);
   const curatorBackY = useRef(0);
   const curatorViewChange = useCallback((opened: boolean) => {
     if (opened) curatorBackY.current = scrollY.current;
@@ -200,7 +201,9 @@ function Shell({ fatSecretCallback, clearPendingFatSecret }: {
     <DayCuratorShortcutProvider enabled={page.startsWith('day:')}>
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <StatusBar style={t.dark ? 'light' : 'dark'} />
-      {Platform.OS === 'web' ? <style>{glassNav + webMotion}</style> : null}
+      {Platform.OS === 'web' ? <style>{glassNav + webMotion + `
+        [data-testid="curatorDashboard"], [data-testid="curatorDetailScroll"] { overscroll-behavior-y: contain; }
+      `}</style> : null}
       {update ? (
         <Pressable
           onPress={reloadApp}
@@ -218,14 +221,14 @@ function Shell({ fatSecretCallback, clearPendingFatSecret }: {
         {notice.error === 'offline' ? <Btn small title={tx.sync.retry} onPress={notice.retry} /> : null}
         <Btn small title={tx.day.replyInbox.close} onPress={notice.dismiss} />
       </View> : null}
-      <ScrollView ref={scroll} onScroll={e => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={16} contentContainerStyle={{ padding: 16, paddingBottom: compactTabNav ? 16 : 112, width: '100%', maxWidth: maxW, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scroll} testID="shellScroll" onLayout={e => setShellHeight(e.nativeEvent.layout.height)} onScroll={e => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={16} contentContainerStyle={{ padding: 16, paddingBottom: compactTabNav || curator ? 16 : 112, width: '100%', maxWidth: maxW, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
         <MotionScreen screen={page}>
         {legal ? (
           <LegalView doc={legal} onClose={closeLegal} />
         ) : session.mode === 'none' ? (
           <LoginScreen />
         ) : curator ? (
-          <CuratorScreen key={session.userId} onViewChange={curatorViewChange} noticeReport={reportNotice}
+          <CuratorScreen key={session.userId} viewportHeight={shellHeight} onViewChange={curatorViewChange} noticeReport={reportNotice}
             onNoticeOpened={onNoticeOpened}
             onOpenDiary={() => openWorkspaceFrom('curatorMyDiary', () => { setTab('day'); setRole('client'); })} />
         ) : onboarding ? (
