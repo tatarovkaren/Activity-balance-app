@@ -101,6 +101,7 @@ describe('QA-01: synthetic six-month baseline #153', () => {
       expect(r.reliability).toBe('high');
       expect(Math.abs(r.E! - actual) / actual).toBeLessThan(0.03);
     }
+    if (discipline === 2) expect(r.quality?.tier).not.toBe('high');
     if (discipline === 3) expect(r.reliability).toBe('low');
     const finalPlan = dayPlan(profile, days, {}, END);
     // Machine-readable evidence from actual production functions, with separate synthetic ground truth.

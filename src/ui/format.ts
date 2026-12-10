@@ -36,9 +36,9 @@ export function calibLine(L: I18n, r: AdaptiveResult): { main: string; sub: stri
 
 const qualityCopy = {
   ru: { tiers: { high: 'Высокая', good: 'Хорошая', medium: 'Средняя', low: 'Низкая', insufficient: 'Недостаточная' },
-    reasons: { shortHistory: 'Короткая история', missingWeekends: 'Мало записей в выходные', missingWeekdays: 'Мало записей в будни', stale: 'Данные устарели', sparseWeight: 'Мало взвешиваний', sparseFood: 'Мало дней с питанием', inconsistent: 'Есть несогласованные записи', noTrend: 'Недостаточно данных для тренда' } },
+    reasons: { unevenFood: 'Неравномерное ведение питания', shortHistory: 'Короткая история', missingWeekends: 'Мало записей в выходные', missingWeekdays: 'Мало записей в будни', stale: 'Данные устарели', sparseWeight: 'Мало взвешиваний', sparseFood: 'Мало дней с питанием', inconsistent: 'Есть несогласованные записи', noTrend: 'Недостаточно данных для тренда' } },
   en: { tiers: { high: 'High', good: 'Good', medium: 'Medium', low: 'Low', insufficient: 'Insufficient' },
-    reasons: { shortHistory: 'Short history', missingWeekends: 'Few weekend logs', missingWeekdays: 'Few weekday logs', stale: 'Stale records', sparseWeight: 'Few weigh-ins', sparseFood: 'Few food logs', inconsistent: 'Inconsistent entries', noTrend: 'Insufficient trend data' } },
+    reasons: { unevenFood: 'Uneven food logging', shortHistory: 'Short history', missingWeekends: 'Few weekend logs', missingWeekdays: 'Few weekday logs', stale: 'Stale records', sparseWeight: 'Few weigh-ins', sparseFood: 'Few food logs', inconsistent: 'Inconsistent entries', noTrend: 'Insufficient trend data' } },
 } as const;
 export function qualityLabel(L: I18n, q?: DataQuality): string {
   if (!q) return L.lang === 'ru' ? 'Нет оценки' : 'Not assessed';

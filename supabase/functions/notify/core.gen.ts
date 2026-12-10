@@ -806,7 +806,7 @@ export interface SeriesPoint {
 export type Reliability = 'high' | 'medium' | 'low';
 
 export type QualityTier = 'high' | 'good' | 'medium' | 'low' | 'insufficient';
-export type QualityReason = 'shortHistory' | 'missingWeekends' | 'missingWeekdays' | 'stale' | 'sparseWeight' | 'sparseFood' | 'inconsistent' | 'noTrend';
+export type QualityReason = 'shortHistory' | 'missingWeekends' | 'missingWeekdays' | 'stale' | 'sparseWeight' | 'sparseFood' | 'inconsistent' | 'noTrend' | 'unevenFood';
 export interface DataQuality {
   score: number;
   tier: QualityTier;
@@ -834,6 +834,9 @@ export function assessQuality(i: { nW: number; nK: number; fullMacros: number; w
   if (i.history < 28) cap('shortHistory', i.history < 15 ? 24 : 69);
   if (i.weekendFood < 4) cap('missingWeekends', i.weekendFood === 0 ? 49 : 69);
   if (i.weekdayFood < 12) cap('missingWeekdays', 49);
+  // Missing weekend observations are not random evidence. Complete macro fields do not
+  // establish that unlogged meals were included.
+  if (i.weekendFood >= 4 && (i.weekendFood < 6 || i.weekdayFood < 16 || i.nK < 25)) cap('unevenFood', 84);
   if (i.foodAge >= 7 || i.weightAge >= 7) cap('stale', Math.max(i.foodAge, i.weightAge) >= 14 ? 24 : 49);
   else if (i.foodAge >= 3 || i.weightAge >= 4) cap('stale', 69);
   if (i.nW < 14) cap('sparseWeight', i.nW < 8 ? 24 : 69);

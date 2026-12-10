@@ -16,6 +16,11 @@ describe('REL-03 confidence 2.0', () => {
     expect(assessQuality({ ...complete, history: 14 }).tier).toBe('insufficient');
     expect(assessQuality({ ...complete, mismatches: 5 }).score).toBeLessThanOrEqual(69);
   });
+  it('regular missing weekend days cannot reach high even with complete macro fields', () => {
+    expect(assessQuality({ ...complete, nK: 24, fullMacros: 24, weekendFood: 4 }).tier).toBe('good');
+    expect(assessQuality({ ...complete, nK: 25, fullMacros: 25, weekendFood: 5 }).reasons).toContain('unevenFood');
+    expect(assessQuality({ ...complete, nK: 27, fullMacros: 27, weekendFood: 7 }).tier).toBe('high');
+  });
   it('legacy calories only remain eligible without claiming complete macros', () => {
     expect(assessQuality({ ...complete, fullMacros: 0 }).tier).toBe('high');
     expect(assessQuality({ ...complete, nK: 24, fullMacros: 0, weekdayFood: 20, weekendFood: 4 }).score).toBeLessThan(100);
