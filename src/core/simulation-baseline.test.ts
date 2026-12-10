@@ -129,17 +129,18 @@ describe('0.69.8 known defects — #153 baseline', () => {
   for (let i = 0; i < 84; i++) {
     if (i < 56 || i % 7 < 5) days[shiftDate(START, i)] = { weight: 120 - i * 0.05, kcal: 2300, steps: 8000 };
   }
-  it('REL-03: weekdays only incorrectly qualify as high confidence', () => {
+  it('REL-03: weekdays only cannot qualify as high confidence', () => {
     const r = adaptiveTDEE(shiftDate(START, 83), { profile, days }, {})!;
     expect(r.nK28).toBe(20);
-    expect(r.reliability).toBe('high');
-    expect(r.alpha).toBe(1);
+    expect(r.reliability).toBe('low');
+    expect(r.quality?.reasons).toContain('missingWeekends');
+    expect(r.alpha).toBeLessThanOrEqual(0.35);
   });
-  it('REL-03: forecast persists after a month of missing records', () => {
+  it('REL-03: forecast is withheld after a month of missing records', () => {
     const date = shiftDate(START, 115);
     const r = adaptiveTDEE(date, { profile, days }, {})!;
     expect(r.reliability).toBe('low');
-    expect(goalForecast(r, date, 100, undefined).kind).toBe('date');
+    expect(goalForecast(r, date, 100, undefined).kind).toBe('noTrend');
   });
   it('DATA-02: partial macros are not total calories, missing goals are not success', () => {
     expect(dayKcal({ protein: 100 })).toBeUndefined();

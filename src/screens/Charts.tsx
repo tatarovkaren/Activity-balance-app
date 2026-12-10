@@ -226,7 +226,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
         {series.weights.length ? (
           <>
             {compact && series.slope != null ? <T bold size={13}>{C.pace(f.signed(series.slope * 7, 2))}</T> : null}
-            {forecast?.kind === 'date' ? <T muted size={13} testID="chartGoalDate">{B.goalDate(f.num(forecast.goal, 1), f.dmy(forecast.date))}</T> : null}
+            {forecast?.kind === 'date' ? <T muted size={13} testID="chartGoalDate">{B.goalDate(f.num(forecast.goal, 1), forecast.range ? `${f.dmy(forecast.range.from)} – ${f.dmy(forecast.range.to)}` : f.dmy(forecast.date))}</T> : null}
             {forecast?.kind === 'reached' ? <T muted size={13} testID="chartGoalDate">{B.goalReached(f.num(forecast.goal, 1))}</T> : null}
             <Chart
               compact={compact} unit={tx.common.kg}

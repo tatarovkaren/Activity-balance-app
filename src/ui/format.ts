@@ -56,6 +56,9 @@ export function goalText(L: I18n, g: GoalForecast): string {
     case 'tooLong':
       return tx.goal.tooLong(gs(g.goal), f.signed(g.paceKgWeek));
     case 'date':
+      if (g.range) return L.lang === 'ru'
+        ? `Цель ${gs(g.goal)} кг: ориентировочно ${f.dmy(g.range.from)} – ${f.dmy(g.range.to)} (если темп сохранится)`
+        : `Goal ${gs(g.goal)} kg: roughly ${f.dmy(g.range.from)} – ${f.dmy(g.range.to)} (if pace continues)`;
       return tx.goal.date(
         gs(g.goal),
         f.dmy(g.date),
@@ -71,7 +74,7 @@ export function goalText(L: I18n, g: GoalForecast): string {
 export function goalShort(L: I18n, g: GoalForecast): string {
   const { tx, f } = L;
   return g.kind === 'date'
-    ? f.dmy(g.date)
+    ? g.range ? `${f.dmy(g.range.from)} – ${f.dmy(g.range.to)}` : f.dmy(g.date)
     : g.kind === 'reached'
       ? tx.goal.shortReached
       : g.kind === 'notApproaching'

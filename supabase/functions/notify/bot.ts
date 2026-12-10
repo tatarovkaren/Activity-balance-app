@@ -345,8 +345,8 @@ export function weekSummaryText(s: WeekSummary, lang: Lang, title: 'weekly' | 'l
   if (g.kind === 'date')
     L.push(
       ru
-        ? `🎯 Цель ${kg(g.goal, lang)} кг: ${g.rough ? 'примерно ' : ''}к ${dmy(g.date, 'ru', true)}`
-        : `🎯 Goal ${kg(g.goal, lang)} kg: ${g.rough ? 'roughly ' : ''}by ${dmy(g.date, 'en', true)}`,
+        ? `🎯 Цель ${kg(g.goal, lang)} кг: ${g.rough ? 'примерно ' : ''}к ${g.range ? dmy(g.range.from, 'ru', true) + ' – ' + dmy(g.range.to, 'ru', true) : dmy(g.date, 'ru', true)}`
+        : `🎯 Goal ${kg(g.goal, lang)} kg: ${g.rough ? 'roughly ' : ''}by ${g.range ? dmy(g.range.from, 'en', true) + ' – ' + dmy(g.range.to, 'en', true) : dmy(g.date, 'en', true)}`,
     );
   else if (g.kind === 'reached') L.push(ru ? `🎯 Цель ${kg(g.goal, lang)} кг достигнута` : `🎯 Goal ${kg(g.goal, lang)} kg reached`);
   else if (g.kind === 'notApproaching')
