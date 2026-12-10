@@ -39,6 +39,45 @@ describe('DATA-02: independent coverage and goal assessment', () => {
   it('Light chart uses same daily total, omits partial macros', () => {
     expect(chillProgress({ '2026-06-01': { protein: 100 }, '2026-06-02': { kcal: 2000 }, '2026-06-03': { protein: 100, fat: 50, carbs: 0 } }, '2026-06-03').intakePoints).toEqual([{ d: '2026-06-02', v: 2000 }, { d: '2026-06-03', v: 850 }]);
   });
+  it('food-only exclusion retains valid weight and creates no weight recovery days', () => {
+    const start = '2026-06-01', date = shiftDate(start, 34), bad = shiftDate(start, 30);
+    const days: DayMap = Object.fromEntries(Array.from({length:35},(_,i)=>[shiftDate(start,i),{weight:80-i*0.02,kcal:2200,steps:8000}]));
+    days[bad].kcal = 800;
+    const r = adaptiveTDEE(date,{profile:DEFAULT_PROFILE,days},{})!;
+    expect(r.nW28).toBe(28);
+    expect(r.nK28).toBe(27);
+    expect(r.foodExcluded).toContain(bad);
+    expect(r.weightExcluded).not.toContain(bad);
+    expect(r.recList).toEqual([]);
+  });
+  it('simultaneous automatic findings retain both causes and count the day once', () => {
+    const start = '2026-06-01', date = shiftDate(start, 34), bad = shiftDate(start, 30);
+    const days: DayMap = Object.fromEntries(Array.from({length:35},(_,i)=>[shiftDate(start,i),{weight:80-i*0.02,kcal:2200,steps:8000}]));
+    days[bad] = {weight:85,kcal:800,steps:8000};
+    const ctx={profile:DEFAULT_PROFILE,days};
+    const r=adaptiveTDEE(date,ctx,{})!;
+    expect(r.exclList.filter(x=>x.d===bad).map(x=>x.why).sort()).toEqual(['incomplete','weightJump']);
+    expect(r.excl28).toBe(1);
+    expect(r.nK28).toBe(27);
+    expect(r.nW28).toBe(25);
+    const kept=adaptiveTDEE(date,ctx,{[bad]:true})!;
+    expect(kept.exclList.filter(x=>x.d===bad)).toEqual([]);
+    expect(kept.kept.filter(x=>x.d===bad)).toHaveLength(2);
+    days[bad].anomaly='incomplete';
+    const manual=adaptiveTDEE(date,ctx,{[bad]:true})!;
+    expect(manual.foodExcluded).toContain(bad);
+    expect(manual.nK28).toBe(27);
+    expect(manual.exclList).toEqual(expect.arrayContaining([expect.objectContaining({d:bad,why:'incomplete',auto:false})]));
+  });
+  it('manual illness does not suppress independent low intake detection', () => {
+    const start = '2026-06-01', date = shiftDate(start, 34), bad = shiftDate(start, 30);
+    const days: DayMap = Object.fromEntries(Array.from({length:35},(_,i)=>[shiftDate(start,i),{weight:80-i*0.02,kcal:2200,steps:8000}]));
+    days[bad]={weight:85,kcal:800,anomaly:'illness'};
+    const r=adaptiveTDEE(date,{profile:DEFAULT_PROFILE,days},{})!;
+    expect(r.exclList.filter(x=>x.d===bad).map(x=>x.why).sort()).toEqual(['illness','incomplete']);
+    expect(r.foodExcluded).toContain(bad);
+    expect(r.weightExcluded).toContain(bad);
+  });
   it('weight spike does not discard logged calories; explicitly incomplete intake does', () => {
     const start = '2026-06-01';
     const days: DayMap = {};

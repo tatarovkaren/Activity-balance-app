@@ -145,7 +145,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
       <Card title={F.excluded} accent={t.red}>
         {r.exclList.length ? (
           r.exclList.map((x) => (
-            <Row key={x.d} gap={6} style={{ marginBottom: 4 }}>
+            <Row key={x.d + ':' + x.why} gap={6} style={{ marginBottom: 4 }}>
               <T size={13}>
                 {dm(x.d)} — {reasonText(L, x.why)} <T muted size={12}>{x.auto ? F.auto(detailText(L, x.detail)) : F.yours}</T>
               </T>
@@ -170,7 +170,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
             <Divider />
             <T bold size={13}>{F.kept}</T>
             {r.kept.map((x) => (
-              <Row key={x.d} gap={6}>
+              <Row key={x.d + ':' + x.detail.kind} gap={6}>
                 <T size={13}>
                   {dm(x.d)} — {detailText(L, x.detail)}
                 </T>

@@ -76,8 +76,9 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
 
   const series = useMemo(() => {
     const range = dateRange(from, to);
-    const excl = new Set(d.adaptive?.exclList.map((x) => x.d) || []);
-    const manualOrAuto = (dd: ISODate) => !!days[dd]?.anomaly || excl.has(dd);
+    const excl = new Set(d.adaptive?.weightExcluded ?? d.adaptive?.exclList.filter(x => x.why !== 'incomplete').map(x => x.d) ?? []);
+    const foodExcl = new Set(d.adaptive?.foodExcluded ?? d.adaptive?.exclList.filter(x => x.why === 'incomplete').map(x => x.d) ?? []);
+    const manualOrAuto = (dd: ISODate) => (!!days[dd]?.anomaly && days[dd]?.anomaly !== 'incomplete') || excl.has(dd);
     const weights = range.filter((x) => days[x]?.weight).map((x) => ({ d: x, v: days[x].weight! }));
     const fit = bodyTrend ? null : wls(weights.filter((p) => !manualOrAuto(p.d)).map((p) => [dayDiff(from, p.d), p.v, 1]));
     const trend = fit && weights.length >= 3 ? [from, to].map((x) => ({ d: x, v: fit.at(dayDiff(from, x)) })) : [];
@@ -95,8 +96,10 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       if (m && m.intake) {
         intake.push({ d: x, v: m.intake });
         total.push({ d: x, v: m.total });
-        cum += (m.intake - m.total) / 7700;
-        expected.push({ d: x, v: cum });
+        if (!foodExcl.has(x) && days[x]?.anomaly !== 'incomplete') {
+          cum += (m.intake - m.total) / 7700;
+          expected.push({ d: x, v: cum });
+        }
       }
     }
     const w0 = fit ? fit.at(0) : weights[0]?.v;

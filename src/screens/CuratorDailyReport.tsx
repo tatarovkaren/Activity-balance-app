@@ -44,8 +44,8 @@ export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry
   const goalNote = target ? undefined : targetSource === 'hidden' ? R.targetsHidden
     : targetSource === 'legacy' && entry.reportSentAt ? R.targetsLegacy : R.targetsMissing;
   const trend = summary ? null : todayTrend === undefined ? adaptiveTDEE(date, { days, profile }, {}) : todayTrend;
-  const exclusion = trend?.exclList.find((item) => item.d === date);
-  const reason = exclusion?.why ?? entry.anomaly;
+  const exclusion = trend?.exclList.filter((item) => item.d === date) ?? [];
+  const reasons = exclusion.length ? exclusion.map(item => item.why) : entry.anomaly ? [entry.anomaly] : [];
   const display = (value: number | undefined, kcal = false) =>
     value == null ? '—' : kcal || Number.isInteger(value) ? f.int(value) : f.num(value, 1);
   const diff = (value: number | undefined, goal: number | undefined, kcal: boolean) => {
@@ -106,7 +106,7 @@ export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry
 
   return (
     <>
-      {reason ? <Note color={t.amber}>{R.excluded(reasonText(L, reason))}</Note> : null}
+      {reasons.map(reason => <Note key={reason} color={t.amber}>{R.excluded(reasonText(L, reason))}</Note>)}
       {section === 'all' ? <>
         <Gap h={10} />
         <Row gap={8} style={{ flexWrap: 'wrap', alignItems: 'baseline' }}>

@@ -874,6 +874,9 @@ interface AdaptiveResult {
   exclList: ExclItem[];
   kept: AutoItem[];
   recList: ISODate[];
+  /** Independent masks, across the modeled history, not just the visible 28-day reasons. */
+  weightExcluded?: ISODate[];
+  foodExcluded?: ISODate[];
   series: SeriesPoint[];
 }
 
@@ -939,10 +942,11 @@ function adaptiveTDEE(sel: ISODate, ctx: ModelCtx, keep: KeepMap): AdaptiveResul
     F[d] = m ? m.total : 0;
   }
 
-  // Проход 1: необычные дни (ручные главнее авто), дни восстановления для тренда.
-  const excl: Record<string, boolean> = {};
-  const why: Record<string, ExclReason> = {};
-  const auto: Record<string, boolean> = {};
+  // Independent weight and intake exclusions. Explicit incomplete nutrition is never
+  // silently reintroduced by a day-level override of automatic detections.
+  const weightExcl: Record<string, ExclReason> = {};
+  const foodExcl: Record<string, ExclReason> = {};
+  const exclusions: ExclItem[] = [];
   const rec: Record<string, boolean> = {};
   const autoList: AutoItem[] = [];
   const kept: AutoItem[] = [];
@@ -952,49 +956,55 @@ function adaptiveTDEE(sel: ISODate, ctx: ModelCtx, keep: KeepMap): AdaptiveResul
   let lastExRun = 0;
   days.forEach((d, i) => {
     const manual = man[d];
-    if (manual) {
-      excl[d] = true;
-      why[d] = manual;
-    } else {
-      let a: { r: ExclReason; detail: AutoDetail } | null = null;
-      if (W[d] > 0 && wRun < 3) {
-        const pts: [number, number, number][] = [];
-        for (let j = Math.max(0, i - 21); j < i; j++) {
-          const dj = days[j];
-          if (W[dj] > 0 && !excl[dj] && !rec[dj]) pts.push([j, W[dj], 1]);
-        }
-        if (pts.length >= 5) {
-          const f = wls(pts);
-          if (f) {
-            const pred = f.at(i);
-            const dv = W[d] - pred;
-            if (Math.abs(dv) > Math.max(1.0, 0.015 * pred))
-              a = { r: 'weightJump', detail: { kind: 'weightJump', dv: Math.round(dv * 10) / 10 } };
-          }
+    const exclude = (why: ExclReason, detail?: AutoDetail) => {
+      if (why === 'incomplete') foodExcl[d] = why;
+      else weightExcl[d] = why;
+      exclusions.push({ d, why, auto: detail != null, detail });
+      if (detail) autoList.push({ d, detail });
+    };
+    if (manual) exclude(manual);
+    let weightJump: AutoDetail | undefined;
+    // A manual intake flag does not suppress independent weight detection.
+    if (!weightExcl[d] && W[d] > 0 && wRun < 3) {
+      const pts: [number, number, number][] = [];
+      for (let j = Math.max(0, i - 21); j < i; j++) {
+        const dj = days[j];
+        if (W[dj] > 0 && !weightExcl[dj] && !rec[dj]) pts.push([j, W[dj], 1]);
+      }
+      if (pts.length >= 5) {
+        const f = wls(pts);
+        if (f) {
+          const pred = f.at(i);
+          const dv = W[d] - pred;
+          if (Math.abs(dv) > Math.max(1.0, 0.015 * pred))
+            weightJump = { kind: 'weightJump', dv: Math.round(dv * 10) / 10 };
         }
       }
-      if (K[d] > 0) {
-        const ks: number[] = [];
-        for (let j = Math.max(0, i - 14); j < i; j++) {
-          const dj = days[j];
-          if (K[dj] > 0 && why[dj] !== 'incomplete') ks.push(K[dj]);
-        }
-        if (ks.length >= 5) {
-          ks.sort((x, y) => x - y);
-          const med = ks[Math.floor(ks.length / 2)];
-          if (K[d] < 0.5 * med)
-            a = { r: 'incomplete', detail: { kind: 'lowKcal', kcal: Math.round(K[d]), usual: Math.round(med) } };
-        }
-      }
-      if (a && !keep[d]) {
-        excl[d] = true;
-        why[d] = a.r;
-        auto[d] = true;
-        autoList.push({ d, detail: a.detail });
-      } else if (a && keep[d]) kept.push({ d, detail: a.detail });
-      wRun = a && a.r === 'weightJump' ? wRun + 1 : 0;
     }
-    if (excl[d]) {
+    if (weightJump) {
+      if (keep[d]) kept.push({ d, detail: weightJump });
+      else exclude('weightJump', weightJump);
+    }
+    wRun = weightJump ? wRun + 1 : 0;
+    // A manual weight anomaly does not suppress detection of unusually low intake.
+    if (!foodExcl[d] && K[d] > 0) {
+      const ks: number[] = [];
+      for (let j = Math.max(0, i - 14); j < i; j++) {
+        const dj = days[j];
+        if (K[dj] > 0 && !foodExcl[dj]) ks.push(K[dj]);
+      }
+      if (ks.length >= 5) {
+        ks.sort((x, y) => x - y);
+        const med = ks[Math.floor(ks.length / 2)];
+        if (K[d] < 0.5 * med) {
+          const detail: AutoDetail = { kind: 'lowKcal', kcal: Math.round(K[d]), usual: Math.round(med) };
+          if (keep[d]) kept.push({ d, detail });
+          else exclude('incomplete', detail);
+        }
+      }
+    }
+    // Recovery affects only weight, not the intake series.
+    if (weightExcl[d]) {
       exRun++;
       lastExEnd = i;
       lastExRun = exRun;
@@ -1026,17 +1036,17 @@ function adaptiveTDEE(sel: ISODate, ctx: ModelCtx, keep: KeepMap): AdaptiveResul
       const d = days[j];
       const age = i - j;
       const w = Math.pow(0.5, age / P.HALF_LIFE);
-      if (!excl[d] && !rec[d] && W[d] > 0) wp.push([j, W[d], w]);
-      if (why[d] !== 'incomplete' && K[d] > 0) kp.push([K[d], w]);
+      if (!weightExcl[d] && !rec[d] && W[d] > 0) wp.push([j, W[d], w]);
+      if (!foodExcl[d] && K[d] > 0) kp.push([K[d], w]);
       if (age < 28) {
-        if (excl[d]) {
+        const wr = weightExcl[d], fr = foodExcl[d];
+        if (wr || fr) {
           excl28++;
-          reasons[why[d]] = (reasons[why[d]] || 0) + 1;
-        } else {
-          if (W[d] > 0 && !rec[d]) { nW28++; weightAge = Math.min(weightAge, age); }
-          if (W[d] > 0 || K[d] > 0) normal28++;
-        }
-        if (why[d] !== 'incomplete' && K[d] > 0) {
+          if (wr) reasons[wr] = (reasons[wr] || 0) + 1;
+          if (fr) reasons[fr] = (reasons[fr] || 0) + 1;
+        } else if (W[d] > 0 || K[d] > 0) normal28++;
+        if (!wr && !rec[d] && W[d] > 0) { nW28++; weightAge = Math.min(weightAge, age); }
+        if (!fr && K[d] > 0) {
           nK28++;
           foodAge = Math.min(foodAge, age);
           const weekday = parseISO(d).getDay();
@@ -1068,7 +1078,8 @@ function adaptiveTDEE(sel: ISODate, ctx: ModelCtx, keep: KeepMap): AdaptiveResul
     const fs: number[] = [];
     for (let j = i; j >= 0 && fs.length < 7 && i - j < 28; j--) {
       const d = days[j];
-      if (!excl[d] && F[d] > 0) fs.push(F[d]);
+      // Formula uses ordinary complete days; the two observed series remain independent.
+      if (!weightExcl[d] && !foodExcl[d] && F[d] > 0) fs.push(F[d]);
     }
     const formula = fs.length ? fs.reduce((a, b) => a + b, 0) / fs.length : null;
     const exclShare = excl28 / 28;
@@ -1083,7 +1094,7 @@ function adaptiveTDEE(sel: ISODate, ctx: ModelCtx, keep: KeepMap): AdaptiveResul
       const T = (1 - alpha) * formula + alpha * (fact != null ? fact : formula);
       E = E == null ? formula : E + Math.max(-P.STEP, Math.min(P.STEP, T - E));
     }
-    if (n - 1 - i < P.WIN) series.push({ d: t, E, formula, excl: !!excl[t], qualityTier: quality.tier });
+    if (n - 1 - i < P.WIN) series.push({ d: t, E, formula, excl: !!(weightExcl[t] || foodExcl[t]), qualityTier: quality.tier });
     if (i === n - 1) {
       let gapW = 0;
       let runW = 0;
@@ -1091,12 +1102,12 @@ function adaptiveTDEE(sel: ISODate, ctx: ModelCtx, keep: KeepMap): AdaptiveResul
       let runK = 0;
       for (let j = Math.max(0, i - 27); j <= i; j++) {
         const d = days[j];
-        if (W[d] > 0) runW = 0;
+        if (W[d] > 0 && !weightExcl[d] && !rec[d]) runW = 0;
         else {
           runW++;
           gapW = Math.max(gapW, runW);
         }
-        if (K[d] > 0) runK = 0;
+        if (K[d] > 0 && !foodExcl[d]) runK = 0;
         else {
           runK++;
           gapK = Math.max(gapK, runK);
@@ -1128,14 +1139,9 @@ function adaptiveTDEE(sel: ISODate, ctx: ModelCtx, keep: KeepMap): AdaptiveResul
         ...base,
         reliability: quality.tier === 'high' ? 'high' : quality.tier === 'good' || quality.tier === 'medium' ? 'medium' : 'low',
         autoList: autoList.filter((a) => dayDiff(a.d, sel) < 28),
-        exclList: days
-          .filter((d) => excl[d] && dayDiff(d, sel) < 28)
-          .map((d) => ({
-            d,
-            why: why[d],
-            auto: !!auto[d],
-            detail: autoList.find((a) => a.d === d)?.detail,
-          })),
+        exclList: exclusions.filter(x => dayDiff(x.d, sel) < 28),
+        weightExcluded: days.filter(d => weightExcl[d] || rec[d]),
+        foodExcluded: days.filter(d => foodExcl[d]),
         kept: kept.filter((a) => dayDiff(a.d, sel) < 28),
         recList: days.filter((d) => rec[d] && dayDiff(d, sel) < 28),
         series,
