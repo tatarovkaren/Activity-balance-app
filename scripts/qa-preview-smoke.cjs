@@ -59,6 +59,22 @@ async function main() {
           await id('tab-day').click();
           await id('diaryProgress').waitFor();
           await id('diaryCoverage').waitFor();
+          // Exactly one food entry in the two current diary modes; all input methods share its dialog.
+          assert.equal(await id('addFood').count(),0,'duplicate top food entry');
+          assert.equal(await id('dayManualEntry').count(),0,'duplicate inline manual nutrition editor');
+          assert.equal(await id('advancedNutritionMenu').count(),mode===1?1:0,'Advanced food entry count');
+          assert.equal(await id('chill-food').count(),mode===0?1:0,'Light food entry count');
+          if(mode===1) {
+            assert.equal(await id('dayNutritionSummary').getByRole('button').count(),0,'nutrition summary must be informational');
+            assert.equal(await id('kcal').count(),0,'inline calorie input remains');
+          }
+          if(viewport.id==='phone' || viewport.id==='narrow-fold') {
+            await id(mode===0?'chill-food':'advancedNutritionMenu').click();
+            await id('dayFoodDialog').waitFor();
+            for(const entry of ['openOwnFoodTracker','openPhotoLab','fatsecretToday','importCsv','foodManualKcal','foodManual-protein','foodManual-fat','foodManual-carbs','foodManualSave']) await id(entry).waitFor();
+            await id('foodDialogCancel').click();
+            await id('dayFoodDialog').waitFor({state:'hidden'});
+          }
           const target=await id('diaryTarget').innerText();
           if(mode===0) firstTarget=target;
           else assert.equal(target,firstTarget,'mode switch changed calorie target');
