@@ -9,6 +9,17 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.70.2',
+    ru: [
+      'Когда тренд веса достигает цели, можно посмотреть планку поддержания и подтвердить переход.',
+      'После длительного перерыва дневник подсказывает, какие записи помогут восстановить прогноз.',
+    ],
+    en: [
+      'When your weight trend reaches your goal, preview the maintenance target and confirm the switch.',
+      'After a long break, the diary explains what to log to restore your forecast.',
+    ],
+  },
+  {
     v: '0.70.1',
     ru: ['Карточка достоверности показывает заполненность за 28 дней в Лайте, Продвинутом и отчёте клиента у куратора.'],
     en: ['The reliability card shows 28 days of diary coverage in Light, Advanced, and the client report in the coach workspace.'],
