@@ -54,6 +54,9 @@ export function planNotes(L: I18n, t: Targets): { text: string; warn: boolean }[
   if (t.proteinBasis === 'weight') out.push({ text: T.proteinNoMeasure(L.f.num(t.proteinCoef, 1)), warn: false });
   for (const w of t.warnings)
     out.push({ text: w === 'floored' ? T.warn.floored(L.f.int(t.floor ?? t.kcal)) : T.warn[w], warn: w !== 'start' });
+  if (t.decision?.source === 'held') out.push({ text: L.lang === 'ru'
+    ? `Основание сохранённой планки: ${L.f.dmy(t.decision.basisAnchor)}`
+    : `Retained target basis: ${L.f.dmy(t.decision.basisAnchor)}`, warn: false });
   return out;
 }
 

@@ -1115,7 +1115,10 @@ export const en: Dict = {
     fromDate: (pct) => `Pace from the target date: ${pct}%/wk`,
     clamped: (max, date) => `Not reachable by that date: at ${max}%/wk the real date is ≈ ${date}`,
     warn: {
-      floored: (kcal) => `Target raised to the safe minimum of ${kcal} kcal: you will lose weight slower than the chosen pace`,
+      floored: (kcal) => `Target raised to the calculated minimum of ${kcal} kcal; the selected pace may not be achievable`,
+      held: 'Target retained: current evidence is insufficient for an automatic change',
+      balanceConflict: 'Estimated energy balance conflicts with the selected mode. Review the goal and target; do not compensate by restricting food.',
+      gainPaceHigh: 'Estimated gain exceeds 0.5% per week: review your target',
       belowBmr: 'Below your basal metabolic rate: slow the pace down',
       paceHigh: 'Pace above 1%/wk',
       carbsLow: 'Carbs below 50 g',

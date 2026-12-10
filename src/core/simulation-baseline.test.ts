@@ -153,12 +153,13 @@ describe('0.69.8 known defects — #153 baseline', () => {
     expect(a.tef).toBe(300);
     expect(b.tef).toBe(240);
   });
-  it('SAFE-04: floor can exceed expenditure while displayed planned change is zero', () => {
+  it('SAFE-04: floor wins and reversed balance is disclosed', () => {
     const t = computeTargets({ setting: { start: START, mode: 'deficit', pacePct: 0.5, proteinPerKg: 3 },
       E: 1600, weight: 100, weightSource: 'last', sex: 'male', age: 40, heightCm: 180, asOf: START });
     if ('error' in t) throw new Error('Expected baseline plan');
     expect(t.kcal).toBe(1940);
     expect(t.kcal - t.E).toBe(340);
-    expect(t.kgPerWeek).toBe(0);
+    expect(t.kgPerWeek).toBeCloseTo(340 * 7 / 7700, 8);
+    expect(t.warnings).toContain('balanceConflict');
   });
 });
