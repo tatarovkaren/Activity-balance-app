@@ -11,8 +11,12 @@ import { Btn, Card, DateField, Fields, Gap, Row, T } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 import { fatSecretPeriod } from '../../supabase/functions/_shared/fatsecret-period';
 
-export function FatSecretManual({ callback, date, onClose, backLabel, onCallbackHandled, connectionOnly = false }: {
-  callback: FatSecretCallback | null; date?: ISODate; onClose: () => void; backLabel?: string; onCallbackHandled: () => void; connectionOnly?: boolean;
+export type FatSecretSuccess = { kind: 'imported'; added: number; skipped: number; date?: ISODate }
+  | { kind: 'updated'; date: ISODate };
+
+export function FatSecretManual({ callback, date, onClose, backLabel, onCallbackHandled, onImported, connectionOnly = false }: {
+  callback: FatSecretCallback | null; date?: ISODate; onClose: () => void; backLabel?: string; onCallbackHandled: () => void;
+  onImported: (result: FatSecretSuccess) => void; connectionOnly?: boolean;
 }) {
   const { f, tx } = useI18n();
   const F = tx.fatsecretManual;
@@ -25,10 +29,14 @@ export function FatSecretManual({ callback, date, onClose, backLabel, onCallback
   const [review, setReview] = useState<{ days: FatSecretDay[]; incompleteCount: number } | null>(null);
   const [omitted, setOmitted] = useState<string[]>([]);
   const [result, setResult] = useState<{ added: number; skipped: number } | null>(null);
-  const [updated, setUpdated] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const started = useRef(false);
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
 
   const perform = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -51,7 +59,6 @@ export function FatSecretManual({ callback, date, onClose, backLabel, onCallback
 
   const readReview = async (start: string, end: string) => {
     setResult(null);
-    setUpdated(false);
     setReview(null);
     const period = fatSecretPeriod(start, end, todayISO());
     const response = await callFatSecret<{ days: FatSecretDay[]; incompleteCount: number }>(
@@ -167,18 +174,21 @@ export function FatSecretManual({ callback, date, onClose, backLabel, onCallback
                   setReview(null);
                   throw new Error('day_changed');
                 }
-                setUpdated(true);
-                setReview(null);
+                if (active.current) onImported({ kind: 'updated', date: refreshable.date });
               }); }} />
           ) : <Btn kind="solid" title={F.confirm(selected.length)} disabled={busy || !selected.length} testID="fatsecretApply"
             onPress={() => { void perform(async () => {
               const applied = await applyFatSecret(selected.map(row => row.incoming));
-              setResult(applied);
-              setReview(null);
+              if (!active.current) return;
+              if (applied.added > 0) {
+                onImported({ kind: 'imported', ...applied, date: date ?? (selected.length === 1 ? selected[0].date : undefined) });
+              } else {
+                setResult(applied);
+                setReview(null);
+              }
             }); }} />}
         </Card>
       ) : null}
-      {updated ? <Card><T testID="fatsecretUpdated">{F.updated}</T></Card> : null}
       {result ? <Card><T testID="fatsecretResult">{F.done(result.added, result.skipped)}</T></Card> : null}
     </View>
   );
