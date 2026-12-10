@@ -48,6 +48,15 @@ export function withDefaults(p: Partial<NotifyPrefs> | undefined): NotifyPrefs {
   };
 }
 
+/** Enabled category count and denominator share the actual settings list.
+ * Browser/Telegram delivery still requires separately authorized channels. */
+export function notificationCount(p: Partial<NotifyPrefs> | undefined) {
+  const prefs=withDefaults(p);
+  return {enabled:NOTIFY_KINDS.filter(k=>prefs[k].on).length,total:NOTIFY_KINDS.length};
+}
+/** Materialize defaults when delivery is explicitly enabled, preserving prior opt-outs. */
+export const prefsAfterChannelConsent = (p: Partial<NotifyPrefs> | undefined): NotifyPrefs => withDefaults(p);
+
 /** «ЧЧ:ММ» → верно ли. */
 export const isTime = (s: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 

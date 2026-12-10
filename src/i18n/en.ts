@@ -888,7 +888,7 @@ export const en: Dict = {
       noCurator: 'No coach connected', curatorSince: (name, date) => `${name} · diary from ${date}`,
       photosAllowed: 'photos shared', photosHidden: 'photos hidden',
       localNotifications: 'An account is needed to receive notifications',
-      enabledNotifications: (count) => `${count} of 5 enabled`,
+      enabledNotifications: (count, total) => `${count} of ${total} enabled`,
       weighTime: (time) => `weigh-in at ${time}`, diaryTime: (time) => `diary at ${time}`,
       version: (v) => `Version ${v}`,
     },

@@ -22,6 +22,7 @@ import {
 import { useStore } from '../data/store';
 import { Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, DateField, Fields } from '../ui/kit';
 import { useTheme } from '../ui/theme';
+import { parseNum } from '../ui/kit.parse';
 import { errorText, useI18n } from '../i18n';
 import { basisLine, historyLine, pctText, planLine, planNotes, settingErrorText } from '../ui/targets';
 
@@ -69,6 +70,16 @@ export function GoalCard() {
     setErr('');
     setDone(false);
     setGoal({ ...g, by: 'user' });
+  };
+
+  // Commit only on Done/blur. Empty optional field clears its override; invalid
+  // nonempty drafts do not silently clear a previously accepted goal.
+  const commitNumber = (raw: string, digits: number, commit: (v: number | undefined) => void) => {
+    const clean=raw.trim();
+    if(!clean) { commit(undefined); return; }
+    if(!/^-?[\d.,\s]+$/.test(clean)) return;
+    const v=parseNum(clean,f.decimal);
+    if(v!=null) commit(Math.round(v*10**digits)/10**digits);
   };
 
   const paceChoice: PaceChoice | undefined =
@@ -131,7 +142,7 @@ export function GoalCard() {
                   label={G.customLabel(pctText(L, PACE_LIMITS[cur.mode][0]), pctText(L, PACE_LIMITS[cur.mode][1]))}
                   value={cur.pacePct}
                   digits={2}
-                  onChange={(v) => v != null && apply({ ...strip(cur), pacePct: v, targetDate: undefined, kcalManual: undefined, kcalAdjust: undefined })}
+                  onCommitText={(raw) => commitNumber(raw,2,v=>{ if(v!=null) apply({ ...strip(cur), pacePct:v, targetDate:undefined, kcalManual:undefined, kcalAdjust:undefined }); })}
                   testID="goalCustomPace"
                 />
               </Fields>
@@ -169,7 +180,7 @@ export function GoalCard() {
                 value={cur.proteinPerLean}
                 digits={1}
                 placeholder={G.proteinPh(f.num(PROTEIN_DEFAULT[cur.mode], 1))}
-                onChange={(v) => apply({ ...strip(cur), proteinPerLean: v })}
+                onCommitText={(raw) => commitNumber(raw,1,v=>apply({ ...strip(cur), proteinPerLean:v }))}
                 testID="goalProtein"
               />
             ) : (
@@ -178,7 +189,7 @@ export function GoalCard() {
                 value={cur.proteinPerKg}
                 digits={1}
                 placeholder={G.proteinPh(f.num(PROTEIN_NO_MEASURE, 1))}
-                onChange={(v) => apply({ ...strip(cur), proteinPerKg: v })}
+                onCommitText={(raw) => commitNumber(raw,1,v=>apply({ ...strip(cur), proteinPerKg:v }))}
                 testID="goalProteinKg"
               />
             )}
@@ -189,10 +200,11 @@ export function GoalCard() {
               value={cur.kcalManual}
               digits={0}
               placeholder={G.kcalManualPh}
-              onChange={(v) => apply({ ...strip(cur), kcalManual: v == null ? undefined : Math.round(v), kcalAdjust: undefined })}
+              onCommitText={(raw) => commitNumber(raw,0,v=>apply({ ...strip(cur), kcalManual:v, kcalAdjust:undefined }))}
               testID="goalKcal"
             />
           </Fields>
+          <T muted size={12}>{L.lang==='ru'?'Числовые настройки сохраняются после завершения ввода (Готово или выход из поля).':'Numeric settings are saved when you finish editing (Done or leaving the field).'}</T>
         </>
       ) : null}
       {err ? <Note color={t.red}>{err}</Note> : null}

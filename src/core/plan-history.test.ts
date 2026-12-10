@@ -54,6 +54,18 @@ describe('append-only adopted plan history',()=>{
     expect(savedPlanRisks(t,{...r,E:t.kcal-100,quality:{...r.quality!,tier:'low',weightAge:0},trendW:85},saved,today)).not.toContain('direction');
     expect(saved.planHistory![0].targets).toEqual(t);
   });
+  it('repeated explicit calculation or identical entry does not append a same-day duplicate',()=>{
+    const days=history(),saved=capturePlan(profile,days,{},today,1000);
+    expect(capturePlan(saved,days,{},today,2000,true)).toBe(saved);
+    const changed={...saved,goals:withGoal(saved.goals,{start:today,mode:'deficit',kcalManual:2600})};
+    const next=capturePlan(changed,days,{},today,3000,true);
+    expect(next.planHistory).toHaveLength(2);
+    expect(capturePlan(next,days,{},today,4000,true)).toBe(next);
+    const another={...next,goals:withGoal(next.goals,{start:today,mode:'deficit',kcalManual:2600,proteinPerKg:2.2})};
+    const revised=capturePlan(another,days,{},today,5000,true);
+    expect(revised.planHistory).toHaveLength(3);
+    expect(revised.planHistory!.slice(0,2)).toEqual(next.planHistory);
+  });
   it('imports union distinct records and cannot overwrite an existing id',()=>{
     const days=history(),first=capturePlan(profile,days,{},today,1000);
     const row=first.planHistory![0];

@@ -912,7 +912,7 @@ export const ru = {
       noCurator: 'Куратор не подключён', curatorSince: (name: string, date: string) => `${name} · дневник с ${date}`,
       photosAllowed: 'фото доступны', photosHidden: 'фото скрыты',
       localNotifications: 'Для доставки нужен аккаунт',
-      enabledNotifications: (count: number) => `Включено: ${count} из 5`,
+      enabledNotifications: (count: number, total: number) => `Включено: ${count} из ${total}`,
       weighTime: (time: string) => `вес в ${time}`, diaryTime: (time: string) => `дневник в ${time}`,
       version: (v: string) => `Версия ${v}`,
     },

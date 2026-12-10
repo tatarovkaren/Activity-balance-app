@@ -509,13 +509,25 @@ export function savedPlanRisks(t: Targets, r: AdaptiveResult | null, profile: Pr
   return risks;
 }
 /** Record today's real adoption, not a speculative historical calculation.
- * Explicit recalc/goal change appends a new revision even on the same calendar day. */
+ * Explicit recalc/goal change appends only a materially changed same-day revision.
+ * A new effective date/weekly anchor is still recorded. */
 export function capturePlan(profile: Profile, days: DayMap, keep: KeepMap, today: ISODate, now: number, explicit = false): Profile {
   const current = savedPlan(profile,today);
   if (current && !explicit) return profile;
   const p = calculateDayPlan(profile,days,keep,today);
   if (p.kind !== 'ok') return profile;
   const history = mergePlanHistory(profile.planHistory);
+  const previous=history.filter(s=>s.effectiveFrom===today).pop();
+  // A repeat click, blur followed by recalc, or identical re-entry must not
+  // create a second adopted plan. Keep changes to goal, macros, balance and safety.
+  if(previous && sameSetting(previous.setting,p.setting) &&
+      previous.targets.kcal===p.targets.kcal && previous.targets.protein===p.targets.protein &&
+      previous.targets.fat===p.targets.fat && previous.targets.carbs===p.targets.carbs &&
+      previous.targets.E===p.targets.E && previous.targets.kgPerWeek===p.targets.kgPerWeek &&
+      previous.targets.proteinBasis===p.targets.proteinBasis &&
+      previous.targets.floor===p.targets.floor &&
+      previous.targets.decision?.source===p.targets.decision?.source &&
+      [...previous.targets.warnings].sort().join('|')===[...p.targets.warnings].sort().join('|')) return profile;
   const savedAt = Math.max(now, ...history.filter(s=>s.effectiveFrom===today).map(s=>s.savedAt+1));
   // Stable content suffix prevents different concurrent calculations with equal timestamps
   // from being treated as the same record. IDs contain no raw health values.

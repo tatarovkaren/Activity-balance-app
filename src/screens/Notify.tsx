@@ -3,7 +3,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
-import { appUrlOf, deviceTz, isTime, maskTime, NOTIFY_KINDS, TIMED, withDefaults, type NotifyKind, type NotifyPrefs } from '../core/notify';
+import { appUrlOf, deviceTz, isTime, maskTime, NOTIFY_KINDS, TIMED, withDefaults, prefsAfterChannelConsent, type NotifyKind, type NotifyPrefs } from '../core/notify';
 import { useStore } from '../data/store';
 import { notifyInfo, sendTestNotification, telegramLinkUrl, telegramStatus, telegramUnlink, type NotifyServerInfo } from '../data/cloud';
 import { Btn, Card, Divider, Gap, Note, Row, Seg, T, TextField } from '../ui/kit';
@@ -124,6 +124,7 @@ function NotifyCardContent() {
   return (
     <Card title={N.title} accent={t.blue}>
       <T muted size={12}>{N.intro}</T>
+      <T muted size={12}>{L.lang==='ru'?'Все категории включены по умолчанию после подключения канала доставки. Любую можно отключить. Разрешения на фото — отдельно.':'All categories default to on after connecting a delivery channel. You can turn each off. Photo permissions are separate.'}</T>
       <Gap h={8} />
       {NOTIFY_KINDS.map((k) => (
         <View key={k} style={{ marginBottom: 8 }}>
@@ -165,7 +166,11 @@ function NotifyCardContent() {
             kind="solid"
             title={N.pushOn}
             disabled={busy || !ready || push === 'unsupported' || push === 'iosInstall'}
-            onPress={() => run(async () => setPush(await enablePush()))}
+            onPress={() => run(async () => {
+              const state=await enablePush();
+              setPush(state);
+              if(state==='on') update(prefsAfterChannelConsent(data.profile.notify));
+            })}
             testID="pushOn"
           />
         )}
@@ -187,7 +192,7 @@ function NotifyCardContent() {
             <Btn small title={N.tgCheck} disabled={busy || !ready || !server?.telegram} onPress={() => run(async () => {
               const st = await telegramStatus();
               setTgLink(st);
-              if (st) tgRequest.clear();
+              if (st) { tgRequest.clear(); update(prefsAfterChannelConsent(data.profile.notify)); }
               else setMsg({ text: N.tgNotYet, ok: false });
             })} testID="tgCheck" />
             <Btn small kind="solid" title={N.tgConnect} disabled={busy || !ready || !server?.telegram} onPress={connectTg} testID="tgConnect" />
