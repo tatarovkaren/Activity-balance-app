@@ -2,15 +2,7 @@ name: Chill Preview checks
 
 on:
   pull_request:
-    paths:
-      - 'App.tsx'
-      - 'src/**'
-      - 'scripts/**'
-      - 'supabase/functions/**'
-      - 'eslint.config.js'
-      - 'docs/chill-preview.md'
-      - 'package*.json'
-      - '.github/workflows/chill-preview-checks.yml'
+  merge_group:
   workflow_dispatch:
 
 permissions:
@@ -29,6 +21,10 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - name: Verify the two QA-01 scenario suites are present
+        run: |
+          test -s src/core/simulation-baseline.test.ts
+          test -s src/core/simulation-expanded.test.ts
       - run: npm test
       - run: npm run build:web
       - name: Install isolated browser test dependency
