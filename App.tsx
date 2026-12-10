@@ -184,7 +184,6 @@ function Shell({ fatSecretCallback, clearPendingFatSecret }: {
     setFatSecretReturn(from);
     setTab('fatsecret');
   };
-  const scrollToReply = (y: number) => scroll.current?.scrollTo({ y: y + 12, animated: true });
   const showFatSecretResult = (result: FatSecretSuccess) => {
     const date = result.date ?? sel;
     clearPendingFatSecret();
@@ -264,8 +263,8 @@ function Shell({ fatSecretCallback, clearPendingFatSecret }: {
                 </View> : null}
                 {data.basicModeMigrated && data.profile.uiMode === 'chill' ? <BasicModeNotice /> : null}
                 {data.profile.uiMode === 'chill'
-                  ? <ChillDay sel={sel} setSel={setSel} openCharts={() => setTab('charts')} openFood={openFood} openPhoto={openPhotoFromDay} openFatSecret={openFatSecretDay} scrollToReply={scrollToReply} />
-                  : <DayScreen sel={sel} setSel={setSel} openFood={openFood} openPhoto={openPhotoFromDay} openFatSecret={openFatSecretDay} scrollToReply={scrollToReply} />}
+                  ? <ChillDay sel={sel} setSel={setSel} openCharts={() => setTab('charts')} openFood={openFood} openPhoto={openPhotoFromDay} openFatSecret={openFatSecretDay} />
+                  : <DayScreen sel={sel} setSel={setSel} openFood={openFood} openPhoto={openPhotoFromDay} openFatSecret={openFatSecretDay} />}
               </>
             ) : null}
             {(tab === 'food' || tab === 'foodPhoto') && foodMeal ? (

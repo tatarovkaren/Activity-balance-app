@@ -42,6 +42,7 @@ import { MotionDisclosure, MotionScreen, motion } from '../ui/motion';
 import { DisclosureTrigger, InfoDisclosure } from '../ui/DayDisclosure';
 import { DiaryCharts } from './Charts';
 import { CuratorAdvice } from './Advice';
+import { MessageSentTime } from '../ui/MessageSentTime';
 import { CuratorDailyReport } from './CuratorDailyReport';
 
 const NO_OVERRIDES = {};
@@ -643,10 +644,12 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
             {child?.parents === parentIds && child.failed ? <Note>{tx.day.replyInbox.responseLoadFailed}</Note> : null}
             {comments.map(x => <View key={x.id} style={{ gap: 3, paddingVertical: 3 }}>
               <T size={13} color={t.violet}>{C.you(x.text)}</T>
+              <MessageSentTime createdAt={x.createdAt} testID="curatorCommentTime" />
               {childEntries.filter(reply => reply.commentId === x.id).map(reply => <View key={reply.id}
                 style={{ marginLeft: 8, paddingLeft: 8, borderLeftWidth: 2, borderColor: t.line }}>
                 <T size={12} muted>{tx.day.replyInbox.clientResponse}</T>
                 <T size={14} testID="curatorClientReply">{reply.text}</T>
+                <MessageSentTime createdAt={reply.createdAt} testID="curatorClientReplyTime" />
               </View>)}
             </View>)}
           </View>

@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { todayISO, type ISODate } from '../core/dates';
 import { load, save } from '../data/storage';
 import { useStore } from '../data/store';
@@ -8,12 +8,14 @@ import { clientCommentRepliesFor, coachCommentReplyAvailable, sendClientCommentR
 import { COMMENT_REPLY_MAX, DEMO_REPLY_KEY, demoCoachComments, type ClientCommentReply } from '../core/coachConversation';
 import { useAppBackAction } from './AppBack';
 import { useI18n } from '../i18n';
-import { Btn, Card, Note, Row, T, TextField } from './kit';
+import { Btn, Note, Row, T, TextField } from './kit';
 import { coachSwitchColors } from './palette';
 import { useTheme } from './theme';
+import { MessageSentTime } from './MessageSentTime';
 import { AnchoredDataDialog, measureDialogAnchor } from './AnchoredDataDialog';
 
 const NONE: DayComment[] = [];
+const NO_DATES: ISODate[] = [];
 const Ctx = createContext<{
   replies: readonly DayComment[];
   inbox?: ReturnType<typeof coachReplyInbox>;
@@ -34,6 +36,7 @@ export function CoachReplyScope({ children }: { children: React.ReactNode }) {
   const [seen, setSeen] = useState<Set<string>>();
   const seenRef = useRef<Set<string> | undefined>(undefined);
   const [target, setTarget] = useState<ISODate>();
+  const clearTarget = useCallback(() => setTarget(undefined), []);
   const today = todayISO();
   const demo = useMemo(() => demoCoachComments(today, lang === 'ru'), [today, lang]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -63,12 +66,12 @@ export function CoachReplyScope({ children }: { children: React.ReactNode }) {
     void save(key, [...next]);
     return true;
   }, [key]);
-  return <Ctx.Provider value={{ replies, inbox, target, selectTarget: setTarget, clearTarget: () => setTarget(undefined), markRead, canReply, demoMode: session.mode === 'demo', drafts, setDraft }}>
+  return <Ctx.Provider value={{ replies, inbox, target, selectTarget: setTarget, clearTarget, markRead, canReply, demoMode: session.mode === 'demo', drafts, setDraft }}>
     {children}
   </Ctx.Provider>;
 }
 
-/** Open the existing date panel so unread status changes only after the comment is displayed. */
+/** Route a notification into the same dialog used by the diary header. */
 export function useOpenCoachReply() {
   return useContext(Ctx)?.selectTarget;
 }
@@ -86,7 +89,24 @@ export function CoachReplyBanner({compact=false}: {compact?:boolean}) {
   const launching = useRef(false);
   const measureBanner = () => measureDialogAnchor(banner.current);
   const groups = ctx?.inbox?.unread ?? [];
-  const dates = ctx?.inbox?.dates ?? [];
+  const dates = ctx?.inbox?.dates ?? NO_DATES;
+  const noticeDate = ctx?.target;
+  const clearTarget = ctx?.clearTarget;
+  const hasNoticeDate = noticeDate != null && dates.includes(noticeDate);
+
+  useEffect(() => {
+    if (!noticeDate || !hasNoticeDate || !clearTarget) return;
+    let active = true;
+    const frame = requestAnimationFrame(() => {
+      void measureDialogAnchor(banner.current).then(anchor => {
+        if (!active) return;
+        setOpened(current => ({ dates, date: noticeDate, anchor: current?.anchor ?? anchor }));
+        clearTarget();
+      });
+    });
+    return () => { active = false; cancelAnimationFrame(frame); };
+  }, [clearTarget, dates, hasNoticeDate, noticeDate]);
+
   const count = groups.reduce((sum, x) => sum + x.count, 0);
   const header = count === 1 ? copy.single(f.dmy(groups[0].date)) : copy.title;
 
@@ -95,11 +115,11 @@ export function CoachReplyBanner({compact=false}: {compact?:boolean}) {
       <Pressable testID="coachReplyBanner" accessibilityRole="button"
         accessibilityLabel={count > 0 ? header + ', ' + copy.unread(f.int(count)) : header}
         onPress={() => {
-          if (!dates.length || opened || launching.current) return;
+          if (!dates.length || opened || launching.current || hasNoticeDate) return;
           launching.current = true;
           void measureBanner().then(anchor => {
             launching.current = false;
-            setOpened({ dates, date: dates[0], anchor });
+            setOpened(current => current ?? { dates, date: dates[0], anchor });
           });
         }}
         style={{ flex:compact ? 1 : undefined, minHeight:compact ? 36 : 48, flexDirection:'row', alignItems:'center', paddingHorizontal:compact ? 6 : 10, paddingVertical:compact ? 4 : 8, gap:compact ? 4 : 8 }}>
@@ -151,6 +171,7 @@ function CoachReplyDialog({ opened, measureBanner, onPick, onClose }: {
     {replies.map(reply => <View key={reply.id} style={{ gap: 4 }}>
       {reply.curatorName ? <T bold size={13}>{reply.curatorName}</T> : null}
       <T size={15} testID="coachReplyDialogBody">{reply.text}</T>
+      <MessageSentTime createdAt={reply.createdAt} testID="coachReplyDialogTime" />
       <ClientReplyThread comment={reply} />
     </View>)}
     {replies.length === 0 ? <T muted size={14}>{copy.unavailable}</T> : null}
@@ -160,58 +181,6 @@ function CoachReplyDialog({ opened, measureBanner, onPick, onClose }: {
         <Btn key={date} small title={copy.forDate(f.dmy(date))} testID={'coachReplyPick-' + date} onPress={() => onPick(date)} />)}
     </View> : null}
   </AnchoredDataDialog>;
-}
-
-export function CoachReplyPanel({ date, onScroll }: { date: ISODate; onScroll?: (y: number) => void }) {
-  const ctx = useContext(Ctx);
-  const { tx, f } = useI18n();
-  const t = useTheme();
-  const copy = tx.day.replyInbox;
-  const all = ctx?.replies;
-  const replies = useMemo(() => all?.filter(x => x.date === date) ?? [], [all, date]);
-  const [shownDate, show] = useState<ISODate>();
-  const y = useRef<number | null>(null);
-  const panel = useRef<React.ElementRef<typeof View>>(null);
-  const pendingScroll = useRef(false);
-  const target = ctx?.target === date;
-  const shown = shownDate === date || target;
-  useEffect(() => {
-    if (!target || !ctx || !replies.length) return;
-    const frame = requestAnimationFrame(() => {
-      show(date);
-      if (!ctx.markRead(replies.map(r => r.id))) return;
-      if (Platform.OS === 'web') {
-        const node = panel.current as unknown as HTMLElement | null;
-        node?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
-      } else if (y.current != null) onScroll?.(y.current);
-      else pendingScroll.current = true;
-      ctx.clearTarget();
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [target, ctx, replies, date, onScroll]);
-  if (!replies.length) return null;
-  return <View ref={panel} onLayout={e => {
-    y.current = e.nativeEvent.layout.y;
-    if (pendingScroll.current) {
-      pendingScroll.current = false;
-      onScroll?.(y.current);
-    }
-  }}
-    testID="coachReplyPanel">
-    <Card title={shown ? copy.title : undefined} accent={t.violet}>
-      {shown ? <>
-        <T muted size={12}>{copy.forDate(f.dmy(date))}</T>
-        {replies.map(r => <View key={r.id} style={{ paddingTop: 8 }}>
-          {r.curatorName ? <T size={12} bold>{r.curatorName}</T> : null}
-          <T size={14} testID="coachReplyBody">{r.text}</T>
-          <ClientReplyThread comment={r} />
-        </View>)}
-      </> : <Pressable testID="coachReplyRead" accessibilityRole="button" onPress={() => ctx?.selectTarget(date)}
-        style={{ minHeight: 44, justifyContent: 'center' }}>
-        <T size={14} bold>{copy.read} ›</T>
-      </Pressable>}
-    </Card>
-  </View>;
 }
 
 function ClientReplyThread({ comment }: { comment: DayComment }) {
@@ -268,6 +237,7 @@ function ClientReplyThread({ comment }: { comment: DayComment }) {
     {replies.map(reply => <View key={reply.id} style={{ gap: 2 }}>
       <T size={12} muted>{C.yourResponse}</T>
       <T size={14} testID="clientReplySent">{reply.text}</T>
+      <MessageSentTime createdAt={reply.createdAt} testID="clientReplySentTime" />
     </View>)}
     {loadFailed ? <Note>{C.responseLoadFailed}</Note> : null}
     {open ? <>

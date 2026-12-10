@@ -103,6 +103,30 @@ async function main() {
             await page.setViewportSize({width,height});
             assert.equal(await id('diaryTarget').innerText(),target,'return resize changed calorie target');
           }
+          if(viewport.id==='phone') {
+            assert.equal(await id('coachReplyPanel').count(),0,'duplicate bottom reply panel');
+            await id('coachReplyBanner').click();
+            await id('coachReplyDialog').waitFor();
+            const sent = await id('coachReplyDialogTime').innerText();
+            assert(/\b\d{2}:\d{2}\b/.test(sent),'coach message has no local send time');
+            assert(sent.includes(lang==='ru'?'Отправлено:':'Sent:'),'coach time is not localized');
+            const oldReplies=await id('clientReplySentTime').count();
+            await id('clientReplyOpen').click();
+            await id('clientReplyInput').fill('QA synthetic client reply');
+            await id('clientReplySend').click();
+            const stamp=id('clientReplySentTime').nth(oldReplies);
+            await stamp.waitFor();
+            assert(/\b\d{2}:\d{2}\b/.test(await stamp.innerText()),'client reply has no send time');
+            const reportLabel=await id('coachReplyDialogDate').innerText();
+            const other=page.locator('[data-testid^="coachReplyPick-"]').first();
+            await other.click();
+            assert.notEqual(await id('coachReplyDialogDate').innerText(),reportLabel,'date picker stayed on same thread');
+            await other.click();
+            await stamp.waitFor();
+            assert.equal(await id('coachReplyDialogDate').innerText(),reportLabel,'cannot return to previous thread');
+            await id('coachReplyClose').click();
+            await id('coachReplyDialog').waitFor({state:'hidden'});
+          }
           await id('tab-fact').click();
           await id('factDate').waitFor();
           await id('tab-charts').click();
@@ -209,6 +233,12 @@ async function main() {
         await id('curatorDiaryDate').click();
         await id('cal-'+date).click();
         assert.equal(await id('curatorActiveReportDate').innerText(),reportDate);
+        const priorComments=await id('curatorCommentTime').count();
+        await id('curatorCommentInput').fill('QA synthetic coach message');
+        await id('curatorCommentSend').click();
+        const stamp=id('curatorCommentTime').nth(priorComments);
+        await stamp.waitFor();
+        assert(/\b\d{2}:\d{2}\b/.test(await stamp.innerText()),'curator workspace message lost its send time');
         await id('curatorCommentInput').fill('QA local draft');
         await page.setViewportSize({width:760,height:620});
         await id('curatorSequential').waitFor();
