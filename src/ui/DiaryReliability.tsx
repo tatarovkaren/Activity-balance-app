@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ElementRef, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import type { AdaptiveResult } from '../core/adaptive';
 import { dateRange, shiftDate, type ISODate } from '../core/dates';
@@ -6,8 +6,10 @@ import { diaryCoverage } from '../core/diary-coverage';
 import type { DayMap } from '../core/types';
 import { useI18n } from '../i18n';
 import { qualityLabel, qualityReason, reliabilityDetails } from './format';
-import { T } from './kit';
-import { MotionDisclosure, motion } from './motion';
+import { AnchoredDataDialog, measureDialogAnchor } from './AnchoredDataDialog';
+import type { DialogBox } from './anchoredMotion';
+import { Btn, T } from './kit';
+import { motion } from './motion';
 import { useTheme } from './theme';
 
 export function DiaryReliability({ date, days, adaptive, curator = false, help, children }: {
@@ -20,7 +22,18 @@ export function DiaryReliability({ date, days, adaptive, curator = false, help, 
 }) {
   const L = useI18n();
   const t = useTheme();
-  const [open, setOpen] = useState(false);
+  const trigger = useRef<ElementRef<typeof View>>(null);
+  const launching = useRef(false);
+  const [dialog, setDialog] = useState<{ anchor: DialogBox | null; closing: boolean }>();
+  const measure = () => measureDialogAnchor(trigger.current);
+  const open = async () => {
+    if (dialog || launching.current) return;
+    launching.current = true;
+    try { setDialog({ anchor: await measure(), closing: false }); }
+    finally { launching.current = false; }
+  };
+  const close = () => setDialog(previous => previous && { ...previous, closing: true });
+  const expanded = !!dialog && !dialog.closing;
   const ru = L.lang === 'ru';
   const quality = adaptive?.quality;
   const history = dateRange(shiftDate(date, -27), date).map(day => ({ day, kind: diaryCoverage(days[day]).kind }));
@@ -43,8 +56,8 @@ export function DiaryReliability({ date, days, adaptive, curator = false, help, 
           backgroundColor: kind === 'core' ? t.green : kind === 'partial' ? t.amber : t.muted + '44',
         }} />)}
       </View>
-      <Pressable {...motion('action')} accessibilityRole="button" accessibilityLabel={helpLabel}
-        accessibilityState={{ expanded: open }} aria-expanded={open} onPress={() => setOpen(v => !v)}
+      <Pressable ref={trigger} {...motion('action')} accessibilityRole="button" accessibilityLabel={helpLabel}
+        accessibilityState={{ expanded }} aria-expanded={expanded} onPress={() => void open()}
         testID={curator ? 'curatorReliabilityInfo' : 'diaryQualityInfo'}
         style={({ pressed }) => ({
           position: 'absolute', top: 0, right: 0, bottom: 0, width: 44, alignItems: 'center',
@@ -55,8 +68,10 @@ export function DiaryReliability({ date, days, adaptive, curator = false, help, 
         </View>
       </Pressable>
     </View>
-    <MotionDisclosure open={open}>
-      <View testID={id + 'Details'} style={{ borderTopWidth: 1, borderColor: t.line, marginHorizontal: 10, paddingVertical: 8, gap: 6 }}>
+    {dialog ? <AnchoredDataDialog anchor={dialog.anchor} measureAnchor={measure} closing={dialog.closing}
+      requestClose={close} onClosed={() => setDialog(undefined)} testID={id + 'Dialog'}
+      header={<T bold size={17}>{title}</T>} dismissOnBackdrop>
+      <View testID={id + 'Details'} style={{ gap: 6 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: 6 }}>
           <T bold size={16} color={quality?.tier === 'high' || quality?.tier === 'good' ? t.green : quality ? t.amber : t.muted}>{qualityLabel(L, quality)}</T>
           <T size={13} muted>{daysLabel}</T>
@@ -68,6 +83,7 @@ export function DiaryReliability({ date, days, adaptive, curator = false, help, 
         {children}
         {help}
       </View>
-    </MotionDisclosure>
+      <Btn title={ru ? 'Закрыть' : 'Close'} small onPress={close} testID={id + 'Close'} />
+    </AnchoredDataDialog> : null}
   </View>;
 }

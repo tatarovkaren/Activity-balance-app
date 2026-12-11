@@ -1,10 +1,11 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, View, type GestureResponderEvent } from 'react-native';
 import { SvgXml } from 'react-native-svg';
+import { brandedChartSvg, CHART_EXPORT_H, CHART_EXPORT_W } from './chartExport';
 import { chartSvg, fmtValue, nearestDate, valuesAt, type ChartSpec } from './chartsvg';
 import { Btn, Row, T } from './kit';
 import { downloadBlob, printSvg, svgToPng } from './files';
-import { LIGHT, useTextScale, useTheme } from './theme';
+import { useTextScale, useTheme } from './theme';
 import { useI18n } from '../i18n';
 import type { ISODate } from '../core/dates';
 
@@ -49,7 +50,12 @@ export function Chart({
   // день под указателем мог выпасть из периода после смены масштаба
   const cur = cursor && cursor >= spec.from && cursor <= spec.to ? cursor : null;
   const xml = w ? chartSvg({ ...full, width: w, height, fontScale: k, cursor: cur ?? undefined }, t) : '';
-  const exportSpec = () => chartSvg({ ...full, width: 720, height: 300 }, LIGHT);
+  const exportTitle = spec.title || (lang === 'ru' ? 'График' : 'Chart');
+  const exportSpec = () => brandedChartSvg({
+    ...full, yUnit: full.yUnit ?? unit,
+  }, t, {
+    brand: tx.app.name, title: exportTitle, period: f.dmy(spec.from) + ' – ' + f.dmy(spec.to),
+  });
 
   // Ползунок: касание или нажатие мышью ставит линию, движение пальца её ведёт.
   // Горизонтальное движение остаётся у графика, вертикальное прокручивает страницу (touch-action: pan-y).
@@ -76,7 +82,7 @@ export function Chart({
     if (!exportName) return;
     setExportFailed(false);
     try {
-      const b = await svgToPng(exportSpec(), 720, 300);
+      const b = await svgToPng(exportSpec(), CHART_EXPORT_W, CHART_EXPORT_H);
       if (b) downloadBlob(exportName + '.png', b);
       else setExportFailed(true);
     } catch {
@@ -166,10 +172,10 @@ export function Chart({
       {compact && cur && !inlineCursor ? caption : null}
       {exportName && Platform.OS === 'web' ? (
         <Row style={{ marginTop: 6, flexWrap: 'nowrap' }}>
-          {compact ? <Btn small title="PDF" onPress={() => printSvg(spec.title || exportName, exportSpec())}
+          {compact ? <Btn small title="PDF" onPress={() => printSvg(exportTitle, exportSpec())}
             testID="chartExportPdf" /> : null}
           <Btn small title="PNG" onPress={toPng} testID={compact ? 'chartExportPng' : undefined} />
-          {!compact ? <Btn small title="PDF" onPress={() => printSvg(spec.title || exportName, exportSpec())} /> : null}
+          {!compact ? <Btn small title="PDF" onPress={() => printSvg(exportTitle, exportSpec())} /> : null}
         </Row>
       ) : null}
       {exportFailed ? <T color={t.red}>{tx.charts.compact.exportFailed}</T> : null}

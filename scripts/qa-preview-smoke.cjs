@@ -297,14 +297,26 @@ async function main() {
             await id('foodDialogCancel').click();
             await id('dayFoodDialog').waitFor({state:'hidden'});
           }
+          await id('diaryQualityInfo').scrollIntoViewIfNeeded();
+          const originalScroll=await page.evaluate(()=>scrollY);
+          const originalCard=await id('diaryReliabilityCompact').boundingBox();
           await id('diaryQualityInfo').click();
+          await id('diaryReliabilityDialog').waitFor();
           await id('diaryReliabilityDetails').waitFor();
+          assert.equal((await id('diaryReliabilityCompact').boundingBox()).height,originalCard.height,'modal resized reliability card');
+          assert.equal(await page.evaluate(()=>scrollY),originalScroll,'reliability overlay scrolled the page');
           await id('diaryCoverage').waitFor();
           const target=await id('diaryTarget').innerText();
           if(mode===0) firstTarget=target;
           else assert.equal(target,firstTarget,'mode switch changed calorie target');
           const bounds=await id('diaryProgress').boundingBox();
           assert(bounds && bounds.x>=-2 && bounds.x+bounds.width<=width+2,'summary horizontally clipped');
+          if(viewport.id==='phone') {
+            if(mode===0) await page.mouse.click(3,3); // outside the centered sheet
+            else await page.keyboard.press('Escape');
+          } else await id('diaryReliabilityClose').click();
+          await id('diaryReliabilityDialog').waitFor({state:'hidden'});
+          assert.equal(await page.evaluate(()=>scrollY),originalScroll,'closing the overlay jumped the page');
           await id('openCalendar').click();
           await id('calCoverageLegend').waitFor();
           await id('calClose').click();
@@ -316,7 +328,10 @@ async function main() {
             const other=viewport.id==='passport-folded'?{width:760,height:620}:{width:440,height:620};
             await page.setViewportSize(other);
             await id('diaryProgress').waitFor();
+            await id('diaryQualityInfo').click();
             assert.equal(await id('diaryTarget').innerText(),target,'fold resize changed calorie target');
+            await id('diaryReliabilityClose').click();
+            await id('diaryReliabilityDialog').waitFor({state:'hidden'});
             assert.equal(await id(dateId).innerText(),selectedDate,'fold resize changed selected day');
             const resized=await id('diaryProgress').boundingBox();
             assert(resized && resized.x>=-2 && resized.x+resized.width<=other.width+2,'fold resize clipped diary summary');
@@ -324,10 +339,11 @@ async function main() {
             await id('calCoverageLegend').waitFor();
             await id('calClose').click();
             await page.setViewportSize({width,height});
+            await id('diaryQualityInfo').click();
             assert.equal(await id('diaryTarget').innerText(),target,'return resize changed calorie target');
+            await id('diaryReliabilityClose').click();
+            await id('diaryReliabilityDialog').waitFor({state:'hidden'});
           }
-          await id('diaryQualityInfo').click();
-          await id('diaryReliabilityDetails').waitFor({state:'hidden'});
           if(viewport.id==='phone') {
             assert.equal(await id('coachReplyPanel').count(),0,'duplicate bottom reply panel');
             await id('coachReplyBanner').click();
@@ -365,6 +381,34 @@ async function main() {
           }
           await id('tab-charts').click();
           await id('chartsPeriodSelect').waitFor();
+          if(viewport.id==='phone') {
+            const [download]=await Promise.all([page.waitForEvent('download'),id('chartExportPng').first().click()]);
+            const png=fs.readFileSync(await download.path());
+            assert.match(download.suggestedFilename(),/\.png$/);
+            assert.equal(png.readUInt32BE(16),1536);
+            assert.equal(png.readUInt32BE(20),820);
+            const rgb=await page.evaluate(async source=>{
+              const img=new Image(); img.src=source; await img.decode();
+              const ctx=document.createElement('canvas').getContext('2d');
+              ctx.drawImage(img,0,0);return Array.from(ctx.getImageData(1,1,1,1).data);
+            },'data:image/png;base64,'+png.toString('base64'));
+            assert.deepEqual(rgb,[8,11,16,255],'PNG lacks the opaque Activity Balance background');
+            const [print]=await Promise.all([page.waitForEvent('popup'),id('chartExportPdf').first().click()]);
+            try {
+              const sheet=print.locator('body > svg');
+              await sheet.waitFor();
+              assert.match(await sheet.textContent(),/Activity Balance/);
+              assert.match(await sheet.textContent(),lang==='ru'?/Вес и тренд/:/Weight and trend/i);
+              assert.equal(await sheet.locator('svg[aria-hidden="true"]').count(),1,'print export lost its logo');
+              const pdf=await print.pdf({printBackground:true,preferCSSPageSize:true});
+              assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
+              assert(pdf.length>3000,'print export produced a blank PDF');
+              if(process.env.AB_EXPORT_VERIFY_DIR) {
+                fs.writeFileSync(path.join(process.env.AB_EXPORT_VERIFY_DIR,`chart-${lang}-${mode}.png`),png);
+                fs.writeFileSync(path.join(process.env.AB_EXPORT_VERIFY_DIR,`chart-${lang}-${mode}.pdf`),pdf);
+              }
+            } finally { await print.close(); }
+          }
           await id('tab-profile').click();
           if (viewport.id==='phone') {
             if(!await id('openHelp').isVisible()) await id('profileSection-account').click();
@@ -473,9 +517,10 @@ async function main() {
           const compact=await id('curatorReliabilityCompact').boundingBox();
           assert(compact && compact.height>=44 && compact.height<=48,'curator reliability is not compact');
           await id('curatorReliabilityInfo').click();
+          await id('curatorReliabilityDialog').waitFor();
           await id('curatorReliabilityDetails').waitFor();
-          await id('curatorReliabilityInfo').click();
-          await id('curatorReliabilityDetails').waitFor({state:'hidden'});
+          await id('curatorReliabilityClose').click();
+          await id('curatorReliabilityDialog').waitFor({state:'hidden'});
           const plan=await id('curatorProgressPlan').innerText();
           assert(!/заполните профиль|fill (in|out) your profile/i.test(plan),'coach progress blamed the owner profile');
         }
