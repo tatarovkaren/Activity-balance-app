@@ -62,7 +62,10 @@ function StartingGoalCard({ goal, onGoalChange, plan }: OnboardingGoalCardProps)
     <T muted size={12}>{C.choose}</T><Gap h={8} />
     <Seg<GoalMode> fit testID="onboardingGoalChoice" value={goal} onChange={onGoalChange}
       options={GOAL_MODES.map(mode => ({ v: mode, label: C.goal[mode] }))} />
-    {targets && goal ? <><Divider /><T muted size={12}>{C.why[goal]}</T><T bold size={14}>{C.planTitle}</T>
+    {goal === 'deficit' ? <><Divider />
+      <T muted size={12} testID="onboardingDeficitPace">{C.deficitPace(pctText(L, DEFAULT_PACE_PCT.deficit))}</T>
+    </> : null}
+    {targets && goal ? <>{goal !== 'deficit' ? <Divider /> : null}<T muted size={12}>{C.why[goal]}</T><T bold size={14}>{C.planTitle}</T>
       <T bold size={20} testID="onboardingPlanCalories">{C.kcal(f.int(targets.kcal))}</T>
       <T size={13} testID="onboardingPlanMacros">{C.macros(f.int(targets.protein), f.int(targets.fat), f.int(targets.carbs))}</T>
       <Gap h={6} /><T muted size={12}>{C.expenditure(f.int(targets.E))}</T>
@@ -70,7 +73,7 @@ function StartingGoalCard({ goal, onGoalChange, plan }: OnboardingGoalCardProps)
       <T muted size={12}>{C.estimate}</T><T muted size={12}>{C.refine}</T>
       {targets.warnings.includes('floored') ? <Note color={t.amber}>{C.raisedToFloor}</Note> : null}
       {targets.warnings.includes('balanceConflict') ? <Note color={t.amber}>{C.balanceConflict}</Note> : null}
-      <Gap h={4} /><T muted size={12}>{C.profile}</T>
+      <Gap h={4} /><T muted size={12}>{C.profile(goal)}</T>
     </> : needsData ? <><Gap h={6} /><Note>{C.noPlan}</Note></> : error ? <><Gap h={6} /><Note color={t.amber}>{error}</Note></> : null}
   </Card>;
 }

@@ -118,7 +118,19 @@ async function main() {
           assert.equal(await id('onboardingPlanCalories').count(),0,'onboarding selected an implicit goal');
           await id('onbDone').evaluate(el=>el.click());
           assert.equal(await id('tab-day').count(),0,'onboarding finished without a confirmed goal');
-          await id('onboardingGoalChoice').getByRole('button').first().click();
+          const choices = id('onboardingGoalChoice').getByRole('button');
+          const deficitPace = id('onboardingDeficitPace');
+          assert.equal(await deficitPace.count(), 0, 'deficit note shown before goal choice');
+          if (viewport.id === 'phone') {
+            for (const option of [1, 2]) {
+              await choices.nth(option).click();
+              assert.equal(await deficitPace.count(), 0, 'deficit note leaked to another goal');
+            }
+          }
+          await choices.first().click();
+          await deficitPace.waitFor();
+          const paceText = await deficitPace.innerText();
+          assert.match(paceText, lang === 'ru' ? /0,5\s*% массы тела в неделю.*Профиле/ : /0\.5\s*% of body weight per week.*Profile/);
           const shownTarget = await id('onboardingPlanCalories').innerText();
           await id('onbDone').click();
           await id('diaryQualityInfo').click();
