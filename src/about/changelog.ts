@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.71.0',
+    ru: ['При первом входе обязательная анкета и понятная стартовая планка. Без аккаунта доступно только демо без сохранения.', 'Блок достоверности стал компактнее. Пояснения в приложении и ЧаВо обновлены.', 'Кабинет куратора показывает планку из отчёта или объясняет, каких данных не хватает.'],
+    en: ['First sign-in now requires a short form and explains the starting target. Without an account, only the demo is available and changes are not saved.', 'The data reliability card is more compact. In-app help and the FAQ have been updated.', 'The coach dashboard shows the target from the report or explains which data is missing.'],
+  },
+  {
     v: '0.70.5',
     ru: ['Переписка с куратором теперь в одном окне, с датой и временем отправки каждого сообщения.', 'Недельные подсказки учитывают движение к цели и реже повторяются.'],
     en: ['Coach conversations now use one dialog with a send timestamp on each message.', 'Weekly tips reflect progress toward the goal and repeat less often.'],
