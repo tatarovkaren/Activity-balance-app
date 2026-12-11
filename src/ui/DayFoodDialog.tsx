@@ -77,6 +77,7 @@ export function DayFoodDialog({ date, setDate, openFood, openPhoto, openFatSecre
     setClosing(true);
   };
   const importCsv = async () => {
+    if (session.mode === 'demo') return;
     if (isClosing.current || isImporting.current) return;
     isImporting.current = true;
     setImporting(true);
@@ -137,7 +138,7 @@ export function DayFoodDialog({ date, setDate, openFood, openPhoto, openFatSecre
           if (openFatSecret) close(openFatSecret);
           else setMessage({ text: session.mode === 'cloud' ? tx.fatsecretManual.unavailable : tx.fatsecretManual.errors.unauthorized, ok: false });
         }} testID="fatsecretToday" />
-        <Btn small style={importButtonStyle} title="FS CSV" accessibilityLabel={F.csvImport} onPress={importCsv} disabled={importing} testID="importCsv" />
+        <Btn small style={importButtonStyle} title="FS CSV" accessibilityLabel={F.csvImport} onPress={importCsv} disabled={importing || session.mode === 'demo'} testID="importCsv"  />
       </Row>
       {recent ? <>
         <Gap h={6} />

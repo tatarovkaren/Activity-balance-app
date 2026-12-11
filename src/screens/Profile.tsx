@@ -171,6 +171,7 @@ export function ProfileScreen({ openHand, openHelp, openWiki, openFatSecret }: {
   const set = (patch: Partial<Profile>) => setProfile(patch);
 
   const importWeights = async () => {
+    if (session.mode === 'demo') return;
     const f = await pickTextFile();
     if (!f) return;
     const r = parseWeightHistory(f.text);
@@ -182,6 +183,7 @@ export function ProfileScreen({ openHand, openHelp, openWiki, openFatSecret }: {
   const saveBackup = useBackupExport();
   const exportAll = () => setMsg({ text: P.backupDone(saveBackup()), ok: true });
   const importAll = async () => {
+    if (session.mode === 'demo') return;
     const f = await pickTextFile(['application/json', '*/*']);
     if (!f) return;
     // резервная копия прототипа «Ежедневный отчёт» — перенос истории без затирания
@@ -244,7 +246,7 @@ export function ProfileScreen({ openHand, openHelp, openWiki, openFatSecret }: {
         <Gap h={6} />
         <Fields>
           <NumField label={P.height} value={p.heightCm} onChange={(v) => v && set({ heightCm: v })} />
-          <NumField label={P.goal} value={p.goalWeightKg} onChange={(v) => set({ goalWeightKg: v })} digits={1} testID="goal" />
+          {!p.supervisedOnboarding ? <NumField label={P.goal} value={p.goalWeightKg} onChange={(v) => set({ goalWeightKg: v })} digits={1} testID="goal" /> : null}
           <NumField label={P.stepGoal} value={p.stepGoal} onChange={(v) => v && set({ stepGoal: Math.round(v) })} />
         </Fields>
         <Gap h={6} />
@@ -322,12 +324,12 @@ export function ProfileScreen({ openHand, openHelp, openWiki, openFatSecret }: {
         <T muted size={13}>{P.srcGarmin}</T>
         <Gap />
         <Row>
-          <Btn small title={P.importWeights} onPress={importWeights} testID="importWeights" />
+          <Btn small title={P.importWeights} onPress={importWeights} disabled={session.mode === 'demo'} testID="importWeights" />
         </Row>
         <Gap h={6} />
         <Row>
-          <Btn small title={P.export} onPress={exportAll} />
-          <Btn small title={P.importBackup} onPress={importAll} testID="importBackup" />
+          <Btn small title={P.export} onPress={exportAll} disabled={session.mode === 'demo'} />
+          <Btn small title={P.importBackup} onPress={importAll} disabled={session.mode === 'demo'} testID="importBackup" />
         </Row>
         <Gap h={10} />
         <T size={13}>{P.backupReminder}</T>

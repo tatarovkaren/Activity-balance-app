@@ -25,6 +25,74 @@ async function main() {
       { id: 'passport-open', width: 760, height: 620 },
       { id: 'tablet', width: 1024, height: 900 },
     ];
+    const firstRun = await browser.newContext({locale:'ru-RU',timezoneId:'Europe/Moscow'});
+    try {
+      await firstRun.route('**/*', route => route.request().url().startsWith(origin+'/') ? route.continue() : route.abort());
+      const p = await firstRun.newPage();
+      const id = key => p.getByTestId(key);
+      await p.goto(origin);
+      await id('startDemo').waitFor();
+      const mockedDate = new Date();
+      const youthYear = mockedDate.getFullYear()-16;
+      for (const doc of ['terms','privacy','consent']) await id('consent-'+doc).click();
+      await id('startDemo').click();
+      await id('onbNext').waitFor();
+      await id('onbBirth').fill('0101'+(youthYear+1));
+      await id('onbSex').getByRole('button').first().click();
+      await id('onbNext').click();
+      assert((await id('onbErrors').innerText()).includes('16'));
+      assert.equal(await id('onbDone').count(),0,'underage visitor reached target calculation');
+      await id('onbBirth').fill('0101'+youthYear);
+      await id('onbNext').click();
+      assert((await id('onbErrors').innerText()).includes('взрослого'));
+      assert.equal(await id('onbSupervisedDone').count(),0,'supervised route skipped adult confirmation');
+      await id('onbGuardian').getByRole('button').first().click();
+      await id('onbNext').click();
+      await id('onbSupervisedDone').waitFor();
+      assert.equal(await id('onboardingGoalChoice').count(),0,'teen preview offered a weight goal');
+      await id('onbSupervisedDone').click();
+      await id('firstDiaryStep').waitFor();
+      await id('diaryQualityInfo').click();
+      assert((await id('diaryTarget').innerText()).includes('—'),'teen demo computed an automatic target');
+      const persisted = await p.evaluate(() => ({
+        mode:JSON.parse(localStorage.getItem('balans_session') || '{}').mode,
+        diary:localStorage.getItem('balans_data'),
+      }));
+      assert.notEqual(persisted.mode,'demo','demo session was written to disk');
+      assert.equal(persisted.diary,null,'demo diary was written to disk');
+      await p.reload();
+      await id('startDemo').waitFor();
+      assert.equal(await id('downloadLegacyDiary-recent').count(),0,'fresh demo exposed a real archive');
+      console.info('QA_ONBOARDING DEMO: under 16 blocked, 16–17 adult confirmation, no target or persistence');
+    } finally { await firstRun.close(); }
+
+    const legacyBrowser = await browser.newContext({locale:'ru-RU',timezoneId:'Europe/Moscow'});
+    try {
+      await legacyBrowser.route('**/*', route => route.request().url().startsWith(origin+'/') ? route.continue() : route.abort());
+      const p=await legacyBrowser.newPage(), id=k=>p.getByTestId(k);
+      const active = {profile:{name:'Synthetic earlier diary',onboarded:true},days:{'2025-12-31':{weight:76}},keep:{}};
+      const older = {profile:{name:'Synthetic backup'},days:{'2025-12-30':{weight:77}},keep:{}};
+      await p.addInitScript(({active,older})=>{
+        if(localStorage.getItem('qa_legacy_seeded')) return;
+        localStorage.setItem('qa_legacy_seeded','1');
+        localStorage.setItem('balans_session',JSON.stringify({mode:'local',userId:'local',role:'client'}));
+        localStorage.setItem('balans_data',JSON.stringify({...active,diaryCheckpoint:{scope:'local:local',pending:{days:[],profile:false}}}));
+        localStorage.setItem('balans_local_data',JSON.stringify(older));
+      },{active,older});
+      await p.goto(origin);
+      await id('downloadLegacyDiary-recent').waitFor();
+      assert.equal(await id('startLocal').count(),0,'legacy archive restores anonymous editing');
+      assert.equal(await id('tab-day').count(),0,'legacy session reopened anonymous editing');
+      const dl=await Promise.all([p.waitForEvent('download'),id('downloadLegacyDiary-recent').click()]);
+      const exported=JSON.parse(fs.readFileSync(await dl[0].path(),'utf8'));
+      assert.equal(exported.data.days['2025-12-31'].weight,76,'legacy backup dropped prior entries');
+      await p.reload();
+      await id('downloadLegacyDiary-recent').waitFor();
+      assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('balans_local_recovery'))),active);
+      assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('balans_local_data'))),older);
+      console.info('QA_ONBOARDING LEGACY: active local diary and past backup preserved separately with explicit export');
+    } finally { await legacyBrowser.close(); }
+
     for (const viewport of viewports) for (const lang of ['ru','en']) {
       const {width,height}=viewport;
       const context=await browser.newContext({viewport:{width,height},locale:lang==='ru'?'ru-RU':'en-GB',timezoneId:lang==='ru'?'Europe/Moscow':'Europe/London',colorScheme:lang==='ru'?'light':'dark'});
@@ -36,12 +104,26 @@ async function main() {
         const id=s=>page.getByTestId(s);
         await page.goto(origin);
         await id('startDemo').waitFor();
+        assert.equal(await id('startLocal').count(),0,'anonymous diary entry still exists');
         for(const consent of ['terms','privacy','consent']) await id('consent-'+consent).click();
         await id('startDemo').click();
         await page.locator('[data-testid=onbNext], [data-testid=tab-day]').first().waitFor();
         if(await id('onbNext').count()) {
           await id('onbNext').click();
+          await id('onbErrors').waitFor();
+          assert(!await id('onbDone').count(), 'anonymous/demo onboarding accepted an unconfirmed sex');
+          await id('onbSex').getByRole('button').first().click();
+          await id('onbNext').click();
+          await id('onboardingGoalChoice').waitFor();
+          assert.equal(await id('onboardingPlanCalories').count(),0,'onboarding selected an implicit goal');
+          await id('onbDone').evaluate(el=>el.click());
+          assert.equal(await id('tab-day').count(),0,'onboarding finished without a confirmed goal');
+          await id('onboardingGoalChoice').getByRole('button').first().click();
+          const shownTarget = await id('onboardingPlanCalories').innerText();
           await id('onbDone').click();
+          await id('diaryQualityInfo').click();
+          const diaryTarget = await id('diaryTarget').innerText();
+          assert(diaryTarget.includes(shownTarget), 'starting plan was not carried into the diary');
         }
         await id('tab-day').waitFor();
         await id('tab-profile').click();
@@ -58,7 +140,18 @@ async function main() {
           await id('uiMode').getByRole('button').nth(mode).click();
           await id('tab-day').click();
           await id('diaryProgress').waitFor();
-          await id('diaryCoverage').waitFor();
+          await id('diaryReliabilityCompact').waitFor();
+          assert.equal(await id('diaryTarget').count(),0,'collapsed reliability leaked the target row');
+          assert.equal(await id('diaryCoverage').count(),0,'collapsed reliability leaked the coverage row');
+          const header=await id('diaryReliabilityHeader').boundingBox();
+          const bar=await id('diaryReliabilityStrip').boundingBox();
+          const compact=await id('diaryReliabilityCompact').boundingBox();
+          const info=await id('diaryQualityInfo').boundingBox();
+          assert(header && bar && compact && info,'compact reliability parts missing');
+          assert(Math.abs(header.y+header.height-bar.y)<=1,'blank row between heading and coverage bar');
+          assert(compact.height<=48 && compact.height>=44,'reliability is not two compact rows');
+          assert(Math.abs(compact.x+compact.width-(info.x+info.width))<=1,'reliability i is not right-aligned');
+          assert.equal(await id('diaryReliabilityStrip').evaluate(el=>el.children.length),28,'lost 28-day history segments');
           // Exactly one food entry in the two current diary modes; all input methods share its dialog.
           assert.equal(await id('addFood').count(),0,'duplicate top food entry');
           assert.equal(await id('dayManualEntry').count(),0,'duplicate inline manual nutrition editor');
@@ -75,11 +168,12 @@ async function main() {
             await id('foodDialogCancel').click();
             await id('dayFoodDialog').waitFor({state:'hidden'});
           }
+          await id('diaryQualityInfo').click();
+          await id('diaryReliabilityDetails').waitFor();
+          await id('diaryCoverage').waitFor();
           const target=await id('diaryTarget').innerText();
           if(mode===0) firstTarget=target;
           else assert.equal(target,firstTarget,'mode switch changed calorie target');
-          await id('diaryQualityInfo').click();
-          await id('diaryReliability').waitFor();
           const bounds=await id('diaryProgress').boundingBox();
           assert(bounds && bounds.x>=-2 && bounds.x+bounds.width<=width+2,'summary horizontally clipped');
           await id('openCalendar').click();
@@ -103,6 +197,8 @@ async function main() {
             await page.setViewportSize({width,height});
             assert.equal(await id('diaryTarget').innerText(),target,'return resize changed calorie target');
           }
+          await id('diaryQualityInfo').click();
+          await id('diaryReliabilityDetails').waitFor({state:'hidden'});
           if(viewport.id==='phone') {
             assert.equal(await id('coachReplyPanel').count(),0,'duplicate bottom reply panel');
             await id('coachReplyBanner').click();
@@ -129,9 +225,27 @@ async function main() {
           }
           await id('tab-fact').click();
           await id('factDate').waitFor();
+          if (viewport.id==='phone' || viewport.id==='narrow-fold') {
+            await id('factForecastInfo').click();
+            const forecast = await id('factForecastExplanation').innerText();
+            assert(forecast.includes(lang==='ru'?'темп действующей планки':'pace from your active target'));
+            assert(!forecast.includes('50'), 'forecast confuses date with expenditure smoothing');
+            await id('factForecastInfo').click();
+            await id('factEstimateInfo').click();
+            await page.getByText(lang==='ru'?/ограничено 50 ккал/:/at most 50 kcal/).waitFor();
+          }
           await id('tab-charts').click();
           await id('chartsPeriodSelect').waitFor();
           await id('tab-profile').click();
+          if (viewport.id==='phone') {
+            if(!await id('openHelp').isVisible()) await id('profileSection-account').click();
+            await id('openHelp').click();
+            await page.getByText(lang==='ru'?'Когда появляются недельные подсказки?':'When do weekly tips appear?', {exact:true}).click();
+            await page.getByText(lang==='ru'?/откладывает ту же подсказку на 28 дней/:/hides the same tip for the same goal for 28 days/).waitFor();
+            await id('faq-11').click();
+            await page.getByText(lang==='ru'?/прочитанные остаются доступны/:/read threads remain available/).waitFor();
+            await id('helpBack').click();
+          }
           console.info('QA153_BROWSER '+JSON.stringify({device:viewport.id,width,height,lang,mode:mode===0?'Light':'Advanced',target}));
         }
         // Reproduce manual acceptance: typing is a draft, completed input adopts
@@ -155,6 +269,7 @@ async function main() {
           await id('goalRecalc').click();
           await id('goalRecalc').click();
           assert.equal(await count(),start+1,'unchanged recalc duplicated saved plan');
+          assert.equal(await id('goalRecalcResult').innerText(),lang==='ru'?'Пересчёт выполнен, планка не изменилась':'Recalculated; the target is unchanged');
           await kcal.fill('2600');
           await kcal.press('Tab');
           await page.waitForFunction(n=>Number(document.querySelector('[data-testid="planHistoryToggle"]')?.textContent?.match(/\((\d+)\)/)?.[1])===n,start+2);
@@ -221,6 +336,18 @@ async function main() {
         await id('curatorClientCharts').waitFor();
         await id('curatorReportSummary').waitFor();
         await id('curatorNutritionTable').waitFor();
+        if(viewport.width===1280) {
+          await id('curatorReliabilityCompact').waitFor();
+          assert.equal(await id('curatorReliabilityDetails').count(),0,'curator reliability starts expanded');
+          const compact=await id('curatorReliabilityCompact').boundingBox();
+          assert(compact && compact.height>=44 && compact.height<=48,'curator reliability is not compact');
+          await id('curatorReliabilityInfo').click();
+          await id('curatorReliabilityDetails').waitFor();
+          await id('curatorReliabilityInfo').click();
+          await id('curatorReliabilityDetails').waitFor({state:'hidden'});
+          const plan=await id('curatorProgressPlan').innerText();
+          assert(!/заполните профиль|fill (in|out) your profile/i.test(plan),'coach progress blamed the owner profile');
+        }
         await id('curatorCommentInput').waitFor();
         const reportDate=await id('curatorActiveReportDate').innerText();
         const sidebar=await id('curatorDashboard').boundingBox();

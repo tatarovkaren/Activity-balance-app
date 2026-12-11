@@ -50,10 +50,12 @@ export function PhotoScreen({ sel, meal: mealProp, onBack, backLabel }: { sel: I
   const { tx, f } = L;
   const Ph = tx.photo;
   const { int, dm } = f;
-  const { data, plan, addMeal, logPhoto, setConsent } = useStore();
-  const [providerId, setProviderId] = useState(HTTP ? 'http' : 'demo');
+  const { data, plan, session, addMeal, logPhoto, setConsent } = useStore();
+  const demo = session.mode === 'demo';
+  const options = demo ? [demoProvider] : providers();
+  const [providerId, setProviderId] = useState(!demo && HTTP ? 'http' : 'demo');
   const [meal, setMeal] = useState<MealSlot>(mealProp || mealByTime());
-  const provider = providers().find((p) => p.id === providerId) || manualProvider;
+  const provider = options.find((p) => p.id === providerId) || manualProvider;
   const [top, setTop] = useState<string>();
   const [side, setSide] = useState<string>();
   const [note, setNote] = useState('');
@@ -91,7 +93,7 @@ export function PhotoScreen({ sel, meal: mealProp, onBack, backLabel }: { sel: I
 
   const estimate = async () => {
     const includeWeightEstimate = provider.automatic;
-    if (busy || (provider.automatic && !top)) return;
+    if (busy || (provider.automatic && !top && !demo)) return;
     if (provider.id === 'http' && !data.consent.photoAI) return;
     setBusy(true);
     setErr('');
@@ -143,18 +145,18 @@ export function PhotoScreen({ sel, meal: mealProp, onBack, backLabel }: { sel: I
           <Card title={Ph.mealFor(dm(sel))} accent={t.amber}>
             <Seg<MealSlot> value={meal} onChange={setMeal} options={MEAL_SLOTS.map((m) => ({ v: m, label: tx.meals[m] }))} testID="mealSlot" />
           </Card>
-          <Card title={Ph.twoShots} accent={t.amber}>
-            <T muted size={13}>{Ph.twoShotsHint}</T>
+          <Card title={demo ? Ph.providers.demo : Ph.twoShots} accent={t.amber}>
+            {!demo ? <T muted size={13}>{Ph.twoShotsHint}</T> : null}
             <Gap />
-            <Row gap={10} style={{ alignItems: 'flex-start' }}>
+            {!demo ? <><Row gap={10} style={{ alignItems: 'flex-start' }}>
               <Slot label={Ph.top} uri={top} onCamera={() => pick('top', true)} onGallery={() => pick('top', false)} onClear={() => setTop(undefined)} />
               <Slot label={Ph.side} uri={side} onCamera={() => pick('side', true)} onGallery={() => pick('side', false)} onClear={() => setSide(undefined)} />
             </Row>
             <Gap />
-            <TextField value={note} onChange={setNote} placeholder={Ph.notePlaceholder} />
+            <TextField value={note} onChange={setNote} placeholder={Ph.notePlaceholder} /></> : null}
             <Gap />
-            <T muted size={12}>{Ph.howToCount}</T>
-            <Seg value={providerId} onChange={setProviderId} options={providers().map((p) => ({ v: p.id, label: Ph.providers[p.id] || p.id }))} testID="provider" />
+            {!demo ? <T muted size={12}>{Ph.howToCount}</T> : null}
+            <Seg value={providerId} onChange={setProviderId} options={options.map((p) => ({ v: p.id, label: Ph.providers[p.id] || p.id }))} testID="provider" />
             <Gap h={6} />
             <T muted size={12}>
               {provider.id === 'http' ? Ph.quota(quota.used, quota.limit, quota.fairUse) : provider.id === 'demo' ? Ph.demoHint : Ph.manualHint}
@@ -168,8 +170,8 @@ export function PhotoScreen({ sel, meal: mealProp, onBack, backLabel }: { sel: I
             {err ? <Note color={t.red}>{err}</Note> : null}
             <Gap />
             <Btn kind="solid" title={busy ? Ph.busy : provider.automatic ? Ph.estimate : Ph.toPortions} onPress={estimate}
-              disabled={busy || (provider.automatic && !top) || (provider.id === 'http' && !data.consent.photoAI)} testID="estimate" />
-            {provider.automatic && !top ? <T muted size={12}>{Ph.needTop}</T> : null}
+              disabled={busy || (provider.automatic && !top && !demo) || (provider.id === 'http' && !data.consent.photoAI)} testID="estimate" />
+            {provider.automatic && !top && !demo ? <T muted size={12}>{Ph.needTop}</T> : null}
           </Card>
         </>
       ) : null}

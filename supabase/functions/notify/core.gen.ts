@@ -140,6 +140,12 @@ export interface Profile {
   layoutMode?: LayoutMode;
   /** Анкета первого входа пройдена (пол, дата рождения, рост, вес). Нет — показываем анкету. */
   onboarded?: boolean;
+  /** Verified anthropometrics checkpoint; the selected date owns the starting weight. */
+  onboardingWeightDate?: ISODate;
+  /** Supervised 16–17 preview is diary-only; no automated energy target. */
+  supervisedOnboarding?: boolean;
+  /** Used to show the first-day next action, not to infer completion. */
+  onboardingCompletedAt?: ISODate;
   /** Напоминать на «Дне», если резервной копии не было 7 дней. Нет поля — да. */
   backupReminder?: boolean;
   /** Уведомления: что и во сколько присылать (пуши, Telegram). Нет поля — по умолчанию (core/notify.ts). */

@@ -37,7 +37,7 @@ export const basicModeNoticeKey = (scope: string) => 'basic_mode_notice_' + scop
 
 export async function clearAll(): Promise<void> {
   try {
-    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(PREFIX) && !k.startsWith(PREFIX + cloudDraftKey('')) && !k.startsWith(PREFIX + basicModeNoticeKey('')) && k !== PREFIX + 'local_data');
+    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(PREFIX) && !k.startsWith(PREFIX + cloudDraftKey('')) && !k.startsWith(PREFIX + basicModeNoticeKey('')) && k !== PREFIX + 'local_data' && k !== PREFIX + 'local_recovery');
     await AsyncStorage.multiRemove(keys);
   } catch {
     /* ignore */
