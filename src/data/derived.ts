@@ -15,13 +15,14 @@ export interface Derived {
 
 export function computeDerived(profile: Profile, days: DayMap, keep: KeepMap, sel: ISODate): Derived {
   const ctx = { profile, days };
-  const model = makeDayModel(ctx);
+  const supervised = profile.supervisedOnboarding === true;
+  const model = supervised ? () => null : makeDayModel(ctx);
   const e = days[sel] || {};
   return {
     model,
     today: model(e, sel),
     week: windowStats(days, sel, 7, (x, d) => model(x, d)),
-    adaptive: adaptiveTDEE(sel, ctx, keep),
+    adaptive: supervised ? null : adaptiveTDEE(sel, ctx, keep),
     pace: new PaceIndex(days).paceBefore(sel),
     weight: weightNear(days, sel),
   };

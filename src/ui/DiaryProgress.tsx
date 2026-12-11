@@ -28,7 +28,7 @@ export function DiaryProgress({ date, days, entry, adaptive, plan }: {date: ISOD
   return <View testID="diaryProgress">
     {firstDay ? <View testID="firstDiaryStep" style={{ gap: 4, marginBottom: 10 }}>
       <T bold size={14} color={t.blue}>{intro.firstTitle}</T>
-      <T size={13}>{!c.calories ? intro.firstFood : !c.steps ? intro.firstSteps : intro.firstDone}</T>
+      <T size={13}>{!c.calories ? intro.firstFood : !c.steps ? intro.firstSteps : profile.supervisedOnboarding ? intro.teenFirstDone : intro.firstDone}</T>
     </View> : null}
     <DiaryReliability date={date} days={days} adaptive={adaptive} help={<>
     <T size={12}>{ru ? 'Заполненность показывает наличие основных полей, а не соблюдение цели или полноту фактического рациона. БЖУ и замеры не обязательны для этого счётчика.' : 'Coverage counts recorded core fields, not goal adherence or all food consumed. Macros and body measurements are not required for this count.'}</T>

@@ -36,6 +36,7 @@ export const onboardingFlow = {
     firstTitle: 'Первые записи',
     firstFood: 'Стартовый вес уже внесён. Откройте «Еда» или «Добавить еду», чтобы записать первый приём пищи.',
     firstSteps: 'Питание внесено. Теперь добавьте шаги в «Активности» или в карточке шагов.',
+    teenFirstDone: 'Вес, питание и шаги внесены. Можно продолжать вести дневник вместе со взрослым.',
     firstDone: 'Вес, питание и шаги внесены. Продолжайте вести дневник: по мере накопления надёжных записей оценка расхода уточнится.',
   },
   en: {
@@ -75,6 +76,7 @@ export const onboardingFlow = {
     firstTitle: 'Your first entries',
     firstFood: 'Your starting weight is logged. Open Food or Add food to record your first meal.',
     firstSteps: 'Food is logged. Now add steps under Activity or in the Steps card.',
+    teenFirstDone: 'Weight, food and steps are logged. Keep using the diary together with an adult.',
     firstDone: 'Weight, food and steps are logged. Keep it up: the expenditure estimate improves as you add reliable records.',
   },
 } as const;
