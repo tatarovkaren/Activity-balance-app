@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.73.0',
+    ru: ['На вкладке «Расход» можно отдельно вернуть вес и питание в расчёт, не меняя записи дневника.', 'На графике веса виден диапазон прогноза, если данных достаточно для его расчёта.', 'Для цели «Поддержание» можно задать свой коридор веса. Цель и калорийная планка сами не меняются.'],
+    en: ['In Expenditure, include weight and nutrition in calculations separately without editing diary entries.', 'The weight chart shows the forecast range when the data supports one.', 'Set your own weight range for maintenance. Your goal and calorie target do not change automatically.'],
+  },
+  {
     v: '0.72.0',
     ru: ['При цели «Набор» на вкладке «День» появилась динамика веса и расчётного состава тела. В Advanced и кабинете куратора доступны график и подробности.', 'При недостатке замеров вывод о составе не показывается. Калорийная планка не меняется.'],
     en: ['With a weight gain goal, Day now shows weight and estimated body composition trends. Advanced and the coach dashboard add a chart and details.', 'Composition estimates are hidden when measurements are insufficient. Calorie targets are unchanged.'],
