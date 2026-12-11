@@ -28,6 +28,8 @@ export function DiaryReliability({ date, days, adaptive, curator = false, help, 
   const title = ru ? 'Достоверность данных' : 'Data reliability';
   return <InfoCard title={title} label={title} infoID={curator ? 'curatorReliabilityInfo' : 'diaryQualityInfo'} help={<>
     <T size={12}>{ru ? 'Зелёный — записаны вес, шаги и калории. Янтарный — часть полей заполнена. Серый — нет записей по этим показателям.' : 'Green: weight, steps and calories logged. Amber: some fields logged. Grey: no records for these metrics.'}</T>
+    <T size={12}>{ru ? 'Это наличие записей, не выполнение цели и не подтверждение полного рациона. Калории с отметкой «Неполный дневник» не засчитываются.'
+      : 'This counts recorded fields, not goal adherence or everything you ate. Calories marked as incomplete do not count.'}</T>
     {curator ? <T size={12}>{ru ? 'Оценка по данным, доступным куратору.' : 'Based on data shared with the coach.'}</T> : null}
     {adaptive ? <T muted size={12}>{reliabilityDetails(L, adaptive)}</T> : null}
     {help}
