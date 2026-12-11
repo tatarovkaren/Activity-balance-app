@@ -302,6 +302,8 @@ async function main() {
             await page.getByText(lang==='ru'?/откладывает ту же подсказку на 28 дней/:/hides the same tip for the same goal for 28 days/).waitFor();
             await id('faq-11').click();
             await page.getByText(lang==='ru'?/прочитанные остаются доступны/:/read threads remain available/).waitFor();
+            await page.getByText(lang==='ru'?'Можно ли по динамике набора узнать, сколько мышц прибавилось?':'Can weight gain trends show how much muscle I gained?',{exact:true}).click();
+            await page.getByText(lang==='ru'?/Безжировая масса включает воду и другие ткани/:/Fat-free mass includes water and other tissues/).waitFor();
             await id('helpBack').click();
           }
           console.info('QA153_BROWSER '+JSON.stringify({device:viewport.id,width,height,lang,mode:mode===0?'Light':'Advanced',target}));
