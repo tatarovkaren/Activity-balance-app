@@ -41,6 +41,7 @@ import { errorText, useI18n, type I18n } from '../i18n';
 import { CalendarIcon, DatePicker } from '../ui/DatePicker';
 import { MotionDisclosure, MotionScreen, motion } from '../ui/motion';
 import { DisclosureTrigger, InfoDisclosure } from '../ui/DayDisclosure';
+import { GainDynamics } from '../ui/GainDynamics';
 import { DiaryCharts } from './Charts';
 import { CuratorAdvice } from './Advice';
 import { MessageSentTime } from '../ui/MessageSentTime';
@@ -707,6 +708,7 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
                   {c.r?.E != null ? <T muted size={12}>{C.cols[3]}: {f.int(c.r.E)} {tx.common.kcal}{c.r.alpha === 0 ? C.formula : ''}</T> : null}
                   {c.r?.exclList.length ? <T muted size={12}>{C.excluded(c.r.exclList.map(x => `${f.dm(x.d)} ${reasonText(L, x.why)}${x.auto ? C.autoMark : ''}`).join(', '))}</T> : null}
                 </InfoDisclosure>
+                <GainDynamics anchor={today} profile={c.profile} days={c.days} details scope="curator" />
                 <DiaryCharts sel={today} profile={c.profile} days={c.days} keep={NO_OVERRIDES} advanced compact />
               </View>
             ) : null}

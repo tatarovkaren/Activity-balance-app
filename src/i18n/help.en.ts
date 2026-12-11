@@ -272,6 +272,10 @@ export const helpEn = {
       "a": "A trend date may be absent if the pace cannot be estimated reliably or weight is not moving toward the goal. With medium reliability and a consistent direction, the app shows a range. It is a guide only if the pace continues."
     },
     {
+      "q": "Can weight gain trends show how much muscle I gained?",
+      "a": "No. With a weight gain goal, Day compares weight and circumferences across two windows in both modes. With paired measurements, the app estimates changes in fat and fat-free mass; Advanced shows the details and chart. Fat-free mass includes water and other tissues. The app skips the composition estimate when measurements are sparse or vary too much. It does not change your calorie target."
+    },
+    {
       "q": "Is this medical advice?",
       "a": "No. The app tracks entries and calculates estimates. Its numbers do not replace advice from a clinician."
     }

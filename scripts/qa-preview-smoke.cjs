@@ -54,6 +54,7 @@ async function main() {
       await id('firstDiaryStep').waitFor();
       await id('diaryQualityInfo').click();
       assert((await id('diaryTarget').innerText()).includes('—'),'teen demo computed an automatic target');
+      assert.equal(await id('gainDynamics').count(),0,'teen demo received gain analysis');
       const persisted = await p.evaluate(() => ({
         mode:JSON.parse(localStorage.getItem('balans_session') || '{}').mode,
         diary:localStorage.getItem('balans_data'),
@@ -65,6 +66,35 @@ async function main() {
       assert.equal(await id('downloadLegacyDiary-recent').count(),0,'fresh demo exposed a real archive');
       console.info('QA_ONBOARDING DEMO: under 16 blocked, 16–17 adult confirmation, no target or persistence');
     } finally { await firstRun.close(); }
+
+    for (const lang of ['ru','en']) {
+      const c=await browser.newContext({viewport:{width:277,height:700},locale:lang==='ru'?'ru-RU':'en-GB'});
+      try {
+        await c.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
+        const p=await c.newPage(), id=k=>p.getByTestId(k);
+        await p.goto(origin);
+        await id('startDemo').waitFor();
+        for (const consent of ['terms','privacy','consent']) await id('consent-'+consent).click();
+        await id('startDemo').click();
+        await id('onbSex').getByRole('button').first().click();
+        await id('onbNext').click();
+        await id('onboardingGoalChoice').getByRole('button').nth(2).click();
+        await id('onbDone').click();
+        for (const mode of [0,1]) {
+          await id('tab-profile').click();
+          if (!await id('uiMode').isVisible()) await id('profileSection-appearance').click();
+          await id('uiMode').getByRole('button').nth(mode).click();
+          await id('tab-day').click();
+          await id('gainDynamics').waitFor();
+          assert.match(await id('diaryGainComposition').innerText(),lang==='ru'?/пока мало дней/:/Not enough days/);
+          assert.equal(await id('diaryGainDetails').count(),mode);
+          await id('diaryGainInfo').click();
+          await p.getByText(lang==='ru'?/это не показатель прироста мышц/:/not a measure of muscle gain/).waitFor();
+          assert(await id('gainDynamics').evaluate(e=>e.getBoundingClientRect().right<=innerWidth+1));
+        }
+        console.info('QA_GAIN diary '+lang+' / Light + Advanced: no fabricated composition, responsive inline help');
+      } finally { await c.close(); }
+    }
 
     const legacyBrowser = await browser.newContext({locale:'ru-RU',timezoneId:'Europe/Moscow'});
     try {
@@ -272,6 +302,8 @@ async function main() {
             await page.getByText(lang==='ru'?/откладывает ту же подсказку на 28 дней/:/hides the same tip for the same goal for 28 days/).waitFor();
             await id('faq-11').click();
             await page.getByText(lang==='ru'?/прочитанные остаются доступны/:/read threads remain available/).waitFor();
+            await page.getByText(lang==='ru'?'Можно ли по динамике набора узнать, сколько мышц прибавилось?':'Can weight gain trends show how much muscle I gained?',{exact:true}).click();
+            await page.getByText(lang==='ru'?/Безжировая масса включает воду и другие ткани/:/Fat-free mass includes water and other tissues/).waitFor();
             await id('helpBack').click();
           }
           console.info('QA153_BROWSER '+JSON.stringify({device:viewport.id,width,height,lang,mode:mode===0?'Light':'Advanced',target}));
@@ -416,6 +448,14 @@ async function main() {
         assert.equal((await right.evaluate(metrics)).top,beforeRight.top,'list scroll moved report');
         assert.equal((await id('shellScroll').evaluate(metrics)).top,shellBefore.top,'list scroll moved shell');
         assert.equal(await id('curatorActiveReportDate').innerText(),reportDate,'list scroll changed selection');
+        if(viewport.width===1280) {
+          await id('curatorOpenClient-c6').click();
+          if (!await id('curatorClientCharts').isVisible()) await id('curatorChartsToggle').click();
+          await id('curatorGainDetails').waitFor();
+          assert.match(await id('curatorGainDetails').innerText(),lang==='ru'?/Жировая масса:\s*≈/:/Fat mass:\s*≈/);
+          await id('curatorGainDetails').locator('svg').first().waitFor();
+          await id('curatorDashboard').evaluate(el=>{el.scrollTop=el.scrollHeight;});
+        }
         const last=page.locator('[data-testid^="curatorOpenClient-"]').last();
         await last.scrollIntoViewIfNeeded();
         const beforeSelect=(await left.evaluate(metrics)).top;

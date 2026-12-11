@@ -8,12 +8,13 @@ import type { DayEntry, DayMap } from '../core/types';
 import { useI18n } from '../i18n';
 import { onboardingFlow } from '../i18n/onboardingFlow';
 import { DiaryFollowUp } from './DiaryFollowUp';
+import { GainDynamics } from './GainDynamics';
 import { DiaryReliability } from './DiaryReliability';
 import { T } from './kit';
 import { useTheme } from './theme';
 
 /** Shared summary for both diary modes; weekly advice is rendered only by AdviceCard. */
-export function DiaryProgress({ date, days, entry, adaptive, plan }: {date: ISODate; days: DayMap; entry?: DayEntry; adaptive: AdaptiveResult | null; plan: DayPlan}) {
+export function DiaryProgress({ date, days, entry, adaptive, plan, gainDetails = false }: {date: ISODate; days: DayMap; entry?: DayEntry; adaptive: AdaptiveResult | null; plan: DayPlan; gainDetails?: boolean}) {
   const L = useI18n();
   const {data:{profile}}=useStore();
   const t = useTheme();
@@ -45,5 +46,6 @@ export function DiaryProgress({ date, days, entry, adaptive, plan }: {date: ISOD
     {risks.length ? <T size={12} color={t.amber} testID="savedPlanReview">{ru ? 'По доступным данным планка требует проверки. История не изменена; не усиливайте ограничения.' : 'Available evidence calls for a target review. History is unchanged; do not intensify restriction.'}</T> : null}
     {tg?.warnings.includes('balanceConflict') ? <T size={12} color={t.amber}>{L.tx.target.warn.balanceConflict}</T> : null}
     {date === todayISO() ? <DiaryFollowUp date={date} adaptive={adaptive} /> : null}
+    <GainDynamics anchor={date} profile={profile} days={days} details={gainDetails} />
   </View>;
 }
