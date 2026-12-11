@@ -225,9 +225,27 @@ async function main() {
           }
           await id('tab-fact').click();
           await id('factDate').waitFor();
+          if (viewport.id==='phone' || viewport.id==='narrow-fold') {
+            await id('factForecastInfo').click();
+            const forecast = await id('factForecastExplanation').innerText();
+            assert(forecast.includes(lang==='ru'?'темп действующей планки':'pace from your active target'));
+            assert(!forecast.includes('50'), 'forecast confuses date with expenditure smoothing');
+            await id('factForecastInfo').click();
+            await id('factEstimateInfo').click();
+            await page.getByText(lang==='ru'?/ограничено 50 ккал/:/at most 50 kcal/).waitFor();
+          }
           await id('tab-charts').click();
           await id('chartsPeriodSelect').waitFor();
           await id('tab-profile').click();
+          if (viewport.id==='phone') {
+            if(!await id('openHelp').isVisible()) await id('profileSection-account').click();
+            await id('openHelp').click();
+            await page.getByText(lang==='ru'?'Когда появляются недельные подсказки?':'When do weekly tips appear?', {exact:true}).click();
+            await page.getByText(lang==='ru'?/откладывает ту же подсказку на 28 дней/:/hides the same tip for the same goal for 28 days/).waitFor();
+            await id('faq-11').click();
+            await page.getByText(lang==='ru'?/прочитанные остаются доступны/:/read threads remain available/).waitFor();
+            await id('helpBack').click();
+          }
           console.info('QA153_BROWSER '+JSON.stringify({device:viewport.id,width,height,lang,mode:mode===0?'Light':'Advanced',target}));
         }
         // Reproduce manual acceptance: typing is a draft, completed input adopts
@@ -251,6 +269,7 @@ async function main() {
           await id('goalRecalc').click();
           await id('goalRecalc').click();
           assert.equal(await count(),start+1,'unchanged recalc duplicated saved plan');
+          assert.equal(await id('goalRecalcResult').innerText(),lang==='ru'?'Пересчёт выполнен, планка не изменилась':'Recalculated; the target is unchanged');
           await kcal.fill('2600');
           await kcal.press('Tab');
           await page.waitForFunction(n=>Number(document.querySelector('[data-testid="planHistoryToggle"]')?.textContent?.match(/\((\d+)\)/)?.[1])===n,start+2);

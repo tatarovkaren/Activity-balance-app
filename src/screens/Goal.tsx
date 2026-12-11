@@ -93,7 +93,10 @@ function ProfileGoalCard() {
   // есть замер % жира — белок от сухой массы, нет — от общего веса
   const measured = lastBodyFat(days, today, profile.sex, profile.heightCm) != null;
   const [err, setErr] = useState('');
-  const [done, setDone] = useState(false);
+  const [recalcFrom, setRecalcFrom] = useState<string | null>(null);
+  const currentAmounts = plan.kind === 'ok'
+    ? [plan.targets.kcal, plan.targets.protein, plan.targets.fat, plan.targets.carbs].join(':')
+    : '';
   const [revisionLimit,setRevisionLimit]=useState(0);
   const revisions=useMemo(()=>mergePlanHistory(profile.planHistory).reverse(),[profile.planHistory]);
   const [dateText, setDateText] = useState(cur?.targetDate ? f.dateInput(cur.targetDate) : '');
@@ -106,7 +109,7 @@ function ProfileGoalCard() {
     const e = validateSetting(g);
     if (e) return setErr(settingErrorText(L, e));
     setErr('');
-    setDone(false);
+    setRecalcFrom(null);
     setGoal({ ...g, by: 'user' });
   };
 
@@ -268,12 +271,14 @@ function ProfileGoalCard() {
               small
               title={G.recalc}
               onPress={() => {
+                setRecalcFrom(currentAmounts);
                 recalcGoal();
-                setDone(true);
               }}
               testID="goalRecalc"
             />
-            {done ? <T muted size={12}>{G.recalcDone}</T> : null}
+            {recalcFrom !== null ? <T muted size={12} testID="goalRecalcResult">
+              {!currentAmounts ? G.recalcNoData : currentAmounts === recalcFrom ? G.recalcSame : G.recalcDone}
+            </T> : null}
           </Row>
         </>
       ) : null}

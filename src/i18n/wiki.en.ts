@@ -55,7 +55,7 @@ export const wikiEn = {
         'It shows that the "3,500 kcal rule" (a 500 kcal/day deficit always gives −0.45 kg a week) **overestimates** long-term weight loss; in the first weeks it is still close.',
       ],
       limits: 'A model, not an experiment; the online NIH Body Weight Planner is built on it.',
-      inApp: 'That is why the app estimates your real expenditure from the weight trend and recalculates the target weekly instead of keeping one number forever.',
+      inApp: 'Expenditure starts with a formula and is refined using nutrition and weight data. The automatic target can be updated in a new week if there is enough evidence. This is not the NIH simulator.',
     },
     rosenbaum2010: {
       summary: [
@@ -109,7 +109,7 @@ export const wikiEn = {
         'Neither genotype nor baseline insulin secretion **predicted** which diet would suit a person better.',
       ],
       limits: 'Free-living conditions: intake was assessed by recalls, and individual results varied widely.',
-      inApp: 'That is why the app sets targets for calories and protein and leaves the split between fat and carbohydrate up to you.',
+      inApp: 'The app sets targets for calories and all macros. Its carbohydrate target uses the calories remaining after protein and fat.',
     },
     hall2019: {
       summary: [
@@ -135,7 +135,7 @@ export const wikiEn = {
         'Conclusion: protein needs are likely **2.3–3.1 g per kg of fat-free mass**, higher with a deeper deficit and lower body fat.',
       ],
       limits: 'Only 6 studies (13 groups), small samples.',
-      inApp: 'That is why the app calculates protein from lean (fat-free) mass by default and lets you set it manually.',
+      inApp: 'Protein is based on lean mass when suitable measurements are available, otherwise on total body weight. You can change the coefficient in Profile.',
     },
     longland2016: {
       summary: [

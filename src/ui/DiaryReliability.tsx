@@ -63,7 +63,7 @@ export function DiaryReliability({ date, days, adaptive, curator = false, help, 
         </View>
         {reason ? <T size={13} muted>{qualityReason(L, reason)}</T> : null}
         <T size={12}>{ru ? 'Полоска показывает заполненность за 28 дней. Зелёный: записаны вес, шаги и калории без отметки «Неполный дневник». Янтарный: есть часть записей. Серый: нет записей по этим показателям.' : 'The bar shows logging over 28 days. Green: weight, steps and calories logged without an incomplete food mark. Amber: some entries are present. Grey: no records for these metrics.'}</T>
-        {curator ? <T size={12}>{ru ? 'Оценка по данным, доступным куратору.' : 'Based on data shared with the coach.'}</T> : null}
+        {curator ? <T size={12}>{ru ? 'Оценка по данным, доступным куратору. Полный день по записям не подтверждает соблюдение цели и не доказывает полноту рациона.' : 'Based on data shared with the coach. A complete day of logs does not prove target adherence or capture everything the client ate.'}</T> : null}
         {adaptive ? <T muted size={12}>{reliabilityDetails(L, adaptive)}</T> : null}
         {children}
         {help}

@@ -221,8 +221,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
           <>
             <Divider />
             <T bold size={13}>{F.howTitle}</T>
-            {adv && pf ? <T muted size={13}>{A.forecastBasis}</T> : null}
-            <T muted size={13} testID="factForecastExplanation">{adv ? F.how(profile.sex === 'female') : F.howBasic}</T>
+            <T muted size={13} testID="factForecastExplanation">{F.howBasic}</T>
           </>
         ) : null}
       </Card>
@@ -265,6 +264,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
       </Card>
       <InfoCard title={A.weightEstimate} accent={t.amber} label={A.estimateInfo} infoID="factEstimateInfo" help={r && c ? <>
         <T size={13}>{A.estimateMeaning}</T>
+        <T size={13}>{A.estimateMethod}</T>
         <T size={13}>{factLine(L, r)}</T>
         <T muted size={12}>{reliabilityDetails(L, r)}</T>
       </> : undefined}>
@@ -306,7 +306,11 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
     <View>
       {header}
       {daily}
-      <InfoCard title={A.weightEstimate} accent={t.amber} label={A.estimateInfo} help={<T muted size={12}>{reliabilityDetails(L, r)}</T>}>
+      <InfoCard title={A.weightEstimate} accent={t.amber} label={A.estimateInfo} infoID="factEstimateInfo" help={<>
+        <T size={13}>{A.estimateMeaning}</T>
+        <T size={13}>{A.estimateMethod}</T>
+        <T muted size={12}>{reliabilityDetails(L, r)}</T>
+      </>}>
         <T bold mono size={32} color={t.amber}>{c.main}</T>
         <T muted size={13}>{c.sub}</T>
         <T size={13}>{F.reliability}{qualityLabel(L, r.quality)}</T>
