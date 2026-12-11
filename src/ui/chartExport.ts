@@ -15,7 +15,7 @@ export function brandedChartSvg(spec: Omit<ChartSpec, 'width' | 'height'>, sourc
     return key ? palette[key] : color;
   };
   const chart = chartSvg({
-    ...spec, width: CHART_EXPORT_W - 48, height: 276, cursor: undefined, fontScale: 1,
+    ...spec, width: CHART_EXPORT_W - 48, height: 276, cursor: undefined, fontScale: 1, trimEdgeBars: true,
     markColor: spec.markColor ? paletteColor(spec.markColor) : palette.red,
     series: spec.series.map(s => ({ ...s, color: paletteColor(s.color) })),
   }, palette);

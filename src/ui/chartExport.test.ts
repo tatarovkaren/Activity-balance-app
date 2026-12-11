@@ -24,6 +24,17 @@ describe('chart export branding', () => {
     expect(svg).not.toContain('r="4.5"');
     expect(spec.series[0].color).toBe(LIGHT.blue);
   });
+  it('keeps exported bars and unusual-day marks inside both plot edges', () => {
+    const svg = brandedChartSvg({ ...spec, marks: [spec.from, spec.to],
+      series: [{ ...spec.series[0], bars: true }] }, LIGHT, heading);
+    for (const opacity of ['.75', '.55']) {
+      const visible = [...svg.matchAll(/<rect x="([\d.]+)"[^>]+width="([\d.]+)"[^>]+opacity="([^"]+)"/g)]
+        .filter(rect => rect[3] === opacity);
+      expect(visible).toHaveLength(2);
+      expect(Number(visible[0][1])).toBe(40);
+      expect(Number(visible[1][1]) + Number(visible[1][2])).toBeCloseTo(710, 1);
+    }
+  });
   it('preserves color-accessible unusual day markers independently of the app theme', () => {
     const light = colorblind(LIGHT), dark = colorblind(DARK);
     const svg = brandedChartSvg({ ...spec, marks: ['2026-12-01'], markLabel: 'Необычный день', markColor: light.red }, light, heading);

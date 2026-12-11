@@ -35,6 +35,8 @@ export interface ChartSpec {
   separateAxes?: boolean;
   yStep?: number;
   zeroLine?: boolean;
+  /** Export only: do not let edge bars overlap axes outside the plotting frame. */
+  trimEdgeBars?: boolean;
   legend?: boolean;
   /** Ползунок: вертикальная линия и точки серий в этот день (только на экране, в выгрузку не идёт). */
   cursor?: ISODate;
@@ -192,8 +194,17 @@ export function chartSvg(spec: ChartSpec, t: Palette): string {
   if (spec.zeroLine && lo < 0 && hi > 0)
     g += `<line x1="${pL}" y1="${yL(0).toFixed(1)}" x2="${W - pR}" y2="${yL(0).toFixed(1)}" stroke="${t.muted}" stroke-width="1"/>`;
   const bw = Math.max(2, ((W - pL - pR) / (span + 1)) * 0.9);
-  for (const m of spec.marks || [])
-    g += `<rect x="${(x(m) - bw / 2).toFixed(1)}" y="${H - pB - 4}" width="${bw.toFixed(1)}" height="4" fill="${spec.markColor || t.red}" opacity=".75"/>`;
+  const barEdges = (d: ISODate) => {
+    const start = x(d) - bw / 2;
+    if (!spec.trimEdgeBars) return { start, width: bw };
+    const left = Math.max(pL, start);
+    return { start: left, width: Math.max(0, Math.min(W - pR, start + bw) - left) };
+  };
+  for (const m of spec.marks || []) {
+    const bar = barEdges(m);
+    if (bar.width > 0)
+      g += `<rect x="${bar.start.toFixed(1)}" y="${H - pB - 4}" width="${bar.width.toFixed(1)}" height="4" fill="${spec.markColor || t.red}" opacity=".75"/>`;
+  }
   for (const s of spec.series) {
     if (!s.points.length) continue;
     const y = s.axis === 'right' ? yR : yL;
@@ -202,7 +213,9 @@ export function chartSvg(spec: ChartSpec, t: Palette): string {
       const base = yL(Math.max(lo, Math.min(hi, 0)));
       for (const p of pts) {
         const yy = y(p.v);
-        g += `<rect x="${(x(p.d) - bw / 2).toFixed(1)}" y="${Math.min(yy, base).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.abs(base - yy).toFixed(1)}" fill="${s.color}" opacity=".55"/>`;
+        const bar = barEdges(p.d);
+        if (bar.width > 0)
+          g += `<rect x="${bar.start.toFixed(1)}" y="${Math.min(yy, base).toFixed(1)}" width="${bar.width.toFixed(1)}" height="${Math.abs(base - yy).toFixed(1)}" fill="${s.color}" opacity=".55"/>`;
       }
       continue;
     }
