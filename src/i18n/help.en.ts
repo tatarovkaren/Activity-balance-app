@@ -94,6 +94,7 @@ export const helpEn = {
       "id": "fact",
       "title": "Expenditure and confidence",
       "text": [
+        "On Day, the data reliability bar shows logging coverage over 28 days. Tap the info button for the color legend, reliability score, daily records and target.",
         "The app starts with a formula, then compares logged food with the weight trend. Expenditure distinguishes the daily estimate, an average and a weight-trend estimate.",
         "The tab shows whether there is enough data for the estimate. Flag unusual days and incomplete logs so they do not distort the calculation.",
         "The target date projects the current pace; it is not a promise."
@@ -130,6 +131,7 @@ export const helpEn = {
       "id": "curator",
       "title": "Clients and the coach dashboard",
       "text": [
+        "Client progress labels a target from a submitted report with its date. Otherwise it uses only the shared diary. If the calculation date has no applicable weigh-in, a manual setting does not stand in for calculated nutrition targets.",
         "Connect a coach by code or invitation link. You choose what they can access. Earlier diary entries are private by default; confirm an earlier date separately if you want to share them.",
         "If you have connected clients, Day shows a Coach dashboard button. Its badge counts unreviewed reports. At the top of the dashboard you can return to your diary or invite a client.",
         "New reports appear first. Reviewed reports are grouped by month in a collapsed archive. Review markers are saved in this browser."

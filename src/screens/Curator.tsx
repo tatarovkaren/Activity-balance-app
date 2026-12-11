@@ -27,6 +27,7 @@ import { load } from '../data/storage';
 import { curatorReportVersion, markCuratorReportViewed, viewedCuratorReportVersions, type CuratorReportVersion } from '../data/curatorReportViews';
 import { curatorReportMonths } from '../core/curatorReportArchive';
 import { reportNutritionPatch } from '../core/reportNutrition';
+import { curatorPlanView } from '../core/curator-plan-view';
 import { REFERRAL, type CuratorAccount } from '../core/promo';
 import { PromoPanel, PromoSidebar, type PromoActions } from './Promo';
 import { dayPlan, GOAL_MODES, validateSetting, type DayPlan, type GoalMode } from '../core/targets';
@@ -523,6 +524,23 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
     if (sentAt != null && Number.isFinite(sentAt) && sentAt > 0) onReportViewed(c.id, d, sentAt);
   }, [onReportViewed, c.id, d, sentAt]);
   const historyPlan = showDynamics && e && d !== today ? dayPlan(c.profile, c.days, {}, d) : c.plan;
+  const planView = showDynamics ? curatorPlanView(c.profile, e, historyPlan) : null;
+  const planSummary = planView && (() => {
+    switch (planView.kind) {
+      case 'sharedPlan':
+        return planView.plan.kind === 'none' ? C.goalNone : planLine(L, planView.plan, true);
+      case 'report': {
+        const goals = planView.goals;
+        return A.planFromReport(f.dmy(d), tx.target.planShort(f.int(goals.kcal), f.int(goals.protein), f.int(goals.fat), f.int(goals.carbs)));
+      }
+      case 'hidden': return A.planNotShared;
+      case 'noReportTarget': return A.planMissingInReport;
+      case 'missingSharedInputs': {
+        const why = planView.missing === 'weight' ? A.planNoWeightBefore(f.dmy(planView.anchor)) : A.planNoProfileData;
+        return planView.manualKcal != null ? why + '\n' + A.planConfigured(f.int(planView.manualKcal)) : why;
+      }
+    }
+  })();
   const demoThread = useMemo(() => !cloud && c.id === 'c1' ? demoCoachComments(today, L.lang === 'ru') : [], [cloud, c.id, today, L.lang]);
   const comments = useMemo(() => cloud ? loaded[d] || [] : [...demoThread, ...demoComments].filter((x) => x.date === d), [cloud, loaded, d, demoThread, demoComments]);
   const parentIds = comments.map(comment => comment.id).join(',');
@@ -682,7 +700,7 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
                 {c.weight != null && c.weightDate ? <T size={13}>{A.lastWeighIn(f.num(c.weight, 2), f.dm(c.weightDate))}</T> : null}
                 <T size={13}>{A.goalForecast(c.goal)}</T>
                 {c.r?.quality ? <T size={12} muted>{C.cols[4]}: {qualityLabel(L, c.r.quality)}</T> : null}
-                <T size={13} bold={historyPlan.kind === 'ok'}>{historyPlan.kind === 'none' ? C.goalNone : planLine(L, historyPlan, true)}</T>
+                <T size={13} bold={planView?.kind === 'report' || (planView?.kind === 'sharedPlan' && planView.plan.kind === 'ok')} testID="curatorProgressPlan">{planSummary}</T>
                 {c.profile.goals?.length ? <T muted size={12}>{C.goalHistory([...c.profile.goals].reverse().slice(0, 6).map(g => historyLine(L, g)).join('; '))}</T> : null}
                 <InfoDisclosure label={A.analysisInfo} testID="curatorAnalysisInfo">
                   {c.r?.quality ? <T muted size={12}>{C.cols[4]}: {qualityLabel(L, c.r.quality)}. {reliabilityDetails(L, c.r)}</T> : null}

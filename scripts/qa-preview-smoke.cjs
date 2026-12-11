@@ -52,6 +52,7 @@ async function main() {
       assert.equal(await id('onboardingGoalChoice').count(),0,'teen preview offered a weight goal');
       await id('onbSupervisedDone').click();
       await id('firstDiaryStep').waitFor();
+      await id('diaryQualityInfo').click();
       assert((await id('diaryTarget').innerText()).includes('—'),'teen demo computed an automatic target');
       const persisted = await p.evaluate(() => ({
         mode:JSON.parse(localStorage.getItem('balans_session') || '{}').mode,
@@ -120,6 +121,7 @@ async function main() {
           await id('onboardingGoalChoice').getByRole('button').first().click();
           const shownTarget = await id('onboardingPlanCalories').innerText();
           await id('onbDone').click();
+          await id('diaryQualityInfo').click();
           const diaryTarget = await id('diaryTarget').innerText();
           assert(diaryTarget.includes(shownTarget), 'starting plan was not carried into the diary');
         }
@@ -138,7 +140,18 @@ async function main() {
           await id('uiMode').getByRole('button').nth(mode).click();
           await id('tab-day').click();
           await id('diaryProgress').waitFor();
-          await id('diaryCoverage').waitFor();
+          await id('diaryReliabilityCompact').waitFor();
+          assert.equal(await id('diaryTarget').count(),0,'collapsed reliability leaked the target row');
+          assert.equal(await id('diaryCoverage').count(),0,'collapsed reliability leaked the coverage row');
+          const header=await id('diaryReliabilityHeader').boundingBox();
+          const bar=await id('diaryReliabilityStrip').boundingBox();
+          const compact=await id('diaryReliabilityCompact').boundingBox();
+          const info=await id('diaryQualityInfo').boundingBox();
+          assert(header && bar && compact && info,'compact reliability parts missing');
+          assert(Math.abs(header.y+header.height-bar.y)<=1,'blank row between heading and coverage bar');
+          assert(compact.height<=48 && compact.height>=44,'reliability is not two compact rows');
+          assert(Math.abs(compact.x+compact.width-(info.x+info.width))<=1,'reliability i is not right-aligned');
+          assert.equal(await id('diaryReliabilityStrip').evaluate(el=>el.children.length),28,'lost 28-day history segments');
           // Exactly one food entry in the two current diary modes; all input methods share its dialog.
           assert.equal(await id('addFood').count(),0,'duplicate top food entry');
           assert.equal(await id('dayManualEntry').count(),0,'duplicate inline manual nutrition editor');
@@ -155,11 +168,12 @@ async function main() {
             await id('foodDialogCancel').click();
             await id('dayFoodDialog').waitFor({state:'hidden'});
           }
+          await id('diaryQualityInfo').click();
+          await id('diaryReliabilityDetails').waitFor();
+          await id('diaryCoverage').waitFor();
           const target=await id('diaryTarget').innerText();
           if(mode===0) firstTarget=target;
           else assert.equal(target,firstTarget,'mode switch changed calorie target');
-          await id('diaryQualityInfo').click();
-          await id('diaryReliability').waitFor();
           const bounds=await id('diaryProgress').boundingBox();
           assert(bounds && bounds.x>=-2 && bounds.x+bounds.width<=width+2,'summary horizontally clipped');
           await id('openCalendar').click();
@@ -183,6 +197,8 @@ async function main() {
             await page.setViewportSize({width,height});
             assert.equal(await id('diaryTarget').innerText(),target,'return resize changed calorie target');
           }
+          await id('diaryQualityInfo').click();
+          await id('diaryReliabilityDetails').waitFor({state:'hidden'});
           if(viewport.id==='phone') {
             assert.equal(await id('coachReplyPanel').count(),0,'duplicate bottom reply panel');
             await id('coachReplyBanner').click();
@@ -301,6 +317,18 @@ async function main() {
         await id('curatorClientCharts').waitFor();
         await id('curatorReportSummary').waitFor();
         await id('curatorNutritionTable').waitFor();
+        if(viewport.width===1280) {
+          await id('curatorReliabilityCompact').waitFor();
+          assert.equal(await id('curatorReliabilityDetails').count(),0,'curator reliability starts expanded');
+          const compact=await id('curatorReliabilityCompact').boundingBox();
+          assert(compact && compact.height>=44 && compact.height<=48,'curator reliability is not compact');
+          await id('curatorReliabilityInfo').click();
+          await id('curatorReliabilityDetails').waitFor();
+          await id('curatorReliabilityInfo').click();
+          await id('curatorReliabilityDetails').waitFor({state:'hidden'});
+          const plan=await id('curatorProgressPlan').innerText();
+          assert(!/заполните профиль|fill (in|out) your profile/i.test(plan),'coach progress blamed the owner profile');
+        }
         await id('curatorCommentInput').waitFor();
         const reportDate=await id('curatorActiveReportDate').innerText();
         const sidebar=await id('curatorDashboard').boundingBox();
