@@ -118,7 +118,19 @@ async function main() {
           assert.equal(await id('onboardingPlanCalories').count(),0,'onboarding selected an implicit goal');
           await id('onbDone').evaluate(el=>el.click());
           assert.equal(await id('tab-day').count(),0,'onboarding finished without a confirmed goal');
-          await id('onboardingGoalChoice').getByRole('button').first().click();
+          const choices = id('onboardingGoalChoice').getByRole('button');
+          const deficitPace = id('onboardingDeficitPace');
+          assert.equal(await deficitPace.count(), 0, 'deficit note shown before goal choice');
+          if (viewport.id === 'phone') {
+            for (const option of [1, 2]) {
+              await choices.nth(option).click();
+              assert.equal(await deficitPace.count(), 0, 'deficit note leaked to another goal');
+            }
+          }
+          await choices.first().click();
+          await deficitPace.waitFor();
+          const paceText = await deficitPace.innerText();
+          assert.match(paceText, lang === 'ru' ? /0,5\s*% массы тела в неделю.*Профиле/ : /0\.5\s*% of body weight per week.*Profile/);
           const shownTarget = await id('onboardingPlanCalories').innerText();
           await id('onbDone').click();
           await id('diaryQualityInfo').click();
@@ -138,8 +150,24 @@ async function main() {
         for(const mode of [0,1]) {
           await appearance();
           await id('uiMode').getByRole('button').nth(mode).click();
+          const weeklyGoal = mode === 0 ? '10' : '12';
+          if (viewport.id === 'phone') {
+            if (!await id('workoutGoal').isVisible()) await id('profileSection-goals').click();
+            const input = id('workoutGoal');
+            await input.fill('');
+            await input.pressSequentially(weeklyGoal);
+            assert.equal(await input.inputValue(), weeklyGoal, 'weekly goal capped or first digit changed during input');
+            await input.blur();
+            assert.equal(await input.inputValue(), weeklyGoal, 'weekly goal did not save above seven');
+          }
           await id('tab-day').click();
           await id('diaryProgress').waitFor();
+          if (viewport.id === 'phone' && mode === 1) {
+            await id('weekCount').waitFor();
+            assert.match(await id('weekCount').innerText(), /(?:из|of) 12(?:\s|$)/);
+            await id('weekHint').waitFor();
+            assert.match(await id('weekHint').innerText(), /(?:План тренировок на неделю|Weekly workout goal): 12/);
+          }
           await id('diaryReliabilityCompact').waitFor();
           assert.equal(await id('diaryTarget').count(),0,'collapsed reliability leaked the target row');
           assert.equal(await id('diaryCoverage').count(),0,'collapsed reliability leaked the coverage row');

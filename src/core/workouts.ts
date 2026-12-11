@@ -8,7 +8,6 @@ import type { DayEntry } from './types';
 
 export const WORKOUT_GOAL_DEFAULT = 3;
 export const WORKOUT_GOAL_MIN = 2;
-export const WORKOUT_GOAL_MAX = 7;
 /** Силовых в неделю — не меньше (но не больше цели). */
 export const STRENGTH_MIN = 2;
 
@@ -42,7 +41,7 @@ export interface WeekWorkouts {
 
 export function clampWorkoutGoal(n: number | undefined): number {
   if (n == null || !Number.isFinite(n)) return WORKOUT_GOAL_DEFAULT;
-  return Math.max(WORKOUT_GOAL_MIN, Math.min(WORKOUT_GOAL_MAX, Math.round(n)));
+  return Math.max(WORKOUT_GOAL_MIN, Math.round(n));
 }
 
 /** Понедельник недели, в которую входит дата. */

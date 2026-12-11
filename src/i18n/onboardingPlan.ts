@@ -4,7 +4,8 @@ import type { Lang } from '../core/types';
 interface Copy {
   title: string; choose: string; goal: Record<GoalMode, string>; why: Record<GoalMode, string>; noPlan: string; planTitle: string;
   kcal: (n: string) => string; macros: (p: string, f: string, c: string) => string; expenditure: (n: string) => string;
-  estimate: string; starting: string; refine: string; profile: string; raisedToFloor: string; balanceConflict: string;
+  deficitPace: (pct: string) => string;
+  estimate: string; starting: string; refine: string; profile: (goal: GoalMode) => string; raisedToFloor: string; balanceConflict: string;
 }
 export const onboardingPlanCopy: Record<Lang, Copy> = {
   ru: {
@@ -19,7 +20,10 @@ export const onboardingPlanCopy: Record<Lang, Copy> = {
     estimate: 'Планка питания учитывает выбранную цель. Это ориентир, а не гарантия результата.',
     starting: 'На старте расход рассчитывается по формуле, пока нет надёжной истории веса и питания.',
     refine: 'Регулярно вносите питание и вес. Когда записей будет достаточно, приложение уточнит оценку расхода по записанному питанию и изменению веса и сможет пересмотреть планку с учётом цели. При ненадёжных данных автоматическая планка не меняется.',
-    profile: 'Темп, дату цели и ручную планку можно настроить позже в Профиле.',
+    deficitPace: pct => `По умолчанию выбран умеренный темп снижения веса: ${pct}% массы тела в неделю. Темп можно изменить в Профиле.`,
+    profile: goal => goal === 'deficit'
+      ? 'Там же можно задать дату цели или ручную планку.'
+      : 'Темп, дату цели и ручную планку можно настроить позже в Профиле.',
     raisedToFloor: 'Планка не ниже расчётного минимума приложения.',
     balanceConflict: 'Расчётный баланс не соответствует выбранному направлению. Проверьте цель; не меняйте питание ради компенсации.',
   },
@@ -35,7 +39,10 @@ export const onboardingPlanCopy: Record<Lang, Copy> = {
     estimate: 'The intake target reflects your selected goal. It is a guide, not a guarantee.',
     starting: 'At first, expenditure is estimated from a formula until there is a reliable history of weight and nutrition.',
     refine: 'Log nutrition and weight regularly. With enough reliable records, the app can refine expenditure using food logs and weight change, then review your target against your goal. Without reliable data, the automatic target stays unchanged.',
-    profile: 'You can set a pace, target date or custom calorie target later in Profile.',
+    deficitPace: pct => `The default is a moderate weight-loss pace: ${pct}% of body weight per week. You can change the pace in Profile.`,
+    profile: goal => goal === 'deficit'
+      ? 'In Profile you can also set a target date or a custom calorie target.'
+      : 'You can set a pace, target date or custom calorie target later in Profile.',
     raisedToFloor: 'The target is not below the minimum calculated by the app.',
     balanceConflict: 'The estimated balance does not match the direction of your goal. Review your goal; do not change your intake to compensate.',
   },

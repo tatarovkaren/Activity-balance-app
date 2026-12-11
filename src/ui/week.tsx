@@ -40,7 +40,7 @@ export function WeekStrip({ w, sel, curator, onPick }: { w: WeekWorkouts; sel: I
         : h.kind === 'missed'
           ? W.missed(w.done, w.goal)
           : W.left(h.left, h.strengthLeft);
-  const lead = curator ? W.goalOnly(w.goal) : W.recommend(w.goal);
+  const lead = curator ? W.goalOnly(w.goal) : W.goalAndStrength(w.goal);
   return (
     <View testID="weekStrip">
       <View style={{ flexDirection: 'row', gap: 4 }}>

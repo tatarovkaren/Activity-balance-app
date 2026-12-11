@@ -21,10 +21,12 @@ describe('тренировки недели', () => {
     expect(dayWorkoutKind({ workoutKind: 'cardio' })).toBeNull();
     expect(dayWorkoutKind(undefined)).toBeNull();
   });
-  it('цель: по умолчанию 3, от 2 до 7', () => {
+  it('цель: минимум 2, по умолчанию 3, без верхнего лимита', () => {
     expect(clampWorkoutGoal(undefined)).toBe(3);
     expect(clampWorkoutGoal(1)).toBe(2);
-    expect(clampWorkoutGoal(9)).toBe(7);
+    expect(clampWorkoutGoal(9)).toBe(9);
+    expect(clampWorkoutGoal(20)).toBe(20);
+    expect(clampWorkoutGoal(Number.POSITIVE_INFINITY)).toBe(3);
     expect(clampWorkoutGoal(4.4)).toBe(4);
   });
   it('середина недели: 2 из 3, осталось 1 — лучше силовую', () => {
@@ -53,6 +55,16 @@ describe('тренировки недели', () => {
 });
 
 describe('отдельные тренировки в один день', () => {
+  it('считает восемь выполненных тренировок при цели десять, не ограничивая число днями недели', () => {
+    const monday = '2026-11-23', today = '2026-11-26';
+    const twice = { ...K, additionalWorkouts: [{ ...S, id: 'second' }] };
+    const w = weekWorkouts({
+      [monday]: twice, '2026-11-24': twice, '2026-11-25': twice, [today]: twice,
+      '2026-11-27': twice,
+    }, today, today, 10, false);
+    expect(w).toMatchObject({ done: 8, goal: 10, hint: { kind: 'left', left: 2, strengthLeft: 0 } });
+    expect(w.days).toHaveLength(7);
+  });
   it('считает тренировки каждого вида и отмечает смешанный день', () => {
     const monday = '2026-11-23';
     const e = { ...K, additionalWorkouts: [{ ...S, id: 'lifting' }, { ...K, id: 'second-run' }] };

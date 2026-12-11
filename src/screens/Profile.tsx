@@ -13,7 +13,7 @@ import { applyReport, isReportBackup, parseReportBackup } from '../core/import-r
 import { DEFAULT_PROFILE, PALETTES, TEXT_SIZES, type PalettePref, UI_MODES, type MeasureFreq, type Profile, type Sex, type TextSize, type ThemePref, type UiMode } from '../core/types';
 import { useStore, type CuratorAccess } from '../data/store';
 import { cloudConfigured } from '../data/cloud';
-import { Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, TextField, DateField, Fields } from '../ui/kit';
+import { Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, TextField, DateField, Fields, parseNum } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 import { pickTextFile } from '../ui/files';
 import { useBackupExport } from '../ui/backup';
@@ -255,7 +255,10 @@ export function ProfileScreen({ openHand, openHelp, openWiki, openFatSecret }: {
             label={P.workoutGoal}
             value={p.workoutGoal}
             placeholder={String(WORKOUT_GOAL_DEFAULT)}
-            onChange={(v) => set({ workoutGoal: v == null ? undefined : clampWorkoutGoal(v) })}
+            onCommitText={(text) => {
+              const v = parseNum(text, f.decimal);
+              set({ workoutGoal: v == null ? undefined : clampWorkoutGoal(v) });
+            }}
             testID="workoutGoal"
           />
         </Fields>

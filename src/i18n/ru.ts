@@ -414,9 +414,9 @@ export const ru = {
         countWide: (done: number, goal: number) => `${done} из ${goal} за неделю`,
         letter: { cardio: 'К', strength: 'С', mixed: 'К+С' },
         a11y: (day: string, kind: 'cardio' | 'strength' | 'mixed' | null) => `${day}: ${kind === 'cardio' ? 'кардио' : kind === 'strength' ? 'силовая' : kind === 'mixed' ? 'кардио и силовая' : 'нет тренировки'}`,
-        recommend: (goal: number) => `Рекомендуем ${goal} в неделю, силовые минимум в два дня.`,
+        goalAndStrength: (goal: number) => `План тренировок на неделю: ${goal}. Силовые рекомендуем минимум в два дня.`,
         /** С куратором — без совета приложения, только цель. */
-        goalOnly: (goal: number) => `Цель недели: ${goal} ${goal >= 5 ? 'тренировок' : 'тренировки'}.`,
+        goalOnly: (goal: number) => `План тренировок на неделю: ${goal}.`,
         left: (left: number, strengthLeft: number) =>
           `Осталось ${left}` +
           (strengthLeft <= 0 ? '' : left === 1 ? ' — лучше силовую' : strengthLeft >= left ? ' — лучше силовые' : `, из них силовых ${strengthLeft}`) +
@@ -949,7 +949,7 @@ export const ru = {
     goal: 'Цель, кг',
     stepGoal: 'Шаги, цель',
     workoutGoal: 'Тренировок в неделю',
-    workoutGoalNote: 'От 2 до 7, по умолчанию 3. Неделя считается с понедельника.',
+    workoutGoalNote: 'Минимум 2, верхнего лимита нет. По умолчанию 3. Неделя начинается в понедельник.',
     protein: 'Белок, г на кг веса',
     proteinPh: 'задаёт куратор',
     measureFreq: 'Частота замеров тела',
