@@ -32,6 +32,8 @@ export interface Profile {
   birthDate: ISODate;
   heightCm: number;
   goalWeightKg?: number;
+  /** Optional user bounds for display in a maintenance phase; never a target input. */
+  maintenanceCorridor?: { low: number; high: number };
   stepGoal: number;
   /** Тренировок в неделю (Пн–Вс), минимум 2. Нет поля — 3 (core/workouts.ts). */
   workoutGoal?: number;
@@ -209,5 +211,6 @@ export interface AdviceMark {
   reason: 'lowData' | 'overeat' | 'underreport' | 'slow' | 'fast' | 'progress' | 'review';
 }
 
-/** Автоматически найденные необычные дни, которые пользователь вернул в расчёт. */
-export type KeepMap = Record<ISODate, true>;
+/** Legacy true includes both automatic exclusions; category overrides are stored independently. */
+export type KeepCategory = 'weight' | 'food';
+export type KeepMap = Record<string, true | 'auto' | 'explicit'>;

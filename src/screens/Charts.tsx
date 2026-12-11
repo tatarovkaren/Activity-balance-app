@@ -1,3 +1,6 @@
+import { planningCopy } from '../i18n/planning';
+import { includesCategory } from '../core/reinclude';
+import { ForecastBand } from '../ui/ForecastBand';
 import React, { useMemo, useState } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { dateRange, dayDiff, isISODate, shiftDate, type ISODate } from '../core/dates';
@@ -77,7 +80,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
     const range = dateRange(from, to);
     const excl = new Set(d.adaptive?.weightExcluded ?? d.adaptive?.exclList.filter(x => x.why !== 'incomplete').map(x => x.d) ?? []);
     const foodExcl = new Set(d.adaptive?.foodExcluded ?? d.adaptive?.exclList.filter(x => x.why === 'incomplete').map(x => x.d) ?? []);
-    const manualOrAuto = (dd: ISODate) => (!!days[dd]?.anomaly && days[dd]?.anomaly !== 'incomplete') || excl.has(dd);
+    const manualOrAuto = (dd: ISODate) => excl.has(dd) || (!!days[dd]?.anomaly && days[dd]?.anomaly !== 'incomplete' && !includesCategory(keep, dd, 'weight', false));
     const weights = range.filter((x) => days[x]?.weight).map((x) => ({ d: x, v: days[x].weight! }));
     const fit = bodyTrend ? null : wls(weights.filter((p) => !manualOrAuto(p.d)).map((p) => [dayDiff(from, p.d), p.v, 1]));
     const trend = fit && weights.length >= 3 ? [from, to].map((x) => ({ d: x, v: fit.at(dayDiff(from, x)) })) : [];
@@ -95,7 +98,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       if (m && m.intake) {
         intake.push({ d: x, v: m.intake });
         total.push({ d: x, v: m.total });
-        if (!foodExcl.has(x) && days[x]?.anomaly !== 'incomplete') {
+        if (!foodExcl.has(x) && (days[x]?.anomaly !== 'incomplete' || includesCategory(keep, x, 'food', false))) {
           cum += (m.intake - m.total) / 7700;
           expected.push({ d: x, v: cum });
         }
@@ -111,7 +114,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       return { k, points: pts.length >= 2 ? pts.map((p) => ({ d: p.d, v: p.v - v0 })) : [] };
     }).filter((s) => s.points.length);
     return { ...body, volumes, intake, total, expected, actual, factE };
-  }, [from, to, days, profile, d, bodyTrend]);
+  }, [from, to, days, profile, d, bodyTrend, keep]);
 
   const titleByMetric = { weight: C.weightTitle, energy: C.kcalTitle, trajectory: C.deficitTitle, fat: C.fatTitle, volumes: C.volumesTitle };
   const enoughWeight = series.weights.length >= 2;
@@ -129,7 +132,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
     <T muted size={13}>{B.interactionTip}</T>
     {body ? <T muted size={13}>{body}</T> : null}
   </> : undefined;
-  const forecast = compact && !bodyTrend ? goalForecast(d.adaptive, sel, profile.goalWeightKg, days[sel]?.weight || d.weight) : null;
+  const forecast = !bodyTrend ? goalForecast(d.adaptive, sel, profile.goalWeightKg, days[sel]?.weight || d.weight) : null;
   return (
     <View testID={bodyTrend ? 'dayWeightTrendCharts' : compact ? 'advancedCharts' : undefined}>
       {!bodyTrend ? <T size={22} bold>{C.title}</T> : null}
@@ -218,11 +221,14 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       ) : null}
 
       {shown('weight') ? (
-      <InfoCard title={C.weightTitle} accent={t.blue} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.weights.length, B.weightMethod)}>
+      <InfoCard title={C.weightTitle} accent={t.blue} label={B.scrubInfo} infoID="chartHelp" help={<>
+        {info(!!series.weights.length, B.weightMethod) ?? <T size={13}>{B.weightMethod}</T>}
+        <T size={13}>{planningCopy[lang].forecast.help}</T>
+      </>}>
         {series.weights.length ? (
           <>
             {compact && series.slope != null ? <T bold size={13}>{C.pace(f.signed(series.slope * 7, 2))}</T> : null}
-            {forecast?.kind === 'date' ? <T muted size={13} testID="chartGoalDate">{B.goalDate(f.num(forecast.goal, 1), forecast.range ? `${f.dmy(forecast.range.from)} – ${f.dmy(forecast.range.to)}` : f.dmy(forecast.date))}</T> : null}
+            {forecast?.kind === 'date' && !forecast.range ? <T muted size={13} testID="chartGoalDate">{B.goalDate(f.num(forecast.goal, 1), f.dmy(forecast.date))}</T> : null}
             {forecast?.kind === 'reached' ? <T muted size={13} testID="chartGoalDate">{B.goalReached(f.num(forecast.goal, 1))}</T> : null}
             <Chart
               compact={compact} unit={tx.common.kg}
@@ -243,6 +249,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
         ) : (
           <T muted>{C.noWeights}</T>
         )}
+        {forecast ? <ForecastBand forecast={forecast} anchor={sel} /> : null}
       </InfoCard>
       ) : null}
 

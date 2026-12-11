@@ -1,8 +1,9 @@
+import { includesCategory } from '../core/reinclude';
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { shiftDate, todayISO, type ISODate } from '../core/dates';
+import { dayDiff, shiftDate, todayISO, type ISODate } from '../core/dates';
 import { dayKcal, KCAL_PER_KG } from '../core/energy';
-import { goalForecast, PARAMS } from '../core/adaptive';
+import { goalForecast, PARAMS, type ExclItem } from '../core/adaptive';
 import { useStore } from '../data/store';
 import { useDerived } from '../data/derived';
 import { Btn, Card, Divider, Gap, Note, Row, T } from '../ui/kit';
@@ -26,7 +27,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
   const D = tx.day;
   const { int } = f;
   const dm = f.dm;
-  const { data, plan: tariff, setKeep, setDay } = useStore();
+  const { data, plan: tariff, setKeep } = useStore();
   const { profile, days, keep } = data;
   const d = useDerived(profile, days, keep, sel);
   const r = d.adaptive;
@@ -41,6 +42,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
   const [showExplanation, setShowExplanation] = useState(false);
 
   const [details, setDetails] = useState<'breakdown' | 'chart' | 'excluded'>();
+  const updateDetails = (section: typeof details) => setDetails(details === section ? undefined : section);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const today = todayISO();
   const en = d.today;
@@ -142,52 +144,50 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
         </InfoCard>
   ) : null;
 
-  const exclusions = r ? (
-      <Card title={F.excluded} accent={t.red}>
-        {r.exclList.length ? (
-          r.exclList.map((x) => (
-            <Row key={x.d + ':' + x.why} gap={6} style={{ marginBottom: 4 }}>
-              <T size={13}>
-                {dm(x.d)} — {reasonText(L, x.why)} <T muted size={12}>{x.auto ? F.auto(detailText(L, x.detail)) : F.yours}</T>
-              </T>
-              {x.auto ? (
-                <Btn kind="link" small title={F.returnToCalc} onPress={() => setKeep(x.d, true)} />
-              ) : (
-                <Btn kind="link" small title={F.unmark} onPress={() => setDay(x.d, { anomaly: undefined })} />
-              )}
-            </Row>
-          ))
-        ) : (
-          <T muted size={13}>{F.none}</T>
-        )}
-        {r.recList.length ? (
-          <>
-            <Gap h={6} />
-            <T muted size={12}>{F.recovery(r.recList.map(dm).join(', '))}</T>
-          </>
-        ) : null}
-        {r.kept.length ? (
-          <>
-            <Divider />
-            <T bold size={13}>{F.kept}</T>
-            {r.kept.map((x) => (
-              <Row key={x.d + ':' + x.detail.kind} gap={6}>
-                <T size={13}>
-                  {dm(x.d)} — {detailText(L, x.detail)}
-                </T>
-                <Btn kind="link" small title={F.excludeAgain} onPress={() => setKeep(x.d, false)} />
-              </Row>
-            ))}
-          </>
-        ) : null}
-        {r.autoList.length ? (
-          <>
-            <Gap h={6} />
-            <Note>{F.autoNote}</Note>
-          </>
-        ) : null}
-      </Card>
-  ) : null;
+  const categoryOf = (x: ExclItem) => x.why === 'incomplete' ? 'food' : 'weight';
+  const renderExclusion = (x: ExclItem, restored: boolean) => {
+    const category = categoryOf(x);
+    const recorded = category === 'weight' ? (days[x.d]?.weight ?? 0) > 0 : (dayKcal(days[x.d]) ?? 0) > 0;
+    const action = restored ? F.undoCategory[category] : F.restoreCategory[category];
+    return <View key={x.d + ':' + category} style={{ marginBottom: 6 }}>
+      <T size={13}>
+        {f.dmy(x.d)} · {F.category[category]} · {reasonText(L, x.why)}
+        {' '}<T muted size={12}>{x.auto ? F.auto(detailText(L, x.detail)) : x.why === 'afterUnusual' ? '' : F.yours}</T>
+      </T>
+      {recorded ? <Row><Btn kind="link" small title={action} onPress={() => setKeep(x.d, category, !restored)}
+        testID={`fact-${restored ? 'undo' : 'restore'}-${category}-${x.d}`} /></Row> : null}
+    </View>;
+  };
+  const excludedItems = [...(r?.exclList ?? []), ...(r?.recList ?? [])
+    .filter(date => (days[date]?.weight ?? 0) > 0)
+    .map<ExclItem>(d => ({ d, why: 'afterUnusual', auto: false }))];
+  // A manually marked record can precede the usable series (including diaries with only one partial day).
+  for (const [date, entry] of Object.entries(days)) {
+    if (date > sel || dayDiff(date, sel) >= 28 || !entry.anomaly) continue;
+    const category = entry.anomaly === 'incomplete' ? 'food' : 'weight';
+    if (category === 'food' ? !dayKcal(entry) : !entry.weight) continue;
+    if (!includesCategory(keep, date, category, false) && !excludedItems.some(x => x.d === date && categoryOf(x) === category))
+      excludedItems.push({ d: date, why: entry.anomaly, auto: false });
+  }
+  excludedItems.sort((a, b) => b.d.localeCompare(a.d));
+  const keptItems = r?.kept ?? [];
+  const exclusions = (
+    <Card title={F.excluded} accent={t.red}>
+      <T muted size={12}>{F.restoreHint}</T>
+      <Gap h={6} />
+      {excludedItems.length ? excludedItems.map(x => renderExclusion(x, false)) : <T muted size={13}>{F.none}</T>}
+      {keptItems.length ? <>
+        <Divider />
+        <T bold size={13}>{F.kept}</T>
+        {keptItems.map(x => renderExclusion(x, true))}
+      </> : null}
+    </Card>
+  );
+  const exclusionsPanel = <>
+    <DisclosureTrigger title={A.exclusions(excludedItems.length, keptItems.length)} open={details === 'excluded'}
+      onPress={() => updateDetails('excluded')} testID="factExclusionsToggle" />
+    {details === 'excluded' ? exclusions : null}
+  </>;
 
   const forecast = (
       <Card
@@ -226,7 +226,6 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
         ) : null}
       </Card>
   );
-  const updateDetails = (section: typeof details) => setDetails(details === section ? undefined : section);
   const kcal = (n: number) => `${int(n)} ${tx.common.kcal}`;
   const showBalance = (spent: number, intake: number) => {
     const v = spent - intake;
@@ -295,13 +294,11 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
         ) : null}
         <DisclosureTrigger title={A.chart} open={details === 'chart'} onPress={() => updateDetails('chart')} testID="factHistoryToggle" />
         {details === 'chart' ? (historyChart || <T muted size={12}>{A.chartEmpty}</T>) : null}
-        <DisclosureTrigger title={A.exclusions(r?.exclList.length ?? 0, r?.kept.length ?? 0)} open={details === 'excluded'}
-          onPress={() => updateDetails('excluded')} testID="factExclusionsToggle" />
-        {details === 'excluded' ? (exclusions || <T muted size={12}>{F.empty}</T>) : null}
+        {exclusionsPanel}
       </Card>
     </View>
   );
-  if (!r || !c) return <View>{header}{daily}<Card><T muted>{F.empty}</T></Card></View>;
+  if (!r || !c) return <View>{header}{daily}<Card><T muted>{F.empty}</T>{exclusionsPanel}</Card></View>;
   return (
     <View>
       {header}
@@ -314,7 +311,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
         <T bold mono size={32} color={t.amber}>{c.main}</T>
         <T muted size={13}>{c.sub}</T>
         <T size={13}>{F.reliability}{qualityLabel(L, r.quality)}</T>
-        {r.exclList.length ? <Note>{F.moreInAdvanced(r.exclList.length)}</Note> : null}
+        {exclusionsPanel}
         {premiumLocked ? (
           <>
             <Gap h={6} />

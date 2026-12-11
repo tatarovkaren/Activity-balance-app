@@ -1,3 +1,4 @@
+import { MaintenanceCorridorStatus } from './MaintenanceCorridor';
 import { View } from 'react-native';
 import type { AdaptiveResult } from '../core/adaptive';
 import { diaryCoverage } from '../core/diary-coverage';
@@ -46,6 +47,7 @@ export function DiaryProgress({ date, days, entry, adaptive, plan, gainDetails =
     {risks.length ? <T size={12} color={t.amber} testID="savedPlanReview">{ru ? 'По доступным данным планка требует проверки. История не изменена; не усиливайте ограничения.' : 'Available evidence calls for a target review. History is unchanged; do not intensify restriction.'}</T> : null}
     {tg?.warnings.includes('balanceConflict') ? <T size={12} color={t.amber}>{L.tx.target.warn.balanceConflict}</T> : null}
     {date === todayISO() ? <DiaryFollowUp date={date} adaptive={adaptive} /> : null}
+    <MaintenanceCorridorStatus date={date} adaptive={adaptive} />
     <GainDynamics anchor={date} profile={profile} days={days} details={gainDetails} />
   </View>;
 }

@@ -1,3 +1,4 @@
+import { MaintenanceCorridorSettings } from '../ui/MaintenanceCorridor';
 import React, { useEffect, useMemo, useState } from 'react';
 import { clampWorkoutGoal, WORKOUT_GOAL_DEFAULT } from '../core/workouts';
 import { View } from 'react-native';
@@ -276,6 +277,7 @@ export function ProfileScreen({ openHand, openHelp, openWiki, openFatSecret }: {
 
       <ProposalCards />
       <GoalCard />
+      <MaintenanceCorridorSettings date={today} />
     </>
   );
   const appearance = (
