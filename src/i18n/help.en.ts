@@ -95,7 +95,7 @@ export const helpEn = {
       "id": "fact",
       "title": "Expenditure and confidence",
       "text": [
-        "On Day, the data reliability bar shows logging coverage over 28 days. Tap the info button for the color legend, reliability score, daily records and target.",
+        "On Day, the data reliability bar shows logging coverage over 28 days. Tap the info button to open a window with the color legend, reliability score, daily records and target.",
         "Daily burn, average burn and the diary-refined estimate are different figures. The estimate takes account of how much data you have, how recent it is, weekday and weekend coverage, and consistency.",
         "By default, an incomplete log leaves calories out of the expenditure calculation, but does not by itself exclude the weigh-in. On Expenditure you can include logged weight or nutrition separately without changing the diary or clearing its mark. Unusual weigh-ins and the following 2–3 days can be left out of the weight trend. Logged fields do not prove target adherence or capture everything you ate.",
         "By plan uses the pace of your active target. By trend uses observed changes in weight. A date or range is an estimate if the pace continues. The trend date may be absent when evidence is limited or recent weeks do not support a pace toward the goal."
@@ -106,7 +106,7 @@ export const helpEn = {
       "title": "Charts and body measurements",
       "text": [
         "Choose a metric and date range on Charts. The range stays selected when you switch metrics. Select a point to see its date and values, and use the arrows to move between recorded points.",
-        "Choose PNG or PDF to save a chart. On Day, weight and estimated body fat appear as separate lines when there is enough data. The selected weight-chart period and the goal forecast in Expenditure can use different periods and methods. When the forecast provides a date range, a band appears below the weight chart.",
+        "Choose PNG or PDF to save a branded chart with the Activity Balance logo. Save the PDF from the print menu. On Day, weight and estimated body fat appear as separate lines when there is enough data. The selected weight-chart period and the goal forecast in Expenditure can use different periods and methods. When the forecast provides a date range, a band appears below the weight chart.",
         "Enter body measurements for the date you took them. Previous measurements shown as hints do not create new entries."
       ]
     },

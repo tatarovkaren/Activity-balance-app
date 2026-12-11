@@ -3,6 +3,7 @@
 
 import * as DocumentPicker from 'expo-document-picker';
 import { Platform } from 'react-native';
+import { escapeReportText } from './reportBrand';
 
 export async function pickTextFile(types: string[] = ['*/*']): Promise<{ name: string; text: string } | null> {
   const r = await DocumentPicker.getDocumentAsync({ type: types, copyToCacheDirectory: true, multiple: false });
@@ -29,7 +30,7 @@ export function downloadText(name: string, text: string, mime = 'application/jso
   downloadBlob(name, new Blob([text], { type: mime + ';charset=utf-8' }));
 }
 
-/** SVG-разметка → PNG ×2 на белом фоне (графики и отчёт всегда в светлой теме). */
+/** SVG-разметка → PNG ×2. Непрозрачный фон внутри SVG остаётся частью выгрузки. */
 export async function svgToPng(svg: string, width: number, height: number, bg = '#FFFFFF'): Promise<Blob | null> {
   if (Platform.OS !== 'web') return null;
   const img = new Image();
@@ -56,7 +57,7 @@ export function printSvg(title: string, svg: string) {
   const w = window.open('', '_blank');
   if (!w) return;
   w.document.write(
-    `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:sans-serif;margin:24px;background:#fff;color:#111}svg{width:100%;height:auto}</style></head><body><h3>${title}</h3>${svg}<script>setTimeout(()=>print(),300)</script></body></html>`,
+    `<!doctype html><html><head><meta charset="utf-8"><title>${escapeReportText(title)}</title><style>@page{size:A4 landscape;margin:12mm}html,body{margin:0;padding:0}body>svg{display:block;width:100%;height:auto;print-color-adjust:exact;-webkit-print-color-adjust:exact}</style></head><body>${svg}<script>setTimeout(()=>print(),300)</script></body></html>`,
   );
   w.document.close();
 }
