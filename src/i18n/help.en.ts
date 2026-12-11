@@ -160,6 +160,10 @@ export const helpEn = {
   "faqTitle": "Frequently asked questions",
   "faq": [
     {
+      "q": "Can weight gain trends show how much muscle I gained?",
+      "a": "No. With a weight gain goal, Day compares weight and circumferences across two windows in both modes. With paired measurements, the app estimates changes in fat and fat-free mass; Advanced shows the details and chart. Fat-free mass includes water and other tissues. The app skips the composition estimate when measurements are sparse or vary too much. It does not change your calorie target."
+    },
+    {
       "q": "How do I switch modes?",
       "a": "Tap the Light or Advanced badge on Day. Your entries, goals and read coach replies stay as they are."
     },

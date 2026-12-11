@@ -146,6 +146,13 @@ export function demoClients(today: ISODate, labels?: DemoLabels): DemoClient[] {
   ): DemoClient => {
     const days = generateDemo({ ...spec, sex, labels }, today);
     const profile: Profile = { ...DEFAULT_PROFILE, name, sex, heightCm: h, birthDate: birth, goalWeightKg: goal, stepGoal: 10000, goals };
+    if (id === 'c6') {
+      // Synthetic gain example: four same-day pairs for the two current windows.
+      for (const age of [20, 16, 8, 3]) {
+        const date = shiftDate(today, -age);
+        days[date] = { ...days[date], neck: 39, waist: age > 13 ? 84 : 84.5, weight: age > 13 ? 79.4 : 80.1 };
+      }
+    }
     const reportDate = id === 'c2' ? shiftDate(today, -2) : today;
     if ((id === 'c1' || id === 'c2') && days[reportDate]) {
       Object.assign(days[reportDate], reportNutritionPatch(Date.parse(today + 'T12:00:00Z'),
