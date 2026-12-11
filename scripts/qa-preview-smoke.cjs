@@ -142,6 +142,7 @@ async function main() {
           await id('chartsPeriodSelect').waitFor();
           await id('tab-profile').click();
           if (viewport.id==='phone') {
+            if(!await id('openHelp').isVisible()) await id('profileSection-account').click();
             await id('openHelp').click();
             await id('faq-24').click();
             await page.getByText(lang==='ru'?/откладывает ту же подсказку на 28 дней/:/hides the same tip for the same goal for 28 days/).waitFor();
