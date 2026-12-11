@@ -143,7 +143,7 @@ function Shell({ fatSecretCallback, clearPendingFatSecret }: {
   }, [t.bg]);
 
   const canGoBack = ready && !loadingCloud && !leaving && (Boolean(legal) ||
-    (session.mode !== 'none' && (session.role === 'curator' || (Boolean(data.profile.onboarded) && tab !== 'day'))));
+    (session.mode !== 'none' && (session.role === 'curator' || ((data.profile.onboarded === true) && tab !== 'day'))));
   useAppBackAction(canGoBack, () => {
     if (legal) { closeLegal(); return; }
     if (session.role === 'curator') { setRole('client'); setTab('day'); return; }
@@ -173,7 +173,7 @@ function Shell({ fatSecretCallback, clearPendingFatSecret }: {
   // Fold uses one readable column; saved manual column preferences are no longer applied.
   const maxW = curator ? CURATOR_MAX_WIDTH : 640;
   // первый шаг клиента — анкета: возраст, рост, вес
-  const onboarding = session.mode !== 'none' && !curator && !data.profile.onboarded;
+  const onboarding = session.mode !== 'none' && !curator && data.profile.onboarded !== true;
   const compactTabNav = !legal && !curator && !onboarding && session.mode !== 'none' &&
     ((data.profile.uiMode === 'advanced' && tab === 'day') ||
       data.profile.uiMode !== 'basic' && (tab === 'fact' || tab === 'charts'));

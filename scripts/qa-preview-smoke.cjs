@@ -25,6 +25,73 @@ async function main() {
       { id: 'passport-open', width: 760, height: 620 },
       { id: 'tablet', width: 1024, height: 900 },
     ];
+    const firstRun = await browser.newContext({locale:'ru-RU',timezoneId:'Europe/Moscow'});
+    try {
+      await firstRun.route('**/*', route => route.request().url().startsWith(origin+'/') ? route.continue() : route.abort());
+      const p = await firstRun.newPage();
+      const id = key => p.getByTestId(key);
+      await p.goto(origin);
+      await id('startDemo').waitFor();
+      const mockedDate = new Date();
+      const youthYear = mockedDate.getFullYear()-16;
+      for (const doc of ['terms','privacy','consent']) await id('consent-'+doc).click();
+      await id('startDemo').click();
+      await id('onbNext').waitFor();
+      await id('onbBirth').fill('0101'+(youthYear+1));
+      await id('onbSex').getByRole('button').first().click();
+      await id('onbNext').click();
+      assert((await id('onbErrors').innerText()).includes('16'));
+      assert.equal(await id('onbDone').count(),0,'underage visitor reached target calculation');
+      await id('onbBirth').fill('0101'+youthYear);
+      await id('onbNext').click();
+      assert((await id('onbErrors').innerText()).includes('взрослого'));
+      assert.equal(await id('onbSupervisedDone').count(),0,'supervised route skipped adult confirmation');
+      await id('onbGuardian').getByRole('button').first().click();
+      await id('onbNext').click();
+      await id('onbSupervisedDone').waitFor();
+      assert.equal(await id('onboardingGoalChoice').count(),0,'teen preview offered a weight goal');
+      await id('onbSupervisedDone').click();
+      await id('firstDiaryStep').waitFor();
+      assert((await id('diaryTarget').innerText()).includes('—'),'teen demo computed an automatic target');
+      const persisted = await p.evaluate(() => ({
+        mode:JSON.parse(localStorage.getItem('balans_session') || '{}').mode,
+        diary:localStorage.getItem('balans_data'),
+      }));
+      assert.notEqual(persisted.mode,'demo','demo session was written to disk');
+      assert.equal(persisted.diary,null,'demo diary was written to disk');
+      await p.reload();
+      await id('startDemo').waitFor();
+      assert.equal(await id('downloadLegacyDiary-recent').count(),0,'fresh demo exposed a real archive');
+      console.info('QA_ONBOARDING DEMO: under 16 blocked, 16–17 adult confirmation, no target or persistence');
+    } finally { await firstRun.close(); }
+
+    const legacyBrowser = await browser.newContext({locale:'ru-RU',timezoneId:'Europe/Moscow'});
+    try {
+      await legacyBrowser.route('**/*', route => route.request().url().startsWith(origin+'/') ? route.continue() : route.abort());
+      const p=await legacyBrowser.newPage(), id=k=>p.getByTestId(k);
+      const active = {profile:{name:'Synthetic earlier diary',onboarded:true},days:{'2025-12-31':{weight:76}},keep:{}};
+      const older = {profile:{name:'Synthetic backup'},days:{'2025-12-30':{weight:77}},keep:{}};
+      await p.addInitScript(({active,older})=>{
+        if(localStorage.getItem('qa_legacy_seeded')) return;
+        localStorage.setItem('qa_legacy_seeded','1');
+        localStorage.setItem('balans_session',JSON.stringify({mode:'local',userId:'local',role:'client'}));
+        localStorage.setItem('balans_data',JSON.stringify({...active,diaryCheckpoint:{scope:'local:local',pending:{days:[],profile:false}}}));
+        localStorage.setItem('balans_local_data',JSON.stringify(older));
+      },{active,older});
+      await p.goto(origin);
+      await id('downloadLegacyDiary-recent').waitFor();
+      assert.equal(await id('startLocal').count(),0,'legacy archive restores anonymous editing');
+      assert.equal(await id('tab-day').count(),0,'legacy session reopened anonymous editing');
+      const dl=await Promise.all([p.waitForEvent('download'),id('downloadLegacyDiary-recent').click()]);
+      const exported=JSON.parse(fs.readFileSync(await dl[0].path(),'utf8'));
+      assert.equal(exported.data.days['2025-12-31'].weight,76,'legacy backup dropped prior entries');
+      await p.reload();
+      await id('downloadLegacyDiary-recent').waitFor();
+      assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('balans_local_recovery'))),active);
+      assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('balans_local_data'))),older);
+      console.info('QA_ONBOARDING LEGACY: active local diary and past backup preserved separately with explicit export');
+    } finally { await legacyBrowser.close(); }
+
     for (const viewport of viewports) for (const lang of ['ru','en']) {
       const {width,height}=viewport;
       const context=await browser.newContext({viewport:{width,height},locale:lang==='ru'?'ru-RU':'en-GB',timezoneId:lang==='ru'?'Europe/Moscow':'Europe/London',colorScheme:lang==='ru'?'light':'dark'});
@@ -36,12 +103,25 @@ async function main() {
         const id=s=>page.getByTestId(s);
         await page.goto(origin);
         await id('startDemo').waitFor();
+        assert.equal(await id('startLocal').count(),0,'anonymous diary entry still exists');
         for(const consent of ['terms','privacy','consent']) await id('consent-'+consent).click();
         await id('startDemo').click();
         await page.locator('[data-testid=onbNext], [data-testid=tab-day]').first().waitFor();
         if(await id('onbNext').count()) {
           await id('onbNext').click();
+          await id('onbErrors').waitFor();
+          assert(!await id('onbDone').count(), 'anonymous/demo onboarding accepted an unconfirmed sex');
+          await id('onbSex').getByRole('button').first().click();
+          await id('onbNext').click();
+          await id('onboardingGoalChoice').waitFor();
+          assert.equal(await id('onboardingPlanCalories').count(),0,'onboarding selected an implicit goal');
+          await id('onbDone').evaluate(el=>el.click());
+          assert.equal(await id('tab-day').count(),0,'onboarding finished without a confirmed goal');
+          await id('onboardingGoalChoice').getByRole('button').first().click();
+          const shownTarget = await id('onboardingPlanCalories').innerText();
           await id('onbDone').click();
+          const diaryTarget = await id('diaryTarget').innerText();
+          assert(diaryTarget.includes(shownTarget), 'starting plan was not carried into the diary');
         }
         await id('tab-day').waitFor();
         await id('tab-profile').click();

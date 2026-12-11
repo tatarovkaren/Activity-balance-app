@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Platform, Pressable, View } from 'react-native';
 import { todayISO } from '../core/dates';
+import { makeBackup } from '../core/importers';
+import { downloadText } from '../ui/files';
 import { useStore } from '../data/store';
 import { cloudConfigured, NATIVE_OAUTH, sendEmailCode, signInOAuth, verifyEmailCode, type OAuthProvider } from '../data/cloud';
 import { Btn, Gap, Note, Row, Seg, T, TextField, Fields } from '../ui/kit';
@@ -35,7 +37,7 @@ export function LoginScreen() {
   const t = useTheme();
   const L = useI18n();
   const { tx } = L;
-  const { startLocal, startDemo, startCloud, setConsent, setRole, session, data } = useStore();
+  const { legacyDiaryArchives, legacyArchiveUnsaved, startDemo, startCloud, setConsent, setRole, session, data } = useStore();
   // галочки уже принятой версии документов остаются отмеченными; новая версия — отметить заново
   const c = data.consent.version === LEGAL_VERSION ? data.consent : {};
   const [checks, setChecks] = useState<Record<LegalDoc, boolean>>({
@@ -49,11 +51,14 @@ export function LoginScreen() {
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
   const [err, setErr] = useState('');
-  const cloud = cloudConfigured();
+  const cloud = cloudConfigured() && !legacyArchiveUnsaved;
+  const entryBusy = useRef(false);
 
   const guard = (fn: () => void | Promise<void>) => async () => {
+    if (entryBusy.current) return;
     setErr('');
     if (!agree) return setErr(tx.login.consentRequired);
+    entryBusy.current = true;
     const today = todayISO();
     const keep = (d: string | undefined) => (c === data.consent && d ? d : today);
     setConsent({
@@ -67,6 +72,8 @@ export function LoginScreen() {
       await fn();
     } catch (e) {
       setErr(errorText(L, e));
+    } finally {
+      entryBusy.current = false;
     }
   };
 
@@ -140,8 +147,27 @@ export function LoginScreen() {
       ))}
       {err ? <Note color={t.red}>{err}</Note> : null}
       <Gap h={16} />
-      <Btn kind="solid" title={tx.login.startLocal} onPress={guard(() => startLocal('client'))} testID="startLocal" />
-      <Gap h={8} />
+      {legacyArchiveUnsaved ? <Note color={t.red}>{L.lang === 'ru'
+        ? 'Не удалось защитить прежний дневник перед входом. Скачайте копию и обновите страницу.'
+        : 'Could not preserve the previous diary before sign-in. Download a copy and refresh.'}</Note> : null}
+      {Platform.OS === 'web' ? (['recent', 'saved'] as const).map(key => {
+        const diary = legacyDiaryArchives[key];
+        if (!diary) return null;
+        const ru = L.lang === 'ru';
+        const title = key === 'saved' && legacyDiaryArchives.recent
+          ? ru ? 'Скачать предыдущую копию' : 'Download earlier copy'
+          : ru ? 'Скачать прежний дневник' : 'Download previous diary';
+        return <View key={key} style={{ marginBottom: 8 }}>
+          <Btn small title={title} testID={'downloadLegacyDiary-' + key} onPress={() => {
+            const { profile, days, keep, hand, refs, photoEdits, customFoods } = diary;
+            const backup = makeBackup('local', { profile, days, keep, hand, refs, photoEdits, customFoods });
+            downloadText(`activity-balance-legacy-${key}-${todayISO()}.json`, JSON.stringify(backup, null, 1));
+          }} />
+        </View>;
+      }) : null}
+      <T muted size={12} style={{ textAlign: 'center', marginBottom: 6 }}>{L.lang === 'ru'
+        ? 'ДЕМО: вымышленные данные. Изменения не сохраняются.'
+        : 'DEMO: sample data. Changes are not saved.'}</T>
       <Row style={{ justifyContent: 'center' }}>
         <Btn small title={tx.login.demo} onPress={guard(() => startDemo('client', tx.demo))} testID="startDemo" />
         <Btn small title={tx.login.curatorDemo} onPress={guard(() => startDemo('curator', tx.demo))} testID="startCurator" />

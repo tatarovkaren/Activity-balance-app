@@ -144,6 +144,12 @@ interface Profile {
   layoutMode?: LayoutMode;
   /** Анкета первого входа пройдена (пол, дата рождения, рост, вес). Нет — показываем анкету. */
   onboarded?: boolean;
+  /** Verified anthropometrics checkpoint; the selected date owns the starting weight. */
+  onboardingWeightDate?: ISODate;
+  /** Supervised 16–17 preview is diary-only; no automated energy target. */
+  supervisedOnboarding?: boolean;
+  /** Used to show the first-day next action, not to infer completion. */
+  onboardingCompletedAt?: ISODate;
   /** Напоминать на «Дне», если резервной копии не было 7 дней. Нет поля — да. */
   backupReminder?: boolean;
   /** Уведомления: что и во сколько присылать (пуши, Telegram). Нет поля — по умолчанию (core/notify.ts). */
@@ -1968,7 +1974,7 @@ const FN_URL = SB_URL.replace(/\/$/, '') + '/functions/v1/notify';
 const ISOLATED_PREVIEW = /^https:\/\/pnqeznuzxrzybanuhwnr\.supabase\.co\/?$/.test(SB_URL);
 const BOT = ISOLATED_PREVIEW ? '' : Deno.env.get('TELEGRAM_BOT_TOKEN') || '';
 const COACH_PUSH_ON = Deno.env.get('AB_COACH_PUSH_ENABLED') === '1';
-const SUBJECT = Deno.env.get('VAPID_SUBJECT') || 'mailto:push@activity-balance.app';
+const SUBJECT = Deno.env.get('VAPID_SUBJECT') || 'mailto:redacted@example.invalid';
 const admin: SupabaseClient = createClient(SB_URL, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 
 // ---- секреты в базе (таблица notify_secrets, доступна только серверу) ----

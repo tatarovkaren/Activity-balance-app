@@ -16,10 +16,13 @@ import {
   PROTEIN_DEFAULT,
   PROTEIN_NO_MEASURE,
   validateSetting,
+  type DayPlan,
   type GoalMode,
   type GoalSetting,
 } from '../core/targets';
 import { useStore } from '../data/store';
+import { onboardingPlanCopy } from '../i18n/onboardingPlan';
+import { onboardingFlow } from '../i18n/onboardingFlow';
 import { Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, DateField, Fields } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 import { parseNum } from '../ui/kit.parse';
@@ -42,7 +45,42 @@ function useGoalPlan(profile: Parameters<typeof dayPlan>[0], days: Parameters<ty
   return useMemo(() => dayPlan(profile, days, keep, date), [profile, days, keep, date]);
 }
 
-export function GoalCard() {
+export interface OnboardingGoalCardProps {
+  goal: GoalMode | undefined;
+  onGoalChange: (mode: GoalMode) => void;
+  plan: DayPlan;
+}
+function StartingGoalCard({ goal, onGoalChange, plan }: OnboardingGoalCardProps) {
+  const t = useTheme();
+  const L = useI18n();
+  const { f } = L;
+  const C = onboardingPlanCopy[L.lang];
+  const targets = goal && plan.kind === 'ok' && plan.setting.mode === goal ? plan.targets : null;
+  const needsData = goal && plan.kind === 'noData' && plan.setting.mode === goal;
+  const error = goal && plan.kind === 'error' && plan.setting.mode === goal ? settingErrorText(L, plan.error) : null;
+  return <Card title={C.title} accent={t.amber}>
+    <T muted size={12}>{C.choose}</T><Gap h={8} />
+    <Seg<GoalMode> fit testID="onboardingGoalChoice" value={goal} onChange={onGoalChange}
+      options={GOAL_MODES.map(mode => ({ v: mode, label: C.goal[mode] }))} />
+    {targets && goal ? <><Divider /><T muted size={12}>{C.why[goal]}</T><T bold size={14}>{C.planTitle}</T>
+      <T bold size={20} testID="onboardingPlanCalories">{C.kcal(f.int(targets.kcal))}</T>
+      <T size={13} testID="onboardingPlanMacros">{C.macros(f.int(targets.protein), f.int(targets.fat), f.int(targets.carbs))}</T>
+      <Gap h={6} /><T muted size={12}>{C.expenditure(f.int(targets.E))}</T>
+      {targets.warnings.includes('start') ? <T muted size={12}>{C.starting}</T> : null}
+      <T muted size={12}>{C.estimate}</T><T muted size={12}>{C.refine}</T>
+      {targets.warnings.includes('floored') ? <Note color={t.amber}>{C.raisedToFloor}</Note> : null}
+      {targets.warnings.includes('balanceConflict') ? <Note color={t.amber}>{C.balanceConflict}</Note> : null}
+      <Gap h={4} /><T muted size={12}>{C.profile}</T>
+    </> : needsData ? <><Gap h={6} /><Note>{C.noPlan}</Note></> : error ? <><Gap h={6} /><Note color={t.amber}>{error}</Note></> : null}
+  </Card>;
+}
+export function GoalCard({ onboarding }: { onboarding?: OnboardingGoalCardProps } = {}) {
+  const { data } = useStore();
+  const { lang, tx } = useI18n();
+  return data.profile.supervisedOnboarding ? <Card title={tx.target.title}><T size={13}>{onboardingFlow[lang].teenLocked}</T></Card>
+    : onboarding ? <StartingGoalCard {...onboarding} /> : <ProfileGoalCard />;
+}
+function ProfileGoalCard() {
   const t = useTheme();
   const L = useI18n();
   const { tx, f } = L;

@@ -91,8 +91,8 @@ export function AdviceCard() {
   const { profile, days, keep } = data;
   const today = todayISO();
   const [done, setDone] = useState(false);
-  const res = useMemo(() => (data.curator ? null : weeklyAdvice(profile, days, keep, today)), [data.curator, profile, days, keep, today]);
-  const safety = useMemo(() => safetyNotice(profile, days, keep, today), [profile, days, keep, today]);
+  const res = useMemo(() => (data.curator || profile.supervisedOnboarding ? null : weeklyAdvice(profile, days, keep, today)), [data.curator, profile, days, keep, today]);
+  const safety = useMemo(() => profile.supervisedOnboarding ? null : safetyNotice(profile, days, keep, today), [profile, days, keep, today]);
   const applying = useRef(false);
   const alert = safety ? <View testID="adviceSafety"><Note color={t.amber}>{A.safety(L.f.num(safety.pctWeek, 2))}</Note></View> : null;
   if (done) return <>{alert}<Note color={t.green}>{A.applied}</Note></>;
@@ -136,7 +136,7 @@ export function CuratorAdvice({ id, profile, days }: { id: string; profile: Prof
   const C = A.curator;
   const { session } = useStore();
   const today = todayISO();
-  const res = useMemo(() => weeklyAdvice(profile, days, {}, today), [profile, days, today]);
+  const res = useMemo(() => profile.supervisedOnboarding ? null : weeklyAdvice(profile, days, {}, today), [profile, days, today]);
   const [hidden, setHidden] = useState<Record<string, true>>({});
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const key = id + ':' + (res?.week || '');

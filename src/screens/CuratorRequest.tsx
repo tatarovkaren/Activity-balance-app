@@ -51,7 +51,7 @@ export function CuratorRequestBlock() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [preview, setPreview] = useState<CuratorRequest | null>(null);
-  const configured = !!curatorFormKey();
+  const configured = session.mode !== 'demo' && !!curatorFormKey();
 
   const lastWeight = (): number | null => {
     const dates = Object.keys(data.days).filter((d) => data.days[d as keyof typeof data.days]?.weight != null).sort();
@@ -75,6 +75,12 @@ export function CuratorRequestBlock() {
     const problem = checkRequest({ contactKind, contact }, consent);
     if (problem) return setMsg({ text: problem === 'contact' ? R.problem.contact[contactKind] : R.problem.consent, ok: false });
     const req = build();
+    if (!configured) {
+      markCuratorRequest(false);
+      setPreview(req);
+      setMsg({ text: R.demoNotSent, ok: true });
+      return;
+    }
     setBusy(true);
     setMsg(null);
     try {

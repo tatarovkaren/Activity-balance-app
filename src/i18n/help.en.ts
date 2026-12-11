@@ -8,8 +8,8 @@ export const helpEn = {
   "intro": "A guide to both Light and Advanced: start here, browse the guides, or find an answer below.",
   "quickTitle": "Quick start",
   "quick": [
-    "Sign in or try the demo.",
-    "Check your details in Profile and set nutrition and step goals.",
+    "Sign in to keep your own diary. Demo shows an example but does not retain changes.",
+    "Confirm your date of birth, sex for the formula, height and current weight. Choose an intake goal or start the diary without a target.",
     "On Day, choose a date and log weight, steps and food. Add workouts and wellbeing if useful.",
     "Use Charts to see trends and Expenditure to check your estimate and its confidence.",
     "If you have a coach, send a report from the bottom of Day."
@@ -23,7 +23,7 @@ export const helpEn = {
       "title": "First sign-in",
       "text": [
         "Choose a language and accept the three required agreements. Marketing messages are optional.",
-        "Sign in to sync your diary. View demo opens a sample diary; starting without signing in keeps entries on this device.",
+        "Sign in with Google or email to use your own diary. Without an account, only the demo is available. Changes to its sample data are lost when you leave or refresh.",
         "Use your coach’s invitation link or enter their code during setup or later in Profile."
       ]
     },
@@ -31,8 +31,8 @@ export const helpEn = {
       "id": "onboard",
       "title": "Setup and goals",
       "text": [
-        "Enter your sex, date of birth, height, current weight and, optionally, a target weight. The app uses these as inputs to its estimates.",
-        "Set a daily step goal. The diary opens in Light mode after setup. You can set a nutrition goal later in Profile."
+        "Confirm the sex used in the formula and enter your date of birth, height and current weight. Date of birth gives your age; the app is for ages 18 and over. Height and weight help estimate expenditure. Current weight is also your first diary entry.",
+        "Name, goal weight and step target are optional. Then choose to lose, maintain or gain weight, or explicitly start without a target. A new account opens the diary in Light."
       ]
     },
     {
@@ -47,7 +47,7 @@ export const helpEn = {
       "id": "goal",
       "title": "Calorie and macro goals",
       "text": [
-        "Choose a deficit, maintenance or a surplus, and your pace. The target uses the expenditure estimate. Recalculate it or set a custom target in Profile.",
+        "The starting target uses your goal and estimated expenditure from the details you entered. Later the app uses food logs and weight changes to refine expenditure. The automatic target stays unchanged when the records are not reliable enough to revise it.",
         "Before the first body-fat measurement, protein is based on total weight. After a measurement, it uses lean mass. Carbs use the calories left after protein and fat.",
         "A new goal suggested by your coach appears in Profile. It takes effect only after you accept it."
       ]
@@ -170,11 +170,11 @@ export const helpEn = {
     },
     {
       "q": "Can I log without internet?",
-      "a": "Yes. The diary saves entries on the device and resumes account sync when the connection returns. If the app cannot save, it warns you. Keep the page open until you retry successfully or the entry syncs."
+      "a": "After sign-in, you can log without a connection. The app warns you if it cannot save an entry. Pending entries sync when the connection returns. Without an account, only the demo is available and it does not save changes."
     },
     {
       "q": "Where are my entries stored?",
-      "a": "Without signing in, entries stay in this browser or on this device. Synced entries are available when you sign in on another device. Export a backup before clearing browser data."
+      "a": "Synced account entries are available on other devices after sign-in. Demo changes are not saved. If you used an earlier diary without an account, you may be able to download a previous copy on that device. It is not uploaded automatically."
     },
     {
       "q": "How do I repeat a meal I already logged?",
@@ -247,6 +247,14 @@ export const helpEn = {
     {
       "q": "Why is a weight or body-fat line missing?",
       "a": "Check the date range and your entries. A weight trend needs multiple weigh-ins, and body fat needs its own measurements. The app shows a hint when it lacks data."
+    },
+    {
+      "q": "Why do I need to enter my date of birth, sex, height and current weight?",
+      "a": "These details are required for the starting estimate. Your birth date is used to calculate age, and current weight is also saved as your first diary entry. Goal weight and body measurements can be added later."
+    },
+    {
+      "q": "How is the starting target different from estimated expenditure?",
+      "a": "Expenditure is how much energy you are estimated to use. The target is a guide for intake based on your goal. Initially expenditure comes from a formula, then the app refines it using diary records. An automatic target is not changed when the records are too unreliable."
     },
     {
       "q": "Is this medical advice?",

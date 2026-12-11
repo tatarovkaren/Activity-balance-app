@@ -9,6 +9,7 @@ import { Btn, Card, Divider, Gap, Note, Row, T } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 import { calibLine, detailText, factLine, goalText, reasonText, reliabilityDetails, qualityLabel } from '../ui/format';
 import { useI18n } from '../i18n';
+import { onboardingFlow } from '../i18n/onboardingFlow';
 import { Chart } from '../ui/Chart';
 import { dayPlan, factLags, planForecast } from '../core/targets';
 import { factForecastText, planForecastText, planLine, planNotes } from '../ui/targets';
@@ -239,6 +240,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
       <T size={13} bold color={color}>{value}</T>
     </Row>
   );
+  if (profile.supervisedOnboarding) return <View>{header}<Card><T size={13}>{onboardingFlow[L.lang].teenLocked}</T></Card></View>;
   if (adv) return (
     <View testID="advancedExpenditure">
       {header}

@@ -217,7 +217,8 @@ interface StoreApi {
   /** «Пересчитать сейчас»: планка считается заново по данным на сегодня. */
   recalcGoal: () => void;
   answerProposal: (id: string, accept: boolean) => Promise<void>;
-  startLocal: (role: Role) => Promise<void>;
+  legacyDiaryArchives: { recent?: AppData; saved?: AppData };
+  legacyArchiveUnsaved: boolean;
   startDemo: (role: Role, labels?: DemoLabels) => void;
   startCloud: () => Promise<void>;
   setRole: (r: Role) => void;
@@ -261,6 +262,9 @@ const hhmm = () => {
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
+  const [legacyDiaryArchives, setLegacyDiaryArchives] = useState<{ recent?: AppData; saved?: AppData }>({});
+  const [legacyArchiveUnsaved, setLegacyArchiveUnsaved] = useState(false);
+  const preDemo = useRef<AppData | null>(null);
   const [session, setSession] = useState<Session>({ mode: 'none', userId: '', role: 'client' });
   const [data, setData] = useState<AppData>(EMPTY);
   const [bootRetry, setBootRetry] = useState(0);
@@ -328,13 +332,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // ---- загрузка ----
   useEffect(() => {
     (async () => {
-      const sess = await load<Session>('session', { mode: 'none', userId: '', role: 'client' });
+      const signedOut: Session = { mode: 'none', userId: '', role: 'client' };
+      const persisted = await load<Session>('session', signedOut);
+      const wasLocal = persisted.mode === 'local';
+      const sess = persisted.mode === 'demo' || wasLocal ? signedOut : persisted;
+      const savedLocal = await load<AppData | null>('local_data', null);
+      let recentLocal = await load<AppData | null>('local_recovery', null);
       const cached = await load<DiaryCache<AppData> | null>('data', null);
       const legacy = await load<PendingSync>('sync_pending', NO_PENDING);
-      const checkpoint = cached ? readDiaryCheckpoint(cached, cacheScope(sess), EMPTY, legacy) : { data: EMPTY, pending: NO_PENDING };
+      if (wasLocal && cached) {
+        const { data: active } = readDiaryCheckpoint(cached, cacheScope(persisted), EMPTY, NO_PENDING);
+        if (active !== EMPTY && active.profile && active.days) {
+          recentLocal = active;
+          // Keep the earlier exported archive intact; isolate the formerly active
+          // diary before any new account can replace the shared cache.
+          if (!await save('local_recovery', active)) setLegacyArchiveUnsaved(true);
+        }
+      }
+      setLegacyDiaryArchives({ recent: recentLocal ?? undefined, saved: savedLocal ?? undefined });
+      const checkpoint = cached && sess.mode !== 'none'
+        ? readDiaryCheckpoint(cached, cacheScope(sess), EMPTY, legacy)
+        : { data: EMPTY, pending: NO_PENDING };
       let { data: d, pending: pend } = checkpoint;
       const cloud = supabase();
-      const u = cloud ? await currentUser().catch(() => undefined) : null;
+      const u = cloud && !wasLocal ? await currentUser().catch(() => undefined) : null;
       let s = sess;
       if (u && (sess.mode === 'none' || sess.mode === 'cloud')) s = { mode: 'cloud', userId: u.id, email: u.email, role: sess.role };
       else if (u === null && sess.mode === 'cloud' && cloud) s = { mode: 'none', userId: '', role: sess.role };
@@ -366,9 +387,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ({ data: d, pending: pend } = restored);
       } else pend = NO_PENDING;
       setPending(pend);
-      const had = !!d.profile && Object.keys(d.days || {}).length > 0;
       const pre = await load<PreLogin | null>('pre', null);
-      const base: AppData = migrateBasicMode({ ...EMPTY, ...d, profile: { ...DEFAULT_PROFILE, ...(had ? { onboarded: true } : {}), ...d.profile } });
+      const base: AppData = migrateBasicMode({ ...EMPTY, ...d, profile: { ...DEFAULT_PROFILE, ...d.profile } });
       if (pre && sess.mode === 'none') {
         base.consent = { ...base.consent, ...pre.consent };
         if (pre.invite) base.invite = pre.invite;
@@ -384,8 +404,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [bootRetry, restoreDraft, setPending]);
 
   useEffect(() => {
-    if (ready) save('session', session);
-  }, [session, ready]);
+    if (ready && session.mode !== 'demo' && !legacyArchiveUnsaved) save('session', session);
+  }, [session, ready, legacyArchiveUnsaved]);
 
   // ---- код из ссылки-приглашения (#/invite/КОД) ----
   useEffect(() => {
@@ -425,7 +445,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   // Save every committed edit without a debounce, including its pending queue.
   useLayoutEffect(() => {
-    if (ready && session.mode !== 'none' && !signingOut.current)
+    if (ready && (session.mode === 'cloud' || session.mode === 'local') && !signingOut.current)
       void writeCache(data, scope, readPending());
   }, [data, ready, session.mode, scope, readPending, writeCache]);
 
@@ -529,7 +549,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           }
           let profile = keepProfile || !snap.profile ? cur.profile : { ...DEFAULT_PROFILE, ...snap.profile };
           if (cloudPlanHistoryEnabled()) profile={...profile,planHistory:mergePlanHistory(snap.profile?.planHistory,cur.profile.planHistory)};
-          if (profile.onboarded == null && Object.keys(snap.days).length) profile = { ...profile, onboarded: true };
           return migrateBasicMode({ ...cur, days, profile, keep: keepProfile ? cur.keep : snap.keep ?? cur.keep });
         });
         cloudHydrated.current = true;
@@ -690,7 +709,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }),
     ready,
     localSaveFailed,
-    retryLocalSave: () => { if (session.mode !== 'none') void writeCache(dataRef.current, scope, readPending()); },
+    retryLocalSave: () => { if (session.mode === 'cloud' || session.mode === 'local') void writeCache(dataRef.current, scope, readPending()); },
+    legacyDiaryArchives,
+    legacyArchiveUnsaved,
     loadingCloud: session.mode === 'cloud' && loadingCloud,
     leaving,
     retryCloud: async () => {
@@ -965,20 +986,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
       if (accept) touchProfile();
     },
-    startLocal: async (role) => {
-      const local = await load<AppData | null>('local_data', null);
-      if (local) {
-        const { consent, invite } = dataRef.current;
-        const restored = migrateBasicMode({ ...local, profile: { ...DEFAULT_PROFILE, ...local.profile }, consent, invite });
-        if (!await writeCache(restored, 'local:local', NO_PENDING)) {
-          setSync({ kind: 'offline', code: 'offlineLogout' });
-          return;
-        }
-        setData(restored);
-      }
-      setSession({ mode: 'local', userId: 'local', role });
-    },
     startDemo: (role, labels) => {
+      if (session.mode !== 'none') return;
+      preDemo.current = signedOutData(dataRef.current);
       const today = todayISO();
       // язык и тема, выбранные на экране входа, сохраняются
       setData((cur) => ({
@@ -986,12 +996,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         profile: { ...demoProfile(labels, today), lang: cur.profile.lang, theme: cur.profile.theme, textSize: cur.profile.textSize },
         days: demoDays(today, labels),
         curatorAccount: demoCuratorAccount(today, labels),
-        invite: cur.invite,
         consent: { health: today, terms: today, privacy: today, version: LEGAL_VERSION },
       }));
       setSession({ mode: 'demo', userId: 'demo', role });
     },
     startCloud: async () => {
+      if (legacyArchiveUnsaved) return;
       const u = await currentUser();
       if (!u) return;
       if (session.mode === 'cloud' && session.userId === u.id) return;
@@ -1028,15 +1038,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           repo.current = null;
           repoOwner.current = null;
         }
-        if (session.mode === 'local' && !await save('local_data', dataRef.current)) {
-          setSync({ kind: 'offline', code: 'offlineLogout' });
-          return;
+        if (session.mode === 'local') {
+          if (!await save('local_data', dataRef.current)) {
+            setSync({ kind: 'offline', code: 'offlineLogout' });
+            return;
+          }
+          setLegacyDiaryArchives(prev => ({ ...prev, saved: dataRef.current }));
         }
-        const wipe = session.mode === 'demo' || session.mode === 'cloud';
-        if (wipe) await clearAll();
-        setPending({ days: [], profile: false });
-        if (wipe)
-          setData((cur) => ({ ...EMPTY, profile: { ...DEFAULT_PROFILE, lang: cur.profile.lang, theme: cur.profile.theme } }));
+        if (session.mode === 'cloud') await clearAll();
+        setPending(NO_PENDING);
+        if (session.mode === 'demo') {
+          setData(preDemo.current ?? EMPTY);
+          preDemo.current = null;
+        } else if (session.mode === 'local') {
+          setData(cur => signedOutData(cur));
+        } else if (session.mode === 'cloud') {
+          setData(cur => ({ ...EMPTY, profile: { ...DEFAULT_PROFILE, lang: cur.profile.lang, theme: cur.profile.theme } }));
+        }
         setSession({ mode: 'none', userId: '', role: 'client' });
       } finally {
         signingOut.current = false;
