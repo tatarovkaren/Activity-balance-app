@@ -55,6 +55,8 @@ async function main() {
       await id('diaryQualityInfo').click();
       assert((await id('diaryTarget').innerText()).includes('—'),'teen demo computed an automatic target');
       assert.equal(await id('gainDynamics').count(),0,'teen demo received gain analysis');
+      await id('diaryReliabilityClose').click();
+      await id('diaryReliabilityDialog').waitFor({state:'hidden'});
       const persisted = await p.evaluate(() => ({
         mode:JSON.parse(localStorage.getItem('balans_session') || '{}').mode,
         diary:localStorage.getItem('balans_data'),
@@ -237,6 +239,8 @@ async function main() {
           await id('diaryQualityInfo').click();
           const diaryTarget = await id('diaryTarget').innerText();
           assert(diaryTarget.includes(shownTarget), 'starting plan was not carried into the diary');
+          await id('diaryReliabilityClose').click();
+          await id('diaryReliabilityDialog').waitFor({state:'hidden'});
         }
         await id('tab-day').waitFor();
         await id('tab-profile').click();
