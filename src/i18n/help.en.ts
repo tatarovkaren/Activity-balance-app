@@ -78,7 +78,8 @@ export const helpEn = {
       "text": [
         "Strength workout expenditure is estimated from duration and weight. Cardio uses average heart rate when entered, otherwise an estimate based on weight and duration.",
         "Both modes have average and maximum heart-rate fields when logging by heart rate. The average is used for the estimate; maximum can be recorded for the report.",
-        "If your daily total already includes steps from walking, running or other step-based cardio, add their count to the workout. The app subtracts them from ordinary steps to avoid counting the activity twice. You can log multiple workouts per day."
+        "If your daily total already includes steps from walking, running or other step-based cardio, add their count to the workout. The app subtracts them from ordinary steps to avoid counting the activity twice. You can log multiple workouts per day.",
+        "You can set a weekly goal above 7 in Profile. In Advanced, the Day counter includes each workout with a duration."
       ]
     },
     {

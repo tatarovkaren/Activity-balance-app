@@ -396,7 +396,7 @@ export const en: Dict = {
         countWide: (done, goal) => `${done} of ${goal} this week`,
         letter: { cardio: 'C', strength: 'S', mixed: 'C+S' },
         a11y: (day, kind) => `${day}: ${kind === 'cardio' ? 'cardio' : kind === 'strength' ? 'strength' : kind === 'mixed' ? 'cardio and strength' : 'no workout'}`,
-        recommend: (goal) => `We recommend ${goal} workouts a week, with strength training on at least two days.`,
+        goalAndStrength: (goal) => `Weekly workout goal: ${goal}. We recommend strength training on at least two days.`,
         goalOnly: (goal) => `Weekly goal: ${goal} workouts.`,
         left: (left, strengthLeft) =>
           `${left} to go` +
@@ -925,7 +925,7 @@ export const en: Dict = {
     goal: 'Goal, kg',
     stepGoal: 'Step goal',
     workoutGoal: 'Workouts per week',
-    workoutGoalNote: 'From 2 to 7, 3 by default. Weeks start on Monday.',
+    workoutGoalNote: 'Minimum 2, no upper limit. Default: 3. Weeks start on Monday.',
     protein: 'Protein, g per kg of weight',
     proteinPh: 'set by your coach',
     measureFreq: 'Body measurement frequency',

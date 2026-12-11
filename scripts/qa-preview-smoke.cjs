@@ -138,8 +138,24 @@ async function main() {
         for(const mode of [0,1]) {
           await appearance();
           await id('uiMode').getByRole('button').nth(mode).click();
+          const weeklyGoal = mode === 0 ? '10' : '12';
+          if (viewport.id === 'phone') {
+            if (!await id('workoutGoal').isVisible()) await id('profileSection-goals').click();
+            const input = id('workoutGoal');
+            await input.fill('');
+            await input.pressSequentially(weeklyGoal);
+            assert.equal(await input.inputValue(), weeklyGoal, 'weekly goal capped or first digit changed during input');
+            await input.blur();
+            assert.equal(await input.inputValue(), weeklyGoal, 'weekly goal did not save above seven');
+          }
           await id('tab-day').click();
           await id('diaryProgress').waitFor();
+          if (viewport.id === 'phone' && mode === 1) {
+            await id('weekCount').waitFor();
+            assert.match(await id('weekCount').innerText(), /(?:из|of) 12(?:\s|$)/);
+            await id('weekHint').waitFor();
+            assert.match(await id('weekHint').innerText(), /(?:План тренировок на неделю|Weekly workout goal): 12/);
+          }
           await id('diaryReliabilityCompact').waitFor();
           assert.equal(await id('diaryTarget').count(),0,'collapsed reliability leaked the target row');
           assert.equal(await id('diaryCoverage').count(),0,'collapsed reliability leaked the coverage row');
