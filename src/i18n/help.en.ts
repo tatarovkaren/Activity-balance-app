@@ -47,8 +47,8 @@ export const helpEn = {
       "id": "goal",
       "title": "Calorie and macro goals",
       "text": [
-        "Choose a deficit, maintenance or a surplus, and your pace. The target uses the expenditure estimate. Recalculate it or set a custom target in Profile.",
-        "Before the first body-fat measurement, protein is based on total weight. After a measurement, it uses lean mass. Carbs use the calories left after protein and fat.",
+        "Choose a deficit, maintenance or surplus and a pace. At the start of a new week the app checks whether the automatic target can be refined. If evidence is limited, it retains the previous target for the same goal or uses a starting estimate. In Profile you can request a recalculation or set a manual target.",
+        "Protein is based on total body weight until suitable measurements are available to estimate body fat, then on lean mass. The app also calculates fat and carbohydrate targets. Previously saved targets are not rewritten.",
         "A new goal suggested by your coach appears in Profile. It takes effect only after you accept it."
       ]
     },
@@ -57,18 +57,18 @@ export const helpEn = {
       "title": "Day: date, weight, steps and connection",
       "text": [
         "Both Light and Advanced have a calendar next to the arrows. Select the date before logging or sending a report.",
-        "Light keeps weight and steps in view and opens other entries in short forms. Advanced shows more detail. Tap the mode badge to switch.",
-        "The steps bar updates as you type. Leave the field or press Enter to finish entering the value.",
-        "Green arrows next to the mode badge mean the server is responding. Red means the connection is unavailable or not yet confirmed. Tap the icon to open the status just below it, and tap anywhere to dismiss."
+        "In Light, open Weight or Activity (steps and workouts), enter your data and tap Save. Advanced shows more details. The mode badge changes the display, not your nutrition goal.",
+        "Tap the date on Day to return to today. The step bar updates as you type; in Light, tap Save to keep your changes.",
+        "Green arrows mean the server is responding. Red means the connection is offline or unconfirmed, or you are using the diary without a cloud account. Tap the icon for details. If Retry sync appears, use it to try again."
       ]
     },
     {
       "id": "food",
       "title": "Nutrition and the food tracker",
       "text": [
-        "On Day, Add food and the Nutrition section lead to the same options in both modes: the food tracker, FatSecret, file import and manual entry.",
+        "On Day, use Food in Light or Add food in the Advanced nutrition card. The shared menu offers manual entry, the built-in tracker, FatSecret, file import and PhotoLab BETA when available.",
         "Choose a meal, find a food and adjust the portion. For a custom food, use calories and macros per 100 g from the label or recipe.",
-        "To log a similar meal, tap Repeat, choose the suggested past meal and review portions before saving. The original entry stays unchanged.",
+        "Repeat a recent meal from the food menu, or choose Repeat next to a meal in the tracker. Check the portions before saving. The original meal does not change.",
         "For packaged food, try searching by name or barcode. Check the result against the label."
       ]
     },
@@ -76,9 +76,9 @@ export const helpEn = {
       "id": "workout",
       "title": "Workouts and heart rate",
       "text": [
-        "Choose cardio or strength and enter the duration. Strength estimates use intensity; cardio can use average heart rate.",
+        "Strength workout expenditure is estimated from duration and weight. Cardio uses average heart rate when entered, otherwise an estimate based on weight and duration.",
         "Both modes have average and maximum heart-rate fields when logging by heart rate. The average is used for the estimate; maximum can be recorded for the report.",
-        "If your tracker includes workout steps in the daily total, enter them in Workout steps to avoid counting the same activity twice."
+        "If your daily total already includes steps from walking, running or other step-based cardio, add their count to the workout. The app subtracts them from ordinary steps to avoid counting the activity twice. You can log multiple workouts per day."
       ]
     },
     {
@@ -87,16 +87,16 @@ export const helpEn = {
       "text": [
         "Choose a wellbeing score from 1 to 10 in either mode. In Light, tap Save in the form. Use the comment to explain anything unusual.",
         "At the bottom of Day, open the report, check its date and confirm sending it to your coach. Downloading a report does not send it. If it is waiting for a connection, the server has not accepted it yet.",
-        "Coach replies appear below the date on Day in both modes. Tap the banner to read the reply in a popup, including replies for earlier dates."
+        "In either mode, use Coach replies at the top of Day to reopen the conversation and reply. The report date is separate from the send date and time shown on each message."
       ]
     },
     {
       "id": "fact",
       "title": "Expenditure and confidence",
       "text": [
-        "The app starts with a formula, then compares logged food with the weight trend. Expenditure distinguishes the daily estimate, an average and a weight-trend estimate.",
-        "The tab shows whether there is enough data for the estimate. Flag unusual days and incomplete logs so they do not distort the calculation.",
-        "The target date projects the current pace; it is not a promise."
+        "Daily burn, average burn and the diary-refined estimate are different figures. The estimate takes account of how much data you have, how recent it is, weekday and weekend coverage, and consistency.",
+        "Marking food as incomplete leaves those calories out of the expenditure calculation, but does not by itself exclude the weigh-in. Unusual weigh-ins and the following 2–3 days can be left out of the weight trend. Logged fields do not prove target adherence or capture everything you ate.",
+        "By plan uses the pace of your active target. By trend uses observed changes in weight. A date or range is an estimate if the pace continues. The trend date may be absent when evidence is limited or recent weeks do not support a pace toward the goal."
       ]
     },
     {
@@ -104,7 +104,7 @@ export const helpEn = {
       "title": "Charts and body measurements",
       "text": [
         "Choose a metric and date range on Charts. The range stays selected when you switch metrics. Select a point to see its date and values, and use the arrows to move between recorded points.",
-        "Choose PNG or PDF to save a chart. The Day trend view shows separate weight and body-fat lines when enough data is available.",
+        "Choose PNG or PDF to save a chart. On Day, weight and estimated body fat appear as separate lines when there is enough data. The selected weight-chart period and the goal forecast in Expenditure can use different periods and methods.",
         "Enter body measurements for the date you took them. Previous measurements shown as hints do not create new entries."
       ]
     },
@@ -112,7 +112,7 @@ export const helpEn = {
       "id": "photo",
       "title": "Food photos: estimates, not measurements",
       "text": [
-        "Open the food tracker and choose the photo option if available. Demo mode does not analyze the image; it shows a sample draft.",
+        "Open the food menu on Day and choose PhotoLab · BETA if available. In demo mode the app shows a sample draft without analysing your photo.",
         "Review the foods, portions and ingredients you cannot see, such as oil or sauce. A photo alone does not guarantee accuracy.",
         "Edit the draft before saving. If you know the weight, enter it instead of relying on the photo estimate."
       ]
@@ -121,7 +121,7 @@ export const helpEn = {
       "id": "import",
       "title": "FatSecret, history and backups",
       "text": [
-        "Connect FatSecret in Profile → Data sources. Import from Day → Nutrition, not from the connection settings.",
+        "Connect FatSecret in Profile → Data sources. To import, open Day → Food (Light) or Day → Add food (Advanced), then FatSecret. A successful direct import returns to Day. The window stays open if there is an error or nothing was added.",
         "If direct import is unavailable, export your diary from FatSecret and choose FS CSV. The web app supports CSV and supported PDF reports. Check the selected dates; empty days are skipped and manual entries are not overwritten.",
         "Use the export option in Data sources to make a backup. Save the file before clearing your browser or moving local data."
       ]
@@ -166,7 +166,7 @@ export const helpEn = {
     },
     {
       "q": "What do the arrows next to the mode badge mean?",
-      "a": "Green means the server is responding. Red means the connection is not confirmed. Tap the icon for details. Green does not mean every entry has uploaded; check diary sync at the bottom of the screen."
+      "a": "Green means the server is responding, not that every entry is uploaded. Red means the connection is unconfirmed or you are using the diary without a cloud account. Tap the icon for details; select Retry sync when available."
     },
     {
       "q": "Can I log without internet?",
@@ -182,7 +182,7 @@ export const helpEn = {
     },
     {
       "q": "Where do I connect FatSecret and import a file?",
-      "a": "Connect in Profile → Data sources. Import in Day → Nutrition: choose FatSecret for direct import or FS CSV for a file. Use a file if direct import is unavailable."
+      "a": "Connect FatSecret in Profile → Data sources. To import, open Day → Food (Light) or Day → Add food (Advanced), then FatSecret. A successful direct import returns to Day. The window stays open if there is an error or nothing was added. For a file, choose FS CSV."
     },
     {
       "q": "Where do food nutrition values come from?",
@@ -202,7 +202,7 @@ export const helpEn = {
     },
     {
       "q": "Where can I read a coach reply?",
-      "a": "Tap the new-message banner below the date on Day. The reply opens in a popup in both modes. You do not need to change the current date to read an earlier reply."
+      "a": "In either mode, use Coach replies at the top of Day to reopen the conversation and reply. The report date is separate from the send date and time shown on each message. The badge counts new messages; read threads remain available."
     },
     {
       "q": "What can my coach see?",
@@ -226,7 +226,7 @@ export const helpEn = {
     },
     {
       "q": "Why is my estimated expenditure different from the formula?",
-      "a": "The formula gives a starting estimate. The weight-based estimate uses your food log and weight trend. Missing or incomplete entries can affect it. Check confidence, not just the number."
+      "a": "The formula gives a starting estimate. The refined figure blends it with an estimate based on nutrition and weight when there is enough evidence. Reliability measures the quality of the entries, not the probability that the estimate is right."
     },
     {
       "q": "When should I weigh myself?",
@@ -238,15 +238,27 @@ export const helpEn = {
     },
     {
       "q": "Why log workout steps separately?",
-      "a": "If the steps are already in your daily total, this helps the app avoid counting the same activity both as walking and as a workout."
+      "a": "For step-based cardio such as walking or running: if the steps already count toward your daily total, the app will avoid counting them again as ordinary walking."
     },
     {
       "q": "How do I change my calorie or protein target?",
-      "a": "Open goal settings in Profile. Choose a mode and pace or enter a custom calorie target. The protein label shows whether its multiplier uses total weight or lean mass."
+      "a": "Open Profile → My data and goals. Choose a goal and pace or set a manual target. If there is not enough evidence for an automatic update, your target for this goal may stay the same."
     },
     {
       "q": "Why is a weight or body-fat line missing?",
-      "a": "Check the date range and your entries. A weight trend needs multiple weigh-ins, and body fat needs its own measurements. The app shows a hint when it lacks data."
+      "a": "Check the period and your entries. A weight line on Day needs multiple weigh-ins. Body fat is estimated from body measurements; the line requires suitable measurements."
+    },
+    {
+      "q": "Why did my automatic target stay the same?",
+      "a": "Automatic updates need reliable evidence. When it is limited, the app retains the previously accepted target for the same goal or uses a starting estimate. The expenditure estimate can change while the target stays the same."
+    },
+    {
+      "q": "When do weekly tips appear?",
+      "a": "The app first checks whether weight is moving toward the goal. A regular food-intake mismatch tip needs enough evidence from two completed weeks. Not now hides the same tip for the same goal for 28 days, but does not hide different reasons or separate safety notices. If you have a coach, you can review their goal proposal."
+    },
+    {
+      "q": "Why is there no trend date, or why is there a range?",
+      "a": "A trend date may be absent if the pace cannot be estimated reliably or weight is not moving toward the goal. With medium reliability and a consistent direction, the app shows a range. It is a guide only if the pace continues."
     },
     {
       "q": "Is this medical advice?",
@@ -254,5 +266,5 @@ export const helpEn = {
     }
   ],
   "moreTitle": "Still need help?",
-  "more": "If you have a coach, ask in a report comment. When reporting a technical problem, include the version from About, your device and the step where it happened."
+  "more": "To reply to your coach, open Coach replies on Day. If something goes wrong, include the version from About, your device and the step where it happened."
 };
