@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.74.0',
+    ru: ['Графики выгружаются в фирменном оформлении Activity Balance в PNG и PDF.', 'Кнопка i в карточке достоверности открывает пояснение поверх экрана без прокрутки.'],
+    en: ['Export charts as PNG or PDF with Activity Balance branding.', 'Tap i on the data reliability card to open the explanation without scrolling.'],
+  },
+  {
     v: '0.73.0',
     ru: ['На вкладке «Расход» можно отдельно вернуть вес и питание в расчёт, не меняя записи дневника.', 'На графике веса виден диапазон прогноза, если данных достаточно для его расчёта.', 'Для цели «Поддержание» можно задать свой коридор веса. Цель и калорийная планка сами не меняются.'],
     en: ['In Expenditure, include weight and nutrition in calculations separately without editing diary entries.', 'The weight chart shows the forecast range when the data supports one.', 'Set your own weight range for maintenance. Your goal and calorie target do not change automatically.'],
