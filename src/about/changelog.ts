@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.72.0',
+    ru: ['При цели «Набор» на вкладке «День» появилась динамика веса и расчётного состава тела. В Advanced и кабинете куратора доступны график и подробности.', 'При недостатке замеров вывод о составе не показывается. Калорийная планка не меняется.'],
+    en: ['With a weight gain goal, Day now shows weight and estimated body composition trends. Advanced and the coach dashboard add a chart and details.', 'Composition estimates are hidden when measurements are insufficient. Calorie targets are unchanged.'],
+  },
+  {
     v: '0.71.1',
     ru: ['В Профиле можно задать больше семи тренировок в неделю. Счётчик в дневнике работает как прежде.', 'Стартовая анкета поясняет: умеренный темп снижения по умолчанию — 0,5% массы тела в неделю. Темп можно изменить в Профиле.'],
     en: ['Set a weekly workout goal above seven in Profile. The diary counter still works as before.', 'The start form explains the default moderate weight-loss pace: 0.5% of body weight per week. You can change the pace in Profile.'],
