@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.71.1',
+    ru: ['В Профиле можно задать больше семи тренировок в неделю. Счётчик в дневнике работает как прежде.', 'Стартовая анкета поясняет: умеренный темп снижения по умолчанию — 0,5% массы тела в неделю. Темп можно изменить в Профиле.'],
+    en: ['Set a weekly workout goal above seven in Profile. The diary counter still works as before.', 'The start form explains the default moderate weight-loss pace: 0.5% of body weight per week. You can change the pace in Profile.'],
+  },
+  {
     v: '0.71.0',
     ru: ['При первом входе обязательная анкета и понятная стартовая планка. Без аккаунта доступно только демо без сохранения.', 'Блок достоверности стал компактнее. Пояснения в приложении и ЧаВо обновлены.', 'Кабинет куратора показывает планку из отчёта или объясняет, каких данных не хватает.'],
     en: ['First sign-in now requires a short form and explains the starting target. Without an account, only the demo is available and changes are not saved.', 'The data reliability card is more compact. In-app help and the FAQ have been updated.', 'The coach dashboard shows the target from the report or explains which data is missing.'],
