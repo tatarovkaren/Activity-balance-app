@@ -96,6 +96,77 @@ async function main() {
       } finally { await c.close(); }
     }
 
+    for (const lang of ['ru','en']) {
+      const c=await browser.newContext({viewport:{width:277,height:760},locale:lang==='ru'?'ru-RU':'en-GB',timezoneId:'Europe/Moscow'});
+      try {
+        await c.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
+        const p=await c.newPage(), id=k=>p.getByTestId(k);
+        await p.clock.setFixedTime(new Date('2026-12-11T12:00:00Z'));
+        await p.goto(origin);
+        for (const consent of ['terms','privacy','consent']) await id('consent-'+consent).click();
+        await id('startDemo').click();
+        await id('onbSex').getByRole('button').first().click();
+        await id('onbNext').click();
+        await id('onboardingGoalChoice').getByRole('button').first().click();
+        await id('onbDone').click();
+        const effects = () => id('factExclusionsToggle').click();
+        await id('tab-fact').click();
+        await effects();
+        const restore = id('fact-restore-weight-2026-11-14');
+        const undo = id('fact-undo-weight-2026-11-14');
+        await restore.click();
+        await undo.waitFor();
+        await id('factPrevDay').click();
+        await undo.waitFor();
+        await id('factNextDay').click();
+        await undo.click();
+        await restore.waitFor();
+        await id('tab-charts').click();
+        await id('chartGoalDate').waitFor();
+        assert.equal(await id('chartForecastBand').count(),0,'single date produced an invented range');
+        await id('tab-fact').click();
+        for(let i=0;i<14;i++) await id('factPrevDay').click();
+        await id('tab-charts').click();
+        await id('chartForecastBand').waitFor();
+        assert.equal(await id('chartGoalDate').innerText(),lang==='ru'?'05.01.2027 – 26.02.2027':'Jan 5, 2027 – Feb 26, 2027');
+        const before=await id('chartGoalDate').innerText();
+        await id('chartsPeriodSelect').getByRole('button').first().click();
+        assert.equal(await id('chartGoalDate').innerText(),before,'changing history period altered existing forecast range');
+        assert(await id('chartForecastBand').evaluate(e=>e.getBoundingClientRect().right<=innerWidth+1));
+
+        await id('tab-fact').click();
+        for(let i=0;i<14;i++) await id('factNextDay').click();
+        await id('tab-profile').click();
+        await id('profileSection-goals').click();
+        await id('goalMode').getByRole('button',{name:lang==='ru'?'Поддержание':'Maintenance',exact:true}).click();
+        await id('maintenanceLower').fill('95');
+        await id('maintenanceUpper').fill('70');
+        await id('maintenanceSave').click();
+        await id('maintenanceInvalid').waitFor();
+        await id('maintenanceLower').fill(lang==='ru'?'70,5':'70.5');
+        await id('maintenanceUpper').fill('90');
+        await id('maintenanceSave').click();
+        await id('maintenanceClear').waitFor();
+        await id('tab-day').click();
+        assert.match(await id('maintenanceStatus').innerText(),lang==='ru'?/в коридоре/:/within range/);
+        await id('tab-profile').click();
+        if(!await id('uiMode').isVisible()) await id('profileSection-appearance').click();
+        await id('uiMode').getByRole('button').last().click();
+        await id('tab-day').click();
+        await id('maintenanceStatus').waitFor();
+        await id('tab-fact').click();
+        await effects();
+        await restore.waitFor();
+        await id('tab-profile').click();
+        if (!await id('maintenanceLower').isVisible()) await id('profileSection-goals').click();
+        assert.equal(await id('maintenanceLower').inputValue(),lang==='ru'?'70,5':'70.5');
+        await id('maintenanceClear').click();
+        await id('tab-day').click();
+        assert.equal(await id('maintenanceStatus').count(),0);
+        console.info('QA_DIARY_PLANNING '+lang+': restore and undo/selected date, exact forecast band, locale bounds validation, both modes');
+      } finally { await c.close(); }
+    }
+
     const legacyBrowser = await browser.newContext({locale:'ru-RU',timezoneId:'Europe/Moscow'});
     try {
       await legacyBrowser.route('**/*', route => route.request().url().startsWith(origin+'/') ? route.continue() : route.abort());

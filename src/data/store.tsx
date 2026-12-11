@@ -1,3 +1,4 @@
+import { changeIncludedCategory } from '../core/reinclude';
 // Состояние приложения: локальная рабочая копия + синхронизация с облаком.
 // Правила синхронизации из прототипа: флаг неотправленных изменений; без флага облако главнее;
 // с флагом — объединение, где заполненные локальные поля побеждают; пустое не затирает заполненное.
@@ -8,7 +9,7 @@ import { AppState, Platform } from 'react-native';
 import { addMonthsClamped, todayISO, type ISODate } from '../core/dates';
 import { compactEntry, mergeDays } from '../core/merge';
 import { mergeImportedUiMode, migrateBasicMode } from '../core/uiModeMigration';
-import { DEFAULT_PROFILE, type DayEntry, type DayMap, type KeepMap, type PhotoMeal, type Plan, type Profile } from '../core/types';
+import { DEFAULT_PROFILE, type DayEntry, type DayMap, type KeepCategory, type KeepMap, type PhotoMeal, type Plan, type Profile } from '../core/types';
 import type { HandProfile } from '../core/photo/estimate';
 import { addPhotoMeal, editsFromMeal, removePhotoMeal, type PhotoEdit } from '../core/photo/meals';
 import type { Food } from '../core/photo/foods';
@@ -181,7 +182,7 @@ interface StoreApi {
   applyFatSecret: (rows: FatSecretDay[]) => Promise<{ added: number; skipped: number }>;
   replaceDays: (days: DayMap) => void;
   setProfile: (patch: Partial<Profile>) => void;
-  setKeep: (date: ISODate, keep: boolean) => void;
+  setKeep: (date: ISODate, category: KeepCategory, keep: boolean) => void;
   setHand: (h: HandProfile) => void;
   addRef: (r: FoodRef) => void;
   removeRef: (id: string) => void;
@@ -814,13 +815,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setData((cur) => migrateBasicMode({ ...cur, profile: { ...cur.profile, ...patch } }));
       touchProfile();
     },
-    setKeep: (date, keep) => {
-      setData((cur) => {
-        const k = { ...cur.keep };
-        if (keep) k[date] = true;
-        else delete k[date];
-        return { ...cur, keep: k };
-      });
+    setKeep: (date, category, keep) => {
+      setData((cur) => ({ ...cur, keep: changeIncludedCategory(cur.keep, date, category, keep) }));
       touchProfile();
     },
     setHand: (h) => setData((cur) => ({ ...cur, hand: h })),

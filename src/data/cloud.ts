@@ -1,3 +1,4 @@
+import { validCorridor } from '../core/maintenance-corridor';
 import { coachNoticeTarget, isCoachNoticeId } from "../core/coachNotice";
 // Облако (Supabase / PostgreSQL). Включается, если заданы EXPO_PUBLIC_SUPABASE_URL и
 // EXPO_PUBLIC_SUPABASE_ANON_KEY. Без них приложение работает локально (данные в браузере).
@@ -101,11 +102,15 @@ export function supabaseRepo(userId: string): CloudRepo {
       if (days.error) throw days.error;
       const map: DayMap = {};
       for (const r of days.data || []) map[r.date as string] = r.data as DayEntry;
+      // The curator snapshot exposes profiles.data, but never the owner-only anomaly_keep.
+      const { $maintenanceCorridor: corridor, ...keep } = (prof.data?.anomaly_keep ?? {}) as KeepMap & {
+        $maintenanceCorridor?: Profile['maintenanceCorridor'];
+      };
       let profile = (prof.data?.data as Profile) || undefined;
       if (profile) {
         // Never trust a private ledger accidentally supplied in the ordinary shared profile.
-        const {planHistory: _privateHistory,...shared} = profile;
-        profile = shared;
+        const {planHistory: _privateHistory, maintenanceCorridor: _privateCorridor, ...shared} = profile;
+        profile = validCorridor(corridor) ? { ...shared, maintenanceCorridor: corridor } : shared;
       }
       if (profile && cloudPlanHistoryEnabled()) {
         const history: PlanSnapshot[] = [];
@@ -118,7 +123,7 @@ export function supabaseRepo(userId: string): CloudRepo {
         }
         profile={...profile,planHistory:mergePlanHistory(history)};
       }
-      return { profile, keep: (prof.data?.anomaly_keep as KeepMap) || undefined, days: map };
+      return { profile, keep: prof.data?.anomaly_keep ? keep : undefined, days: map };
     },
     async pushDays(input) {
       if (!workoutListsSupported && Object.values(input).some((day) => day?.additionalWorkouts?.length)) {
@@ -150,7 +155,7 @@ export function supabaseRepo(userId: string): CloudRepo {
       }
     },
     async pushProfile(p, keep) {
-      const {planHistory,...shared}=p;
+      const {planHistory, maintenanceCorridor, ...shared}=p;
       if (cloudPlanHistoryEnabled() && planHistory?.length) {
         const rows=mergePlanHistory(planHistory);
         for(let i=0;i<rows.length;i+=100) {
@@ -159,7 +164,7 @@ export function supabaseRepo(userId: string): CloudRepo {
           if(error) throw error;
         }
       }
-      const { error } = await sb.from('profiles').upsert({ id: userId, data: shared, anomaly_keep: keep, sex: p.sex });
+      const { error } = await sb.from('profiles').upsert({ id: userId, data: shared, anomaly_keep: { ...keep, $maintenanceCorridor: maintenanceCorridor ?? null }, sex: p.sex });
       if (error) throw error;
     },
   };

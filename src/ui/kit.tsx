@@ -233,6 +233,7 @@ export function TextField({
   testID,
   secure,
   numeric,
+  decimal,
 }: {
   label?: string;
   value: string | undefined;
@@ -243,6 +244,7 @@ export function TextField({
   secure?: boolean;
   /** Цифровая клавиатура на телефоне (дата). */
   numeric?: boolean;
+  decimal?: boolean;
 }) {
   const t = useTheme();
   const k = useFs();
@@ -257,8 +259,8 @@ export function TextField({
         placeholderTextColor={t.muted + '99'}
         multiline={multiline}
         secureTextEntry={secure}
-        inputMode={numeric ? 'numeric' : undefined}
-        keyboardType={numeric ? 'number-pad' : undefined}
+        inputMode={decimal ? 'decimal' : numeric ? 'numeric' : undefined}
+        keyboardType={decimal ? 'decimal-pad' : numeric ? 'number-pad' : undefined}
         style={[
           s.input,
           s.inputWrap,

@@ -1,9 +1,10 @@
+import { includesCategory } from './reinclude';
 // «Расход по факту» — адаптивная оценка без необычных дней (ТЗ v35, раздел «Баланс энергии»).
 // Ключевая функция продукта: честность важнее скорости реакции.
 
 import { dayDiff, parseISO, shiftDate, type ISODate } from './dates';
 import { lastBodyFat } from './body';
-import { analysisKcal, nutritionEvidence, kcalMismatch, energyModel, KCAL_PER_KG, PaceIndex, weightNear, type EnergyResult } from './energy';
+import { analysisKcal, dayKcal, nutritionEvidence, kcalMismatch, energyModel, KCAL_PER_KG, PaceIndex, weightNear, type EnergyResult } from './energy';
 import type { AnomalyReason, DayEntry, DayMap, KeepMap, Profile } from './types';
 
 export const PARAMS = {
@@ -51,7 +52,7 @@ export function wls(pts: [number, number, number][]): WLSFit | null {
  * Автонаходка «мало калорий» считается как «неполный дневник» (incomplete), скачок веса — weightJump.
  * Текст подписей — в словарях src/i18n, ядро отдаёт только коды и числа.
  */
-export type ExclReason = AnomalyReason | 'weightJump';
+export type ExclReason = AnomalyReason | 'weightJump' | 'afterUnusual';
 
 /** Пояснение автонаходки: отклонение веса от тренда (кг) или калории дня против обычных. */
 export type AutoDetail = { kind: 'weightJump'; dv: number } | { kind: 'lowKcal'; kcal: number; usual: number };
@@ -142,7 +143,7 @@ export interface AdaptiveResult {
   reliability: Reliability;
   autoList: AutoItem[];
   exclList: ExclItem[];
-  kept: AutoItem[];
+  kept: ExclItem[];
   recList: ISODate[];
   /** Independent masks, across the modeled history, not just the visible 28-day reasons. */
   weightExcluded?: ISODate[];
@@ -180,9 +181,13 @@ export function adaptiveTDEE(sel: ISODate, ctx: ModelCtx, keep: KeepMap): Adapti
   const { days: all } = ctx;
   const P = PARAMS;
   const model = makeDayModel(ctx);
+  const kcalForAnalysis = (d: ISODate) => {
+    const e = all[d];
+    return (includesCategory(keep, d, 'food', false) ? dayKcal(e) : analysisKcal(e)) || 0;
+  };
   const has = (d: ISODate) => {
     const e = all[d];
-    return !!e && ((e.weight || 0) > 0 || (analysisKcal(e) || 0) > 0);
+    return !!e && ((e.weight || 0) > 0 || kcalForAnalysis(d) > 0);
   };
   const known = Object.keys(all)
     .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= sel && has(d))
@@ -205,34 +210,40 @@ export function adaptiveTDEE(sel: ISODate, ctx: ModelCtx, keep: KeepMap): Adapti
     const wv = e.weight || 0;
     W[d] = wv > 0 ? wv : 0;
     if (wv > 0) lastW = wv;
-    const k = analysisKcal(e) || 0;
+    const k = kcalForAnalysis(d);
     K[d] = k > 0 ? k : 0;
     man[d] = e.anomaly;
     const m = all[d] && K[d] > 0 ? model(e, d, lastW || undefined) : null;
     F[d] = m ? m.total : 0;
   }
 
-  // Independent weight and intake exclusions. Explicit incomplete nutrition is never
-  // silently reintroduced by a day-level override of automatic detections.
+  // Legacy day-level flags remain auto-only. An explicit restore affects one category.
   const weightExcl: Record<string, ExclReason> = {};
   const foodExcl: Record<string, ExclReason> = {};
   const exclusions: ExclItem[] = [];
   const rec: Record<string, boolean> = {};
   const autoList: AutoItem[] = [];
-  const kept: AutoItem[] = [];
+  const kept: ExclItem[] = [];
   let wRun = 0;
   let exRun = 0;
   let lastExEnd = -99;
   let lastExRun = 0;
   days.forEach((d, i) => {
     const manual = man[d];
-    const exclude = (why: ExclReason, detail?: AutoDetail) => {
-      if (why === 'incomplete') foodExcl[d] = why;
+    const mark = (why: ExclReason, detail?: AutoDetail) => {
+      const category = why === 'incomplete' ? 'food' : 'weight';
+      const item = { d, why, auto: detail != null, detail };
+      if ((category === 'food' ? K[d] > 0 : W[d] > 0) && includesCategory(keep, d, category, item.auto)) {
+        // Report only one restored reason per category and date (manual takes precedence).
+        if (!kept.some(k => k.d === d && (k.why === 'incomplete') === (why === 'incomplete'))) kept.push(item);
+        return;
+      }
+      if (category === 'food') foodExcl[d] = why;
       else weightExcl[d] = why;
-      exclusions.push({ d, why, auto: detail != null, detail });
+      exclusions.push(item);
       if (detail) autoList.push({ d, detail });
     };
-    if (manual) exclude(manual);
+    if (manual) mark(manual);
     let weightJump: AutoDetail | undefined;
     // A manual intake flag does not suppress independent weight detection.
     if (!weightExcl[d] && W[d] > 0 && wRun < 3) {
@@ -251,10 +262,7 @@ export function adaptiveTDEE(sel: ISODate, ctx: ModelCtx, keep: KeepMap): Adapti
         }
       }
     }
-    if (weightJump) {
-      if (keep[d]) kept.push({ d, detail: weightJump });
-      else exclude('weightJump', weightJump);
-    }
+    if (weightJump) mark('weightJump', weightJump);
     wRun = weightJump ? wRun + 1 : 0;
     // A manual weight anomaly does not suppress detection of unusually low intake.
     if (!foodExcl[d] && K[d] > 0) {
@@ -268,8 +276,7 @@ export function adaptiveTDEE(sel: ISODate, ctx: ModelCtx, keep: KeepMap): Adapti
         const med = ks[Math.floor(ks.length / 2)];
         if (K[d] < 0.5 * med) {
           const detail: AutoDetail = { kind: 'lowKcal', kcal: Math.round(K[d]), usual: Math.round(med) };
-          if (keep[d]) kept.push({ d, detail });
-          else exclude('incomplete', detail);
+          mark('incomplete', detail);
         }
       }
     }
@@ -280,7 +287,12 @@ export function adaptiveTDEE(sel: ISODate, ctx: ModelCtx, keep: KeepMap): Adapti
       lastExRun = exRun;
     } else {
       exRun = 0;
-      if (i - lastExEnd <= (lastExRun >= 2 ? 3 : 2)) rec[d] = true;
+      if (i - lastExEnd <= (lastExRun >= 2 ? 3 : 2)) {
+        if (W[d] > 0 && includesCategory(keep, d, 'weight', false)) {
+          if (!kept.some(k => k.d === d && k.why !== 'incomplete'))
+            kept.push({ d, why: 'afterUnusual', auto: false });
+        } else rec[d] = true;
+      }
     }
   });
 

@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 
 /** Порядок важен: каждый модуль видит объявления предыдущих. */
-export const CORE_FILES = ['dates.ts', 'types.ts', 'body.ts', 'workout-sessions.ts', 'energy.ts', 'adaptive.ts'];
+export const CORE_FILES = ['dates.ts', 'types.ts', 'body.ts', 'workout-sessions.ts', 'energy.ts', 'reinclude.ts', 'adaptive.ts'];
 
 export function buildCore(root = '.') {
   const parts = CORE_FILES.map((f) => {

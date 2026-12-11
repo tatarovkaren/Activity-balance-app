@@ -72,6 +72,20 @@ describe('SAFE-04 cloud transport with simulated server (not actual OAuth/RLS)',
     const restored=dayPlan(pulled.profile!,days,{},today);
     expect(restored.kind==='ok'&&restored.targets.kcal).toBe(saved.planHistory![0].targets.kcal);
   });
+  it('round-trips a private maintenance range and independent restore keys without writing any diary record',async()=>{
+    const {supabaseRepo}=await import('./cloud');
+    const repo=supabaseRepo('owner');
+    const maintenanceCorridor={low:76.1, high:79};
+    const keep={'2026-06-05:weight':'explicit'} as const;
+    await repo.pushProfile({...p,maintenanceCorridor},keep);
+    expect(backend.profiles.get('owner')?.data).not.toHaveProperty('maintenanceCorridor');
+    const pulled=await supabaseRepo('owner').pull();
+    expect(pulled.profile?.maintenanceCorridor).toEqual(maintenanceCorridor);
+    expect(pulled.keep).toEqual(keep);
+    expect(pulled.days).toEqual({});
+    await repo.pushProfile({...p,maintenanceCorridor:undefined},keep);
+    expect((await repo.pull()).profile?.maintenanceCorridor).toBeUndefined();
+  });
   it('two offline devices append independent revisions without overwriting first record',async()=>{
     const {supabaseRepo}=await import('./cloud');
     const a=supabaseRepo('owner'),b=supabaseRepo('owner'),saved=first();

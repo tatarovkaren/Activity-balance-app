@@ -1,0 +1,48 @@
+export const planningCopy = {
+  ru: {
+    forecast: {
+      range: 'Диапазон достижения цели',
+      hint: 'Полоса показывает возможные даты при сохранении темпа. Это ориентир, не обещание результата.',
+      noWeight: 'Нет прогноза: пока нет записей веса.',
+      noTrend: 'Нет прогноза: пока недостаточно свежих, согласованных данных.',
+      notApproaching: 'Нет прогноза: по текущему тренду вес не приближается к цели.',
+      tooLong: 'Нет прогноза: при текущем темпе срок выходит за горизонт расчёта.',
+      help: 'Под графиком показывается уже рассчитанный диапазон, если он есть. Если расчёт дал одну дату, показывается дата без полосы. Полоса не меняет период графика и не является доверительным интервалом.',
+    },
+    corridor: {
+      title: 'Коридор поддержания веса',
+      low: 'Нижняя граница, кг',
+      high: 'Верхняя граница, кг',
+      help: 'Задайте свои границы для цели «Поддержание». В дневнике с ними сравнивается сглаженный вес, а не разовый замер. Цель и планка калорий не меняются.',
+      invalid: 'Укажите два числа от 20 до 400 кг, до одного знака после запятой. Нижняя граница должна быть меньше верхней.',
+      clear: 'Убрать коридор',
+      noTrend: 'Пока недостаточно свежих взвешиваний для сравнения с трендом.',
+      inside: 'Вес по тренду в коридоре',
+      below: 'Вес по тренду ниже коридора',
+      above: 'Вес по тренду выше коридора',
+    },
+  },
+  en: {
+    forecast: {
+      range: 'Goal date range',
+      hint: 'The band shows possible dates if the pace continues. It is a guide, not a promise.',
+      noWeight: 'No forecast yet: no weight has been logged.',
+      noTrend: 'No forecast yet: there is not enough recent, consistent data.',
+      notApproaching: 'No forecast: the current trend is not moving toward your goal.',
+      tooLong: 'No forecast: at the current pace, the goal date is beyond the forecast horizon.',
+      help: 'The chart shows a band below the plot when a forecast range is available. A single date is shown without a band. The band does not change the chart period and is not a confidence interval.',
+    },
+    corridor: {
+      title: 'Maintenance weight range',
+      low: 'Lower bound, kg',
+      high: 'Upper bound, kg',
+      help: 'Set your own limits for Maintenance. The diary compares these limits with your smoothed weight trend, not a single weigh-in. Your goal and calorie target stay unchanged.',
+      invalid: 'Enter two numbers from 20 to 400 kg, with up to one decimal place. The lower bound must be below the upper bound.',
+      clear: 'Remove range',
+      noTrend: 'Not enough recent weigh-ins to compare your trend with the range.',
+      inside: 'Trend weight is within range',
+      below: 'Trend weight is below range',
+      above: 'Trend weight is above range',
+    },
+  },
+} as const;
