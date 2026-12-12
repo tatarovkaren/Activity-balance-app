@@ -158,7 +158,7 @@ export function ProfileScreen({ openHand, openHelp, openWiki, openFatSecret }: {
   const notificationSummary = session.mode !== 'cloud' ? A.localNotifications :
     [
       A.enabledNotifications(notificationCount(notify).enabled, notificationCount(notify).total),
-      notify.weigh.on ? A.weighTime(notify.weigh.time) : null,
+      notify.weigh.on ? A.weighTime(notify.weigh.time, notify.weigh.weekendTime ?? notify.weigh.time) : null,
       notify.diary.on ? A.diaryTime(notify.diary.time) : null,
     ].filter(Boolean).join(' · ');
   const [birth, setBirth] = useState(f.dateInput(p.birthDate));

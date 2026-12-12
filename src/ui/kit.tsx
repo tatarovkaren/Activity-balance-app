@@ -253,6 +253,7 @@ export function TextField({
       {label ? <Text style={[s.label, { color: t.muted, fontSize: k(12) }]}>{label}</Text> : null}
       <TextInput
         testID={testID}
+        accessibilityLabel={label}
         value={value || ''}
         onChangeText={onChange}
         placeholder={placeholder}

@@ -26,11 +26,20 @@ describe('настройки уведомлений', () => {
   });
   it('мусор в настройках заменяется значениями по умолчанию', () => {
     const s = normPrefs({ weigh: { on: 'yes', time: '25:00' }, tz: 'Mars/Base', lang: 'de', appUrl: 'http://x' }, 'en');
-    expect(s.weigh).toEqual({ on: true, time: '08:00' });
+    expect(s.weigh).toEqual({ on: true, time: '08:00', weekendTime: '08:00' });
     expect(s.tz).toBe('Europe/Moscow');
     expect(s.lang).toBe('en');
     expect(s.appUrl).toBeUndefined();
     expect(normPrefs({ diary: { on: false, time: '7:05' } }).diary).toEqual({ on: false, time: '07:05' });
+  });
+  it('старое время сохраняется для обоих расписаний, явное время выходных независимо', () => {
+    const legacy = { weigh: { on: false, time: '04:50' } };
+    expect(withDefaults(legacy).weigh).toEqual({ on: false, time: '04:50', weekendTime: '04:50' });
+    expect(normPrefs(legacy).weigh).toEqual(withDefaults(legacy).weigh);
+    for (const weekendTime of ['09:30','99:00','7:05']) {
+      const saved = { weigh: { ...legacy.weigh, weekendTime } };
+      expect(normPrefs(saved).weigh).toEqual(withDefaults(saved).weigh);
+    }
   });
   it('маска и проверка времени', () => {
     expect(maskTime('0830')).toBe('08:30');
@@ -56,6 +65,18 @@ describe('расписание по местному времени', () => {
     expect(dueReminders(p, at('2026-11-19T05:00:00Z'), { weight: 72.1 })).toEqual([]);
     expect(dueReminders(p, at('2026-11-19T08:00:00Z'), undefined)).toEqual([]); // 11:00 — окно прошло, ночью/днём не догоняем
     expect(dueReminders(P({ weigh: { on: false, time: '08:00' } }), at('2026-11-19T05:00:00Z'), undefined)).toEqual([]);
+  });
+  it('будни и выходные определяются по местной дате; один ключ на день', () => {
+    const p = normPrefs({ tz: 'Asia/Tokyo', weigh: { on: true, time: '06:00', weekendTime: '09:15' } });
+    const weigh = (iso: string, today?: { weight: number }) => dueReminders(p, at(iso), today).filter(d => d.kind === 'weigh');
+    expect(weigh('2026-12-10T21:00:00Z')).toEqual([{ kind: 'weigh', ref: 'weigh:2026-12-11' }]);
+    expect(weigh('2026-12-11T21:00:00Z')).toEqual([]); // locally Saturday, not Friday
+    expect(weigh('2026-12-12T00:14:00Z')).toEqual([]);
+    expect(weigh('2026-12-12T00:15:00Z')).toEqual([{ kind: 'weigh', ref: 'weigh:2026-12-12' }]);
+    expect(weigh('2026-12-13T00:15:00Z')).toEqual([{ kind: 'weigh', ref: 'weigh:2026-12-13' }]);
+    expect(weigh('2026-12-13T00:20:00Z', { weight: 72 })).toEqual([]);
+    expect(weigh('2026-12-13T21:00:00Z')).toEqual([{ kind: 'weigh', ref: 'weigh:2026-12-14' }]);
+    expect(dueReminders(normPrefs({ tz: 'Asia/Tokyo', weigh: { ...p.weigh, on: false } }), at('2026-12-12T00:15:00Z'), {}).some(d => d.kind === 'weigh')).toBe(false);
   });
   it('дневник: нет калорий и нет приёмов по фото; необычный день не трогаем', () => {
     const p = P();

@@ -893,7 +893,7 @@ export const en: Dict = {
       photosAllowed: 'photos shared', photosHidden: 'photos hidden',
       localNotifications: 'An account is needed to receive notifications',
       enabledNotifications: (count, total) => `${count} of ${total} enabled`,
-      weighTime: (time) => `weigh-in at ${time}`, diaryTime: (time) => `diary at ${time}`,
+      weighTime: (time, weekend) => time === weekend ? `weigh-in at ${time}` : `weigh-in: weekdays ${time}, weekends ${weekend}`, diaryTime: (time) => `diary at ${time}`,
       version: (v) => `Version ${v}`,
     },
     layout: {
@@ -1027,6 +1027,8 @@ export const en: Dict = {
       weekly: 'Weekly summary',
       report: 'New client report',
     },
+    weighWeekday: 'Weekdays (Mon–Fri)',
+    weighWeekend: 'Weekends (Sat–Sun)',
     kindNote: {
       weigh: "If today's weight is not entered yet.",
       diary: 'If the day has no calories and is not marked as unusual.',

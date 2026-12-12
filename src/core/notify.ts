@@ -6,10 +6,10 @@ import type { Lang } from './types';
 export type NotifyKind = 'weigh' | 'diary' | 'comment' | 'report' | 'backup' | 'weekly';
 export const NOTIFY_KINDS: NotifyKind[] = ['weigh', 'diary', 'comment', 'report', 'backup', 'weekly'];
 /** У каких напоминаний пользователь выбирает время. */
-export const TIMED: NotifyKind[] = ['weigh', 'diary'];
+export const TIMED: NotifyKind[] = ['diary'];
 
 export interface NotifyPrefs {
-  weigh: { on: boolean; time: string };
+  weigh: { on: boolean; time: string; weekendTime?: string };
   diary: { on: boolean; time: string };
   comment: { on: boolean };
   report: { on: boolean };
@@ -27,7 +27,7 @@ export interface NotifyPrefs {
 }
 
 export const DEFAULT_NOTIFY: NotifyPrefs = {
-  weigh: { on: true, time: '08:00' },
+  weigh: { on: true, time: '08:00', weekendTime: '08:00' },
   diary: { on: true, time: '21:00' },
   comment: { on: true },
   report: { on: true },
@@ -36,10 +36,11 @@ export const DEFAULT_NOTIFY: NotifyPrefs = {
 };
 
 export function withDefaults(p: Partial<NotifyPrefs> | undefined): NotifyPrefs {
+  const time = normalizeWeighTime(p?.weigh?.time) ?? DEFAULT_NOTIFY.weigh.time;
   return {
     ...DEFAULT_NOTIFY,
     ...p,
-    weigh: { ...DEFAULT_NOTIFY.weigh, ...p?.weigh },
+    weigh: { on: p?.weigh?.on ?? DEFAULT_NOTIFY.weigh.on, time, weekendTime: normalizeWeighTime(p?.weigh?.weekendTime) ?? time },
     diary: { ...DEFAULT_NOTIFY.diary, ...p?.diary },
     comment: { ...DEFAULT_NOTIFY.comment, ...p?.comment },
     report: { ...DEFAULT_NOTIFY.report, ...p?.report },
@@ -59,6 +60,12 @@ export const prefsAfterChannelConsent = (p: Partial<NotifyPrefs> | undefined): N
 
 /** «ЧЧ:ММ» → верно ли. */
 export const isTime = (s: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+
+const normalizeWeighTime = (v: unknown) => {
+  if (typeof v !== 'string') return undefined;
+  const t = v.trim().padStart(5, '0');
+  return isTime(t) ? t : undefined;
+};
 
 /** Маска ввода времени: только цифры, двоеточие ставится само («0830» → «08:30»). */
 export function maskTime(v: string): string {

@@ -26,7 +26,7 @@ function telegramRequest(userId: string) {
   return request;
 }
 
-function TimeInput({ value, onChange, testID }: { value: string; onChange: (v: string) => void; testID?: string }) {
+function TimeInput({ value, onChange, testID, label }: { value: string; onChange: (v: string) => void; testID?: string; label?: string }) {
   const [v, setV] = useState(value);
   const [previousValue, setPreviousValue] = useState(value);
   if (value !== previousValue) {
@@ -34,9 +34,10 @@ function TimeInput({ value, onChange, testID }: { value: string; onChange: (v: s
     setV(value);
   }
   return (
-    <View style={{ width: 84 }}>
+    <View style={label ? { flex: 1, minWidth: 0 } : { width: 84 }}>
       <TextField
         value={v}
+        label={label}
         numeric
         placeholder="08:00"
         onChange={(x) => {
@@ -140,6 +141,18 @@ function NotifyCardContent() {
               testID={'notify-' + k}
             />
           </Row>
+          {k === 'weigh' && prefs.weigh.on ? (
+            <>
+              <Gap h={4} />
+              <Row>
+                <TimeInput label={N.weighWeekday} value={prefs.weigh.time}
+                  onChange={(v) => update({ weigh: { ...prefs.weigh, time: v } })} testID="notifyTime-weigh" />
+                <TimeInput label={N.weighWeekend} value={prefs.weigh.weekendTime ?? prefs.weigh.time}
+                  onChange={(v) => update({ weigh: { ...prefs.weigh, weekendTime: v } })} testID="notifyTime-weighWeekend" />
+              </Row>
+              <Gap h={4} />
+            </>
+          ) : null}
           <T muted size={12}>{N.kindNote[k]}</T>
         </View>
       ))}
