@@ -1,6 +1,6 @@
-// Итог дня по цели (вариант B «шкала с коридором», решение Карэна 23.11.2026).
+// Итог дня по цели (вариант B «шкала с коридором»).
 // Калории, белок и шаги оцениваются с учётом режима; углеводы не оцениваются, жиры — только «ниже 0,6 г/кг».
-// Сегодняшний день «идёт», пока его не закрыли (21:00, кнопка или отчёт куратору): недобор не красим.
+// Сегодняшний день «идёт», пока его не закрыли (23:59 по местному времени): недобор не красим.
 // Ядро отдаёт коды и числа, тексты — в src/i18n, цвета — в src/ui.
 
 import { shiftDate, todayISO, type ISODate } from './dates';
@@ -14,7 +14,18 @@ export const KCAL_NEAR = 0.1;
 /** Белок и шаги: от цели — ✓, от 90 % — ≈, ниже — ▼. */
 export const NEAR_SHARE = 0.9;
 /** Во сколько день закрывается сам, по местному времени. */
-export const DAY_CLOSE_HOUR = 21;
+export const DAY_CLOSE_HOUR = 23;
+export const DAY_CLOSE_MINUTE = 59;
+export const DAY_CLOSE_TIME = `${DAY_CLOSE_HOUR}:${DAY_CLOSE_MINUTE}`;
+
+/** Следующая граница для открытого экрана: итог сегодня или смена даты в полночь. */
+export function nextDayScoreBoundary(now: Date): Date {
+  const close = new Date(now);
+  close.setHours(DAY_CLOSE_HOUR, DAY_CLOSE_MINUTE, 0, 0);
+  if (now < close) return close;
+  close.setHours(24, 0, 0, 0);
+  return close;
+}
 
 /**
  * Состояние показателя:
@@ -103,8 +114,8 @@ export interface DayScore {
   /** Сколько показателей (ккал, белок, шаги) не в цели — для «! мимо: 2». */
   misses: number;
   open: boolean;
-  /** Как закрыт: прошлый день, 21:00, кнопкой или отчётом куратору. */
-  closedBy?: 'past' | 'time' | 'button' | 'report';
+  /** Прошлая дата или наступление 23:59 по местному времени. */
+  closedBy?: 'past' | 'time';
   kcal: MetricScore;
   protein: MetricScore;
   steps: MetricScore;
@@ -113,14 +124,12 @@ export interface DayScore {
   tone: ScoreTone;
 }
 
-/** Закрыт ли день: прошлые — всегда, сегодня — после 21:00, по кнопке или отправке отчёта. */
-export function dayClosed(e: DayEntry | undefined, d: ISODate, now: Date = new Date()): DayScore['closedBy'] | null {
+/** Закрытие относится только к оценке дня, а не к сохранению или отправке отчёта. */
+export function dayClosed(d: ISODate, now: Date = new Date()): DayScore['closedBy'] | null {
   const today = todayISO(now);
   if (d < today) return 'past';
   if (d > today) return null;
-  if (e?.reportSentAt) return 'report';
-  if (e?.closedAt) return 'button';
-  if (now.getHours() >= DAY_CLOSE_HOUR) return 'time';
+  if (now.getHours() * 60 + now.getMinutes() >= DAY_CLOSE_HOUR * 60 + DAY_CLOSE_MINUTE) return 'time';
   return null;
 }
 
@@ -128,7 +137,7 @@ const TONE_RANK: Record<ScoreTone, number> = { none: 0, ok: 1, progress: 2, warn
 
 /** Оценка дня по готовой планке. */
 export function scoreDay(e: DayEntry | undefined, d: ISODate, tg: Targets, profile: Pick<Profile, 'sex' | 'stepGoal'>, now: Date = new Date()): DayScore {
-  const closedBy = dayClosed(e, d, now);
+  const closedBy = dayClosed(d, now);
   const open = closedBy == null;
   const kcal = scoreKcal(dayKcal(e), tg.kcal, tg.mode, profile.sex, open);
   const protein = scoreProtein(e?.protein, tg.protein, open);

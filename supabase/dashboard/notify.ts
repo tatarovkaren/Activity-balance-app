@@ -231,7 +231,7 @@ interface DayEntry extends WorkoutFields {
     sentAt: number;
     targets: { kcal: number; protein: number; fat: number; carbs: number } | null;
   } | null;
-  /** День закрыт кнопкой «Закрыть день» (мс): итог подводится сразу, не дожидаясь 21:00. */
+  /** Старая отметка ручного закрытия (мс), сохранена для совместимости; итог дня от неё не зависит. */
   closedAt?: number;
   updatedAt?: number;
   /**

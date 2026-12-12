@@ -198,7 +198,7 @@ export const helpEn = {
     },
     {
       "q": "How do I send a report for the right day?",
-      "a": "Choose the date in the calendar. At the bottom of Day, tap Report to coach, check the date and confirm. If the report is waiting for a connection, wait for sending to be confirmed. Downloading a PNG does not send it."
+      "a": "Choose the date in the calendar. At the bottom of Day, tap Report to coach, check the date and confirm. If the report is waiting for a connection, wait for sending to be confirmed. Downloading a PNG does not send it. In Light and Advanced, today is scored at 23:59 local time, even if you send the report earlier. You can still edit entries afterwards."
     },
     {
       "q": "Why are goals missing from an older report?",

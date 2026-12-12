@@ -220,9 +220,9 @@ export const en: Dict = {
     compact: {
       protein: 'Protein, g', fat: 'Fat, g', carbs: 'Carbs, g',
       report: 'Daily report', sent: 'Report sent', notSent: 'Report not sent yet',
-      closed: 'Day closed', noFood: 'No nutrition logged',
+      closed: 'Day scored', noFood: 'No nutrition logged',
       manual: 'Enter nutrition manually', foodInfo: 'How calories and protein are scored',
-      rules: 'Day is scored on calories, protein and steps. The calorie range is about ±5%, with edges rounded to 10 kcal. Once the day closes, up to ±10% is close and protein counts as met at 100%. Incomplete records do not confirm the overall goal was met.',
+      rules: 'Day is scored on calories, protein and steps. The calorie range is about ±5%, with edges rounded to 10 kcal. The day is scored at 23:59 local time. Sending a report does not score it early. Once scored, up to ±10% is close and protein counts as met at 100%. Incomplete records do not confirm the overall goal was met.',
       measures: 'Enter measurements', measureEdit: 'View or edit measurements',
       measureDueToday: 'Your body measurement is due today.',
       measureInfo: 'How to take measurements', measureTips: 'Keep the tape level and snug without squeezing. Measure your waist after a normal exhale.',
@@ -322,14 +322,8 @@ export const en: Dict = {
         open: 'Day in progress, result later',
         noData: 'Too little data for a result',
       },
-      openHint: (hour) => `While the day is in progress, shortfalls are not flagged — the blue bar means “in progress”. The result comes at ${hour} or when you close the day.`,
-      close: 'Close the day',
-      reopen: 'Reopen the day',
-      closedBy: {
-        button: 'Day closed — result is in.',
-        report: 'Day closed by sending the report to your coach.',
-        time: (hour) => `Day closed at ${hour}.`,
-      },
+      openHint: (time) => `Before ${time}, shortfalls are not flagged: the blue bar means “in progress”. You can send your coach report earlier.`,
+      closedAtTime: (time) => `The day was scored at ${time}. You can still edit entries.`,
       noKcal: 'Without calories the day is not scored.',
       notes: {
         overDeficit: 'In a deficit, going over eats into the week’s pace. One such day is fine — look at the week.',

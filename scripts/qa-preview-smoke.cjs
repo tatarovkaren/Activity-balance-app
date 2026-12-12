@@ -169,6 +169,41 @@ async function main() {
       } finally { await c.close(); }
     }
 
+    for (const lang of ['ru','en']) {
+      const context = await browser.newContext({ locale: lang === 'ru' ? 'ru-RU' : 'en-GB', timezoneId: 'Europe/Moscow' });
+      try {
+        await context.route('**/*', r => r.request().url().startsWith(origin+'/') ? r.continue() : r.abort());
+        const p = await context.newPage(), id = k => p.getByTestId(k);
+        await p.clock.install({time:new Date('2026-12-12T20:54:00Z')});
+        await p.goto(origin);
+        for (const key of ['terms','privacy','consent']) await id('consent-'+key).click();
+        await id('startDemo').click();
+        await id('onbSex').getByRole('button').first().click();
+        await id('onbNext').click();
+        await id('onboardingGoalChoice').getByRole('button').first().click();
+        await id('onbDone').click();
+        for (const mode of [0,1]) {
+          await id('tab-profile').click();
+          if (!await id('uiMode').isVisible()) await id('profileSection-appearance').click();
+          await id('uiMode').getByRole('button').nth(mode).click();
+          await id('tab-day').click();
+          await id(mode === 0 ? 'chillDownloadReport' : 'downloadReport').waitFor();
+          assert.equal(await id('closeDay').count(),0);
+          assert.equal(await id('reopenDay').count(),0);
+        }
+        await id('dayNutritionInfo').click();
+        await p.getByText(/23:59/).first().waitFor();
+        const closed = id('dailyReportCard').getByText(lang === 'ru' ? /Итог подведён/ : /Day scored/);
+        assert.equal(await closed.count(),0,'day scored before cutoff');
+        const untilCutoff = await p.evaluate(() => new Date('2026-12-12T20:59:00Z').getTime() - Date.now());
+        assert(untilCutoff > 1000,'browser setup overshot the cutoff');
+        await p.clock.fastForward(untilCutoff + 50);
+        await closed.waitFor();
+        await id('downloadReport').waitFor();
+        console.info('QA_DAY_SCORE '+lang+': both modes have no close button; Advanced scores at 23:59 without reload');
+      } finally { await context.close(); }
+    }
+
     const legacyBrowser = await browser.newContext({locale:'ru-RU',timezoneId:'Europe/Moscow'});
     try {
       await legacyBrowser.route('**/*', route => route.request().url().startsWith(origin+'/') ? route.continue() : route.abort());
