@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.75.0',
+    ru: ['Напоминание о взвешивании можно настроить на разное время по будням и выходным.'],
+    en: ['Set different weigh-in reminder times for weekdays and weekends.'],
+  },
+  {
     v: '0.74.0',
     ru: ['Графики выгружаются в фирменном оформлении Activity Balance в PNG и PDF.', 'Кнопка i в карточке достоверности открывает пояснение поверх экрана без прокрутки.'],
     en: ['Export charts as PNG or PDF with Activity Balance branding.', 'Tap i on the data reliability card to open the explanation without scrolling.'],
