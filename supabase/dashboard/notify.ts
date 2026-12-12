@@ -1393,7 +1393,7 @@ async function sendWebPush(sub: PushSubscriptionKeys, message: unknown, keys: Va
 type Kind = 'weigh' | 'diary' | 'comment' | 'backup' | 'weekly' | 'test';
 
 interface Prefs {
-  weigh: { on: boolean; time: string };
+  weigh: { on: boolean; time: string; weekendTime?: string };
   diary: { on: boolean; time: string };
   comment: { on: boolean };
   report: { on: boolean };
@@ -1433,8 +1433,9 @@ function normPrefs(raw: unknown, profileLang?: unknown): Prefs {
   const time = (x: any, d: string) => (parseTime(x?.time) != null ? String(x.time).trim().padStart(5, '0') : d);
   const lang: Lang = r.lang === 'en' || r.lang === 'ru' ? r.lang : profileLang === 'en' ? 'en' : 'ru';
   const appUrl = typeof r.appUrl === 'string' && /^https:\/\/[^\s]+$/.test(r.appUrl) ? r.appUrl : undefined;
+  const weighTime = time(r.weigh, '08:00');
   return {
-    weigh: { on: on(r.weigh, true), time: time(r.weigh, '08:00') },
+    weigh: { on: on(r.weigh, true), time: weighTime, weekendTime: time({ time: r.weigh?.weekendTime }, weighTime) },
     diary: { on: on(r.diary, true), time: time(r.diary, '21:00') },
     comment: { on: on(r.comment, true) },
     report: { on: on(r.report, true) },
@@ -1500,7 +1501,8 @@ function dueReminders(p: Prefs, now: Date, today: DayFacts | undefined): Due[] {
   };
   const out: Due[] = [];
   const has = (v: unknown) => v != null && v !== '';
-  if (p.weigh.on && inWindow(p.weigh.time) && !has(today?.weight)) out.push({ kind: 'weigh', ref: 'weigh:' + l.date });
+  const weighTime = l.weekday >= 6 ? p.weigh.weekendTime ?? p.weigh.time : p.weigh.time;
+  if (p.weigh.on && inWindow(weighTime) && !has(today?.weight)) out.push({ kind: 'weigh', ref: 'weigh:' + l.date });
   const ate = has(today?.kcal) || (today?.photoMeals?.length || 0) > 0;
   if (p.diary.on && inWindow(p.diary.time) && !ate && !has(today?.anomaly)) out.push({ kind: 'diary', ref: 'diary:' + l.date });
   const stale = !p.backupAt || now.getTime() - p.backupAt >= 7 * 86400_000;

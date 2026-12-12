@@ -461,6 +461,21 @@ async function main() {
           for(const kind of ['weigh','diary','comment','report','backup','weekly']) {
             await id('notify-'+kind).waitFor();
           }
+          const weekday = id('notifyTime-weigh');
+          const weekend = id('notifyTime-weighWeekend');
+          await weekday.waitFor();
+          await weekend.waitFor();
+          assert.equal(await weekday.inputValue(), await weekend.inputValue(), 'default weekend time must match the weekday time');
+          await weekday.fill('0615');
+          assert.equal(await weekday.inputValue(), '06:15');
+          assert.equal(await weekend.inputValue(), '08:00', 'weekday edit must not change the weekend');
+          await weekend.fill('0930');
+          assert.equal(await weekday.inputValue(), '06:15', 'weekend edit must not change the weekday');
+          await id('notify-weigh').getByRole('button', { name: lang === 'ru' ? 'Выкл' : 'Off', exact: true }).click();
+          await weekend.waitFor({ state: 'hidden' });
+          await id('notify-weigh').getByRole('button', { name: lang === 'ru' ? 'Вкл' : 'On', exact: true }).click();
+          assert.equal(await weekday.inputValue(), '06:15');
+          assert.equal(await weekend.inputValue(), '09:30');
           const commentToggle = id('notify-comment');
           const enableComment = commentToggle.getByRole('button', { name: lang === 'ru' ? 'Вкл' : 'On', exact: true });
           const disableComment = commentToggle.getByRole('button', { name: lang === 'ru' ? 'Выкл' : 'Off', exact: true });

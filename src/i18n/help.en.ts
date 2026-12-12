@@ -142,6 +142,7 @@ export const helpEn = {
       "id": "notify",
       "title": "Push and Telegram notifications",
       "text": [
+        "Go to Profile → Notifications → Morning weigh-in and set separate local times for weekdays (Mon–Fri) and weekends (Sat–Sun). If you have already logged today’s weight, no reminder is sent.",
         "Enable push in Profile → Notifications separately for each browser or installed web app. Grant permission and test it on your device.",
         "On iPhone and iPad, launch Activity Balance from the Home Screen and enable push there. On Android, check permissions for your browser or installed app.",
         "To connect Telegram, use Connect in notification settings, start the bot and verify the link in the app. If its buttons stay in the old language, send /start again. Use Week or /week for the summary."
@@ -218,6 +219,10 @@ export const helpEn = {
     {
       "q": "I’m a coach. Where are my clients and older reports?",
       "a": "If clients are already connected, open Coach dashboard from Day. New reports are first; reviewed reports are in the monthly archive. Invite client and the return to your diary are at the top."
+    },
+    {
+      "q": "How do I change my morning weigh-in time?",
+      "a": "Go to Profile → Notifications → Morning weigh-in and set separate local times for weekdays (Mon–Fri) and weekends (Sat–Sun). If you have already logged today’s weight, no reminder is sent."
     },
     {
       "q": "Why am I not getting web push?",

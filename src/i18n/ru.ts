@@ -917,7 +917,7 @@ export const ru = {
       photosAllowed: 'фото доступны', photosHidden: 'фото скрыты',
       localNotifications: 'Для доставки нужен аккаунт',
       enabledNotifications: (count: number, total: number) => `Включено: ${count} из ${total}`,
-      weighTime: (time: string) => `вес в ${time}`, diaryTime: (time: string) => `дневник в ${time}`,
+      weighTime: (time: string, weekend: string) => time === weekend ? `вес в ${time}` : `вес: будни ${time}, выходные ${weekend}`, diaryTime: (time: string) => `дневник в ${time}`,
       version: (v: string) => `Версия ${v}`,
     },
     layout: {
@@ -1054,6 +1054,8 @@ export const ru = {
       weekly: 'Сводка за неделю',
       report: 'Новый отчёт клиента',
     },
+    weighWeekday: 'Будни (пн–пт)',
+    weighWeekend: 'Выходные (сб–вс)',
     kindNote: {
       weigh: 'Если вес за сегодня ещё не вписан.',
       diary: 'Если за день нет калорий и день не отмечен как необычный.',
