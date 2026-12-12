@@ -535,6 +535,7 @@ export const en: Dict = {
       lines: 'Lines', allLines: 'All measurements', download: 'Download', scrubInfo: 'How to read the exact value',
       clearCursor: 'Clear chart value', exportFailed: 'Could not download the PNG. Try again.',
       weightInfo: 'How the weight trend is calculated',
+      headerResetHint: 'Tap the date at the top right to clear the cursor.',
       interactive: 'Interactive chart', interactionTip: 'Tap the chart for daily values. You can also drag across it.',
       goalDate: (goal: string, date: string) => `Goal: ${goal} kg around ${date} at the current trend`,
       goalReached: (goal: string) => `Weight trend has reached the ${goal} kg goal`,

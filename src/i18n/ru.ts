@@ -556,6 +556,7 @@ export const ru = {
       lines: 'Линии', allLines: 'Все замеры', download: 'Скачать', scrubInfo: 'Как посмотреть точное значение',
       clearCursor: 'Закрыть значение на графике', exportFailed: 'Не удалось скачать PNG. Попробуй ещё раз.',
       weightInfo: 'Как рассчитывается тренд веса',
+      headerResetHint: 'Чтобы убрать курсор, нажмите на дату справа вверху.',
       interactive: 'График интерактивный', interactionTip: 'Коснитесь графика, чтобы увидеть значения за день. Можно провести пальцем или мышью.',
       goalDate: (goal: string, date: string) => `Цель ${goal} кг: ориентировочно ${date} по текущему тренду`,
       goalReached: (goal: string) => `Цель ${goal} кг достигнута по тренду`,

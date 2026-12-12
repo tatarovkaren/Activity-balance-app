@@ -29,10 +29,10 @@ export function ChartsScreen({ sel }: { sel: ISODate }) {
   const { data, plan } = useStore();
   const adv = useAdvanced(true);
   return <DiaryCharts sel={sel} profile={data.profile} days={data.days} keep={data.keep}
-    advanced={adv} compact={adv} free={plan === 'free'} />;
+    advanced={adv} compact={adv} chartTab free={plan === 'free'} />;
 }
 
-export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact = false, bodyTrend = false, bodyTrendFooter, weightEmptyHint, free = false }: {
+export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact = false, bodyTrend = false, bodyTrendFooter, weightEmptyHint, free = false, chartTab = false }: {
   sel: ISODate;
   profile: Profile;
   days: DayMap;
@@ -40,6 +40,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   advanced: boolean;
   /** Applies only to the client Advanced tab; curator retains the existing dashboard. */
   compact?: boolean;
+  chartTab?: boolean;
   /** Weight and body-fat charts embedded on the Advanced Day screen. */
   bodyTrend?: boolean;
   bodyTrendFooter?: React.ReactNode;
@@ -51,6 +52,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   const C = tx.charts;
   const B = C.compact;
   const [scale, setScale] = useState<Scale>('month');
+  const [metricCursors, setMetricCursors] = useState<Partial<Record<Metric, { date: ISODate; range: string }>>>({});
   const [bodyCursor, setBodyCursor] = useState<{day: ISODate; date: ISODate}>();
   const { width } = useWindowDimensions();
   const tightPeriods = width < 360;
@@ -127,9 +129,34 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   const volumeSeries = compact && volume !== 'all' && series.volumes.some(v => v.k === volume)
     ? series.volumes.filter(v => v.k === volume) : series.volumes;
   const activeVolume = volumeSeries.length === 1 && volume !== 'all' ? volumeSeries[0].k : 'all';
-  const info = (hasData: boolean, body?: string) => compact && hasData ? <>
+  const range = from + '/' + to;
+  const selectedDate = (m: Metric) => {
+    const point = metricCursors[m];
+    return point?.range === range ? point.date : null;
+  };
+  const selectPoint = (m: Metric, date: ISODate | null) =>
+    setMetricCursors(previous => ({ ...previous, [m]: date ? { date, range } : undefined }));
+  const details = (m: Metric) => chartTab ? {
+    headerCursor: true,
+    cursorSelection: { date: selectedDate(m), onChange: (date: ISODate | null) => selectPoint(m, date) },
+  } : {};
+  const panel = (m: Metric) => {
+    if (!chartTab) return {};
+    const date = selectedDate(m);
+    return {
+      compactHeader: true,
+      style: { paddingVertical: 9, marginBottom: 8 },
+      right: date ? <Pressable testID={'chartClearPoint-' + m}
+        accessibilityRole="button" accessibilityLabel={f.dmy(date) + ', ' + B.clearCursor}
+        hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }} onPress={() => selectPoint(m, null)}
+        style={({ pressed }) => ({ flexShrink: 0, alignItems: 'flex-end', opacity: pressed ? 0.65 : 1 })}>
+        <T muted size={tightPeriods ? 11 : 13} numberOfLines={1}>{f.dm(date)}</T>
+      </Pressable> : undefined,
+    };
+  };
+  const info = (hasData: boolean, body?: string) => (compact || chartTab) && hasData ? <>
     <T bold size={13}>{B.interactive}</T>
-    <T muted size={13}>{B.interactionTip}</T>
+    <T muted size={13}>{B.interactionTip}{chartTab ? ' ' + B.headerResetHint : ''}</T>
     {body ? <T muted size={13}>{body}</T> : null}
   </> : undefined;
   const forecast = !bodyTrend ? goalForecast(d.adaptive, sel, profile.goalWeightKg, days[sel]?.weight || d.weight) : null;
@@ -159,7 +186,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
         </Row>
       </> : null}
       {freeCut && !bodyTrend ? <T muted size={12} style={{ marginTop: 6 }}>{C.freeCut}</T> : null}
-      <Gap h={bodyTrend ? 0 : 12} />
+      <Gap h={bodyTrend ? 0 : chartTab ? 7 : 12} />
 
       {bodyTrend ? (
         <Card style={{marginTop:5}}>
@@ -221,7 +248,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       ) : null}
 
       {shown('weight') ? (
-      <InfoCard title={C.weightTitle} accent={t.blue} label={B.scrubInfo} infoID="chartHelp" help={<>
+      <InfoCard {...panel('weight')} title={C.weightTitle} accent={t.blue} label={B.scrubInfo} infoID="chartHelp" help={<>
         {info(!!series.weights.length, B.weightMethod) ?? <T size={13}>{B.weightMethod}</T>}
         <T size={13}>{planningCopy[lang].forecast.help}</T>
       </>}>
@@ -230,7 +257,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
             {compact && series.slope != null ? <T bold size={13}>{C.pace(f.signed(series.slope * 7, 2))}</T> : null}
             {forecast?.kind === 'date' && !forecast.range ? <T muted size={13} testID="chartGoalDate">{B.goalDate(f.num(forecast.goal, 1), f.dmy(forecast.date))}</T> : null}
             {forecast?.kind === 'reached' ? <T muted size={13} testID="chartGoalDate">{B.goalReached(f.num(forecast.goal, 1))}</T> : null}
-            <Chart
+            <Chart {...details('weight')} height={chartTab ? 168 : undefined}
               compact={compact} unit={tx.common.kg}
               exportName={`${C.files.weight}-${from}-${to}`}
               spec={{
@@ -254,9 +281,9 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       ) : null}
 
       {shown('energy') ? (
-      <InfoCard title={C.kcalTitle} accent={t.amber} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.intake.length)}>
+      <InfoCard {...panel('energy')} title={C.kcalTitle} accent={t.amber} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.intake.length)}>
         {series.intake.length ? (
-          <Chart
+          <Chart {...details('energy')} height={chartTab ? 168 : undefined}
             compact={compact} unit={tx.common.kcal}
               exportName={`${C.files.kcal}-${from}-${to}`}
             spec={{
@@ -278,10 +305,10 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       ) : null}
 
       {adv && shown('trajectory') ? (
-      <InfoCard title={C.deficitTitle} accent={t.green} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.expected.length, C.deficitNote)}>
+      <InfoCard {...panel('trajectory')} title={C.deficitTitle} accent={t.green} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.expected.length, C.deficitNote)}>
         {series.expected.length ? (
           <>
-            <Chart
+            <Chart {...details('trajectory')} height={chartTab ? 168 : undefined}
               compact={compact} unit={tx.common.kg}
               exportName={`${C.files.deficit}-${from}-${to}`}
               spec={{
@@ -304,10 +331,10 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       ) : null}
 
       {shown('fat') ? (
-      <InfoCard title={C.fatTitle} accent={t.teal} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.fat.length)}>
+      <InfoCard {...panel('fat')} title={C.fatTitle} accent={t.teal} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.fat.length)}>
         {series.fat.length ? (
-          <Chart
-            height={140}
+          <Chart {...details('fat')}
+            height={chartTab ? 134 : 140}
             compact={compact} unit={'%'}
               exportName={`${C.files.fat}-${from}-${to}`}
             spec={{ title: C.fatTitle, from, to, series: [{ label: C.fat, color: t.teal, dots: true, points: series.fat }] }}
@@ -319,7 +346,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       ) : null}
 
       {shown('volumes') ? (
-      <InfoCard title={C.volumesTitle} accent={t.violet} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.volumes.length, C.volumesNote)}>
+      <InfoCard {...panel('volumes')} title={C.volumesTitle} accent={t.violet} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.volumes.length, C.volumesNote)}>
         {series.volumes.length ? (
           <>
             {compact ? (
@@ -331,8 +358,8 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
                   onChange={v => { setVolume(v); setVolumeMenu(false); }} testID="chartsVolumeSelect" /></MotionDisclosure>
               </>
             ) : null}
-            <Chart
-              height={160}
+            <Chart {...details('volumes')}
+              height={chartTab ? 150 : 160}
               compact={compact} unit={tx.common.cm}
               exportName={`${C.files.volumes}-${from}-${to}`}
               spec={{

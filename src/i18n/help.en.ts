@@ -105,7 +105,7 @@ export const helpEn = {
       "id": "charts",
       "title": "Charts and body measurements",
       "text": [
-        "Choose a metric and date range on Charts. The range stays selected when you switch metrics. Select a point to see its date and values, and use the arrows to move between recorded points.",
+        "Choose a metric and date range on Charts. The range stays selected when you switch metrics. Tap a chart to see its values and the selected date beside the title. Tap that date to clear the cursor without changing the date range.",
         "Choose PNG or PDF to save a branded chart with the Activity Balance logo. Save the PDF from the print menu. On Day, weight and estimated body fat appear as separate lines when there is enough data. The selected weight-chart period and the goal forecast in Expenditure can use different periods and methods. When the forecast provides a date range, a band appears below the weight chart.",
         "Enter body measurements for the date you took them. Previous measurements shown as hints do not create new entries."
       ]

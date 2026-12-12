@@ -10,6 +10,7 @@ export function Card({
   accent,
   right,
   titleAction,
+  compactHeader = false,
   children,
   style,
 }: {
@@ -17,6 +18,7 @@ export function Card({
   accent?: string;
   right?: React.ReactNode;
   titleAction?: React.ReactNode;
+  compactHeader?: boolean;
   children: React.ReactNode;
   style?: ViewStyle;
 }) {
@@ -31,16 +33,16 @@ export function Card({
       ]}
     >
       {title ? (
-        <View style={s.cardHead}>
+        <View style={[s.cardHead, compactHeader ? { flexWrap: 'nowrap', gap: 6, marginBottom: 5 } : null]}>
           {titleAction ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', maxWidth: '100%', gap: 6, flexShrink: 1 }}>
               {accent ? <View style={[s.dot, { backgroundColor: accent }]} /> : null}
-              <Text style={[s.cardTitle, { flexShrink: 1, minWidth: 0, color: accent || t.muted, fontSize: fs(12) }]}>{title.toUpperCase()}</Text>
+              <Text numberOfLines={compactHeader ? 1 : undefined} style={[s.cardTitle, { flexShrink: 1, minWidth: 0, color: accent || t.muted, fontSize: fs(12) }]}>{title.toUpperCase()}</Text>
               {titleAction}
             </View>
           ) : <>
             {accent ? <View style={[s.dot, { backgroundColor: accent }]} /> : null}
-            <Text style={[s.cardTitle, { color: accent || t.muted, fontSize: fs(12) }]}>{title.toUpperCase()}</Text>
+            <Text numberOfLines={compactHeader ? 1 : undefined} style={[s.cardTitle, compactHeader ? { flexShrink: 1, minWidth: 0 } : null, { color: accent || t.muted, fontSize: fs(12) }]}>{title.toUpperCase()}</Text>
           </>}
           {!titleAction || right ? <View style={{ flex: 1 }} /> : null}
           {right}
