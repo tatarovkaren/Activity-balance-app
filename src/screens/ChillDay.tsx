@@ -16,6 +16,7 @@ import { goalForecast } from '../core/adaptive';
 import { goalText } from '../ui/format';
 import { dayPlan } from '../core/targets';
 import { scoreDay } from '../core/dayscore';
+import { useDayScoreClock } from '../ui/useDayScoreClock';
 import { useDerived } from '../data/derived';
 import { ReportImageAction } from '../ui/ReportImageAction';
 import { useI18n } from '../i18n';
@@ -43,6 +44,7 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
   openFatSecret?: () => void;
   openCharts?: () => void;
 }) {
+  const now = useDayScoreClock();
   const t = useTheme();
   const L = useI18n();
   const { tx, f } = L;
@@ -80,7 +82,7 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
   const reportImageInput = () => ({
     date: sel, name: profile.name || tx.day.report.clientFallback, profile, e,
     energy: derived.today, adaptive: derived.adaptive, prevWeight: days[shiftDate(sel, -1)]?.weight,
-    plan, score: plan.kind === 'ok' ? scoreDay(e, sel, plan.targets, profile) : null,
+    plan, score: plan.kind === 'ok' ? scoreDay(e, sel, plan.targets, profile, now) : null,
     days, colorblind: profile.palette === 'colorblind',
   });
 

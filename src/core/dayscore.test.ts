@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayClosed, kcalCorridor, monthDates, monthSummary, scoreDay, scoreKcal, scoreProtein, scoreSteps } from './dayscore';
+import { dayClosed, kcalCorridor, monthDates, monthSummary, nextDayScoreBoundary, scoreDay, scoreKcal, scoreProtein, scoreSteps } from './dayscore';
 import { computeTargets, type Targets } from './targets';
 
 // Планка из проверки ТЗ v36: 1870 ккал · Б 116 · Ж 57 · У 223.
@@ -10,7 +10,7 @@ const tg = (() => {
 })();
 const asMode = (mode: Targets['mode']): Targets => ({ ...tg, mode });
 const profile = { sex: 'male' as const, stepGoal: 10000 };
-const at = (iso: string, h: number) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)), h, 30);
+const at = (iso: string, h: number, m = 30) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)), h, m);
 
 describe('итог дня: калории', () => {
   it('коридор ±5 % округлён до 10: 1870 → 1780–1960', () => {
@@ -87,17 +87,32 @@ describe('итог дня целиком', () => {
     expect(scoreDay({ kcal: 1600, kcalManual: true, protein: 120 }, past, asMode('surplus'), profile, now).tone).toBe('bad');
     expect(scoreDay({ kcal: 1600, kcalManual: true, protein: 120 }, past, asMode('deficit'), profile, now).tone).toBe('warn');
   });
-  it('сегодня день идёт до 21:00, потом закрывается сам', () => {
-    const e = { kcal: 1120, kcalManual: true, protein: 64 };
-    expect(scoreDay(e, '2026-11-23', tg, profile, at('2026-11-23', 14))).toMatchObject({ verdict: 'open', open: true });
-    expect(scoreDay(e, '2026-11-23', tg, profile, at('2026-11-23', 21))).toMatchObject({ verdict: 'under', closedBy: 'time' });
+  it('до 23:59 недобор ещё в процессе, в 23:59 итог считается без блокировки записей', () => {
+    const date = '2026-11-23';
+    const e = { kcal: 1120, kcalManual: true, protein: 64, steps: 2000 };
+    for (const now of [at(date, 21, 0), at(date, 23, 58)]) {
+      expect(scoreDay(e, date, tg, profile, now)).toMatchObject({
+        verdict: 'open', open: true, kcal: { status: 'left' }, protein: { status: 'left' }, steps: { status: 'left' },
+      });
+    }
+    expect(scoreDay(e, date, tg, profile, at(date, 23, 59))).toMatchObject({ verdict: 'under', closedBy: 'time' });
+    expect(scoreDay({ ...e, kcal: 1870, protein: 125, steps: 10000 }, date, tg, profile, at(date, 23, 59)))
+      .toMatchObject({ verdict: 'ok', closedBy: 'time' });
   });
-  it('кнопка «Закрыть день» и отчёт куратору закрывают день раньше', () => {
-    const now14 = at('2026-11-23', 14);
-    expect(dayClosed({ closedAt: 1 }, '2026-11-23', now14)).toBe('button');
-    expect(dayClosed({ reportSentAt: 1 }, '2026-11-23', now14)).toBe('report');
-    expect(dayClosed({}, '2026-11-23', now14)).toBeNull();
-    expect(dayClosed({}, '2026-11-20', now14)).toBe('past');
+
+  it('отправка отчёта и прежняя отметка вручную больше не ускоряют итог', () => {
+    const date = '2026-11-23';
+    const now = at(date, 21, 0);
+    expect(scoreDay({ closedAt: 1, reportSentAt: 1 }, date, tg, profile, now))
+      .toMatchObject({ verdict: 'open', open: true });
+    expect(dayClosed('2026-11-20', now)).toBe('past');
+    expect(dayClosed('2026-11-24', now)).toBeNull();
+  });
+
+  it('открытый экран обновляется на границе 23:59 и в полночь', () => {
+    const date = '2026-11-23';
+    expect(nextDayScoreBoundary(at(date, 23, 58))).toEqual(at(date, 23, 59));
+    expect(nextDayScoreBoundary(at(date, 23, 59))).toEqual(at('2026-11-24', 0, 0));
   });
 });
 

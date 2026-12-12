@@ -12,6 +12,7 @@ import type { DayEntry, DayMap, KeepMap, Profile } from '../core/types';
 import { scoreColor, VERDICT_ICON } from './score';
 import { useI18n } from '../i18n';
 import { useFs, useTheme } from './theme';
+import { useDayScoreClock } from './useDayScoreClock';
 
 /** Иконка календаря для кнопки рядом со стрелками. */
 export function CalendarIcon({ color, size = 16 }: { color: string; size?: number }) {
@@ -80,6 +81,7 @@ function OpenDatePicker({
   const fs = useFs();
   const { tx, lang } = useI18n();
   const C = tx.day.calendar;
+  const now = useDayScoreClock();
   const [ym, setYm] = useState(() => {
     const d = parseISO(value);
     return { y: d.getFullYear(), m: d.getMonth() };
@@ -91,8 +93,8 @@ function OpenDatePicker({
   const cells = useMemo(() => monthCells(ym.y, ym.m, C.weekStart), [ym, C.weekStart]);
   // итоги дней месяца считаются только пока календарь открыт
   const sc = useMemo(
-    () => (scores ? scoreDays(scores.profile, scores.days, scores.keep, monthDates(ym.y, ym.m)) : null),
-    [scores?.profile, scores?.days, scores?.keep, ym], // eslint-disable-line react-hooks/exhaustive-deps
+    () => (scores ? scoreDays(scores.profile, scores.days, scores.keep, monthDates(ym.y, ym.m), now) : null),
+    [scores?.profile, scores?.days, scores?.keep, ym, now], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const anyScore = !!sc && Object.values(sc).some((x) => x);
   const sum = sc ? monthSummary(sc) : null;

@@ -20,6 +20,7 @@ export function Chart({
   measuredDateControls = false,
   inlineCursor = false,
   cursorSelection,
+  headerCursor = false,
 }: {
   spec: Omit<ChartSpec, 'width' | 'height' | 'fmt' | 'cursor'>;
   height?: number;
@@ -30,6 +31,8 @@ export function Chart({
   /** The body chart exposes measured dates to keyboard and touch without requiring a drag. */
   measuredDateControls?: boolean;
   inlineCursor?: boolean;
+  /** Date and reset are provided by the parent card header. */
+  headerCursor?: boolean;
   cursorSelection?: { date: ISODate | null; onChange: (date: ISODate | null) => void };
 }) {
   const t = useTheme();
@@ -100,14 +103,14 @@ export function Chart({
   const vals = cur ? valuesAt(spec, cur) : [];
   const unusual = cur && spec.marks?.includes(cur);
   const caption = (
-    <View testID={compact ? "chartCursorValues" : undefined} style={{ minHeight: Math.round(38 * k), marginBottom: 4, flexDirection: 'row', alignItems: 'flex-start' }}>
+    <View testID={compact || headerCursor ? "chartCursorValues" : undefined} style={{ minHeight: headerCursor ? 0 : Math.round(38 * k), marginBottom: headerCursor ? 0 : 4, flexDirection: 'row', alignItems: 'flex-start' }}>
         {cur ? (
           <>
             <View style={{ flex: 1 }}>
-              <T size={12} bold>
-                {cap(f.weekday(cur))}, {f.dm(cur)}
-                {unusual ? <T size={12} color={spec.markColor || t.red}>{'  · ' + tx.charts.unusualDay}</T> : null}
-              </T>
+              {(!headerCursor || unusual) ? <T size={12} bold>
+                {!headerCursor ? cap(f.weekday(cur)) + ", " + f.dm(cur) : null}
+                {unusual ? <T size={12} color={spec.markColor || t.red}>{(headerCursor ? '' : '  · ') + tx.charts.unusualDay}</T> : null}
+              </T> : null}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 2, marginTop: 2 }}>
                 {measuredDateControls && vals.length === 0 ? <T muted size={12}>{wording.empty}</T> : null}
                 {vals.map((v) => (
@@ -119,9 +122,9 @@ export function Chart({
                 ))}
               </View>
             </View>
-            <Pressable onPress={() => setCursor(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel={tx.charts.compact.clearCursor}>
+            {!headerCursor ? <Pressable onPress={() => setCursor(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel={tx.charts.compact.clearCursor}>
               <T muted size={18}>×</T>
-            </Pressable>
+            </Pressable> : null}
           </>
         ) : (
           <T muted size={11}>{tx.charts.scrubHint}</T>
@@ -138,9 +141,9 @@ export function Chart({
   } : {};
   return (
     <View>
-      {!compact ? caption : null}
+      {!compact && !headerCursor ? caption : null}
       <View
-        testID={compact ? 'interactiveChart' : undefined}
+        testID={compact || headerCursor ? 'interactiveChart' : undefined}
         ref={box as never}
         {...inlineKeys}
         accessibilityLabel={inlineCursor ? cur ? f.dm(cur) + ': ' + spec.series.map(s => {
@@ -169,9 +172,9 @@ export function Chart({
             disabled={!next} onPress={() => { if (next) setCursor(next); }} testID="chartNextMeasurement" /> : null}
         </Row>
       ) : null}
-      {compact && cur && !inlineCursor ? caption : null}
+      {(compact || headerCursor) && cur && !inlineCursor && (!headerCursor || vals.length || unusual) ? caption : null}
       {exportName && Platform.OS === 'web' ? (
-        <Row style={{ marginTop: 6, flexWrap: 'nowrap' }}>
+        <Row style={{ marginTop: headerCursor ? 3 : 6, flexWrap: 'nowrap' }}>
           {compact ? <Btn small title="PDF" onPress={() => printSvg(exportTitle, exportSpec())}
             testID="chartExportPdf" /> : null}
           <Btn small title="PNG" onPress={toPng} testID={compact ? 'chartExportPng' : undefined} />

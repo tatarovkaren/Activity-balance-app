@@ -4,7 +4,7 @@ import type { AdaptiveResult } from '../core/adaptive';
 import type { EnergyResult } from '../core/energy';
 import type { DayEntry, DayMap, Profile } from '../core/types';
 import { carriedMeasure, extraMeasureKeys, hasMeasurement, navyBodyFat } from '../core/body';
-import { DAY_CLOSE_HOUR, type DayScore, type MetricScore, type ScoreTone } from '../core/dayscore';
+import { DAY_CLOSE_TIME, type DayScore, type MetricScore, type ScoreTone } from '../core/dayscore';
 import type { I18n } from '../i18n';
 import type { DayPlan, GoalMode } from '../core/targets';
 import { pctText } from './targets';
@@ -80,7 +80,7 @@ export function reportSummary(L: I18n, s: DayScore, macros: { fat?: number; carb
   const { f } = L;
   const S = L.tx.report.summary;
   if (s.verdict === 'noData') return null;
-  if (s.verdict === 'open') return { head: '', text: S.open(String(DAY_CLOSE_HOUR) + ':00'), icon: '◷', tone: 'progress' };
+  if (s.verdict === 'open') return { head: '', text: S.open(DAY_CLOSE_TIME), icon: '◷', tone: 'progress' };
   if (s.verdict === 'ok') return { head: '', text: S.ok(s.steps.status !== 'none'), icon: '✓', tone: 'ok' };
   const parts: string[] = [];
   const shorts: string[] = [];

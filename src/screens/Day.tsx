@@ -28,7 +28,7 @@ import { CalendarButton, DatePicker, diaryDayMarked } from '../ui/DatePicker';
 import { backupDue } from '../core/backup';
 import { dayPart, greetName } from '../core/greeting';
 import { useBackupExport } from '../ui/backup';
-import { DAY_CLOSE_HOUR, dayClosed, scoreDay, type DayScore } from '../core/dayscore';
+import { DAY_CLOSE_TIME, dayClosed, scoreDay, type DayScore } from '../core/dayscore';
 import { DayLabel, metricText, scoreColor, ScoreRow } from '../ui/score';
 import { AdviceCard } from './Advice';
 import { DiaryProgress } from '../ui/DiaryProgress';
@@ -39,8 +39,7 @@ import { DayAddFood, DayFoodDialog, useDayFoodDialog } from '../ui/DayFoodDialog
 import { WorkoutFields } from '../ui/WorkoutFields';
 import { MotionDisclosure } from '../ui/motion';
 import { DisclosureTrigger, InfoCard, InfoDisclosure } from '../ui/DayDisclosure';
-
-const reportTimestamp = () => Date.now();
+import { useDayScoreClock } from '../ui/useDayScoreClock';
 
 export function DayScreen({
   sel,
@@ -74,7 +73,8 @@ export function DayScreen({
   const plan = useMemo(() => dayPlan(profile, days, keep, sel), [profile, days, keep, sel]);
   const tg = plan.kind === 'ok' ? plan.targets : null;
   // итог дня по цели: калории, белок и шаги (вариант B «шкала с коридором»)
-  const score: DayScore | null = tg ? scoreDay(e, sel, tg, profile) : null;
+  const now = useDayScoreClock();
+  const score: DayScore | null = tg ? scoreDay(e, sel, tg, profile, now) : null;
   const mode = plan.kind === 'none' ? undefined : plan.setting.mode;
   const [confirmClear, setConfirmClear] = useState(false);
   const report = useDayReportAction(sel, plan);
@@ -93,7 +93,7 @@ export function DayScreen({
   const vitalCardStyle = adv ? { flex: 1, minWidth: 0 } : { flexGrow: 1, flexBasis: Math.ceil(160 * textScale * Math.max(1, fontScale)) };
   const today = todayISO();
   const compact = D.compact;
-  const closeStatus = dayClosed(e, sel);
+  const closeStatus = dayClosed(sel, now);
   const set = (patch: Parameters<typeof setDay>[1]) => setDay(sel, patch);
 
 
@@ -161,7 +161,6 @@ export function DayScreen({
     prevWeight: prevW, plan, score, days, colorblind: profile.palette === 'colorblind',
   });
 
-  const closeDay = () => set({ closedAt: reportTimestamp() });
   const reportButtons = (
     <Row gap={8} style={{ marginTop: adv ? 8 : 0, marginBottom: 6, alignItems: 'stretch' }}>
       {report.button("sendReport")}
@@ -269,7 +268,7 @@ export function DayScreen({
 
         {/* Шаги */}
         <Card title={D.steps.title} accent={t.green} style={vitalCardStyle}>
-          <DayStepsField key={sel} goal={profile.stepGoal} dayOpen={dayClosed(e, sel) == null} showStatus
+          <DayStepsField key={sel} goal={profile.stepGoal} dayOpen={dayClosed(sel, now) == null} showStatus
             big compactValue={adv} fitTextScale={Math.max(1, fontScale)} accessibilityLabel={D.steps.title}
             value={e.steps} onSave={steps => set({ steps })} placeholder="0" testID="steps" />
         </Card>
@@ -466,9 +465,6 @@ export function DayScreen({
             {kcalShown == null ? <T muted size={12} testID="reportMissingNutrition">{compact.noFood}</T> : null}
             {reportButtons}
             {reportNotice}
-            {closeStatus == null ? <Btn small title={D.score.close} onPress={closeDay} testID="closeDay" /> : null}
-            {closeStatus === 'button' ? <Btn small kind="link" title={D.score.reopen}
-              onPress={() => set({ closedAt: undefined })} testID="reopenDay" /> : null}
           </Card>
         </View>
       ) : null}
@@ -488,15 +484,12 @@ export function DayScreen({
   );
 }
 
-/** Итог дня под шкалами: шаги, пояснения к промахам, «Закрыть день». */
+/** Итог дня под шкалами: шаги и пояснения к отклонениям. */
 function DaySummary({ s }: { s: DayScore }) {
   const t = useTheme();
   const L = useI18n();
   const { tx, f } = L;
   const S = tx.day.score;
-  const { setDay } = useStore();
-  const today = todayISO();
-  const hour = String(DAY_CLOSE_HOUR) + ':00';
   const notes: string[] = [];
   if (!s.open) {
     const k = s.kcal;
@@ -523,20 +516,9 @@ function DaySummary({ s }: { s: DayScore }) {
         <T key={n} muted size={12}>{n}</T>
       ))}
       {s.open ? (
-        <>
-          <T muted size={12}>{S.openHint(hour)}</T>
-          <Gap h={6} />
-          <Btn small title={S.close} onPress={() => setDay(today, { closedAt: Date.now() })} testID="closeDay" />
-        </>
-      ) : s.closedBy === 'button' ? (
-        <Row>
-          <T muted size={12}>{S.closedBy.button}</T>
-          <Btn small kind="link" title={S.reopen} color={t.muted} onPress={() => setDay(today, { closedAt: undefined })} testID="reopenDay" />
-        </Row>
-      ) : s.closedBy === 'report' ? (
-        <T muted size={12}>{S.closedBy.report}</T>
+        <T muted size={12}>{S.openHint(DAY_CLOSE_TIME)}</T>
       ) : s.closedBy === 'time' ? (
-        <T muted size={12}>{S.closedBy.time(hour)}</T>
+        <T muted size={12}>{S.closedAtTime(DAY_CLOSE_TIME)}</T>
       ) : null}
     </View>
   );
