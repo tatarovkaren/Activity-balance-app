@@ -529,6 +529,15 @@ export const en: Dict = {
     shortNoTrend: 'collecting data',
   },
 
+  messages: {
+    conversation: 'Conversation', reportFor: (date: string) => 'Report for ' + date,
+    reply: 'Reply', quote: 'Quote', replying: 'Replying to', clearQuote: 'Collapse quote',
+    emoji: 'Emoji', emojiNames: ['Got it', 'Support', 'Well done', 'Thank you', 'I have a question', 'Important'],
+    templatesLabel: 'Quick phrases', templates: ['I’ve reviewed the report', 'Could you clarify…', 'Let’s stick with the plan'],
+    retry: 'Retry', sendFailed: 'Could not confirm the message was sent. Your draft is still in the field.',
+    draftUnavailable: 'Could not save the draft on this device. Keep the app open.',
+    otherDates: 'Other reports', hideDates: 'Collapse other reports', you: 'You', empty: 'No messages for this date yet.',
+  },
   charts: {
     compact: {
       period: 'Period', metric: 'Chart', all: 'All', single: 'Show selected chart', showAll: 'Show all charts',

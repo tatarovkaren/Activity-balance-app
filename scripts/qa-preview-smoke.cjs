@@ -414,8 +414,20 @@ async function main() {
             assert(/\b\d{2}:\d{2}\b/.test(sent),'coach message has no local send time');
             assert(sent.includes(lang==='ru'?'Отправлено:':'Sent:'),'coach time is not localized');
             const oldReplies=await id('clientReplySentTime').count();
+            assert.equal(await id('clientReplyInput').count(),1,'the report has more than one composer');
             await id('clientReplyOpen').click();
-            await id('clientReplyInput').fill('QA synthetic client reply');
+            await id('messageQuote').waitFor();
+            await id('messageEmojiToggle').click();
+            await id('messageEmoji-0').click();
+            assert.equal(await id('clientReplyInput').inputValue(),'👍','emoji was not inserted in the draft');
+            assert.equal(await id('clientReplySentTime').count(),oldReplies,'emoji sent a message without confirmation');
+            await id('clientReplyInput').fill('👍 QA synthetic client reply');
+            const originalDate = await id('coachReplyDialogDate').innerText();
+            await page.locator('[data-testid^="coachReplyPick-"]').first().click();
+            assert.equal(await id('clientReplyInput').inputValue(),'','draft leaked to another report');
+            await page.locator('[data-testid^="coachReplyPick-"]').first().click();
+            assert.equal(await id('coachReplyDialogDate').innerText(),originalDate);
+            assert.equal(await id('clientReplyInput').inputValue(),'👍 QA synthetic client reply','draft lost when switching report date');
             await id('clientReplySend').click();
             const stamp=id('clientReplySentTime').nth(oldReplies);
             await stamp.waitFor();
@@ -614,6 +626,10 @@ async function main() {
         await id('cal-'+date).click();
         assert.equal(await id('curatorActiveReportDate').innerText(),reportDate);
         const priorComments=await id('curatorCommentTime').count();
+        await id('messageEmojiToggle').click();
+        await id('messageTemplate-0').click();
+        assert.equal(await id('curatorCommentInput').inputValue(),lang==='ru'?'Отчёт посмотрел':'I’ve reviewed the report','quick phrase was not inserted in the draft');
+        assert.equal(await id('curatorCommentTime').count(),priorComments,'quick phrase was sent without confirmation');
         await id('curatorCommentInput').fill('QA synthetic coach message');
         await id('curatorCommentSend').click();
         const stamp=id('curatorCommentTime').nth(priorComments);
@@ -623,6 +639,19 @@ async function main() {
         await page.setViewportSize({width:760,height:620});
         await id('curatorSequential').waitFor();
         assert.equal(await id('curatorActiveReportDate').innerText(),reportDate,'resize lost selected report');
+        if(viewport.width===1280) {
+          await page.setViewportSize({width:390,height:680});
+          await id('curatorOpenConversation').click();
+          const dialog=id('curatorConversationDialog');
+          await dialog.waitFor();
+          assert.equal(await dialog.getByTestId('curatorCommentInput').inputValue(),'QA local draft','phone dialog lost draft');
+          await dialog.getByTestId('messageEmojiToggle').click();
+          await dialog.getByTestId('messageEmoji-0').click();
+          assert((await dialog.getByTestId('curatorCommentInput').inputValue()).includes('👍'),'phone composer did not insert emoji');
+          await dialog.getByTestId('curatorCommentInput').fill('QA local draft');
+          await id('curatorConversationClose').click();
+          await dialog.waitFor({state:'hidden'});
+        }
         await page.setViewportSize(viewport);
         await id('curatorDetailTwoColumns').waitFor();
         assert.equal(await id('curatorCommentInput').inputValue(),'QA local draft','resize lost unsent comment');

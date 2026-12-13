@@ -42,7 +42,7 @@ export function measureDialogAnchor(view: ViewRef | null) {
 
 export function AnchoredDataDialog({
   anchor, measureAnchor, closing, requestClose, onClosed, children,
-  onOpened, requestSystemClose, testID = 'chillDataDialog', header, contentKey, dismissOnBackdrop, dismissContentHint, placement,
+  onOpened, requestSystemClose, testID = 'chillDataDialog', header, contentKey, dismissOnBackdrop, dismissContentHint, placement, footer,
 }: {
   anchor: Box | null;
   measureAnchor: () => Promise<Box | null>;
@@ -53,6 +53,7 @@ export function AnchoredDataDialog({
   onOpened?: () => void;
   testID?: string;
   header?: React.ReactNode;
+  footer?: React.ReactNode;
   contentKey?: string;
   dismissOnBackdrop?: boolean;
   dismissContentHint?: string;
@@ -61,6 +62,17 @@ export function AnchoredDataDialog({
 }) {
   const t = useTheme();
   const card = useRef<ViewRef>(null);
+  const hasFooter = footer != null;
+  const [viewport, setViewport] = useState<Box | null>(null);
+  useEffect(() => {
+    if (!hasFooter || Platform.OS !== 'web' || typeof window === 'undefined' || !window.visualViewport) return;
+    const v = window.visualViewport;
+    const size = () => setViewport(visibleWindow());
+    size();
+    v.addEventListener('resize', size);
+    v.addEventListener('scroll', size);
+    return () => { v.removeEventListener('resize', size); v.removeEventListener('scroll', size); };
+  }, [hasFooter]);
   const [progress] = useState(() => new Animated.Value(0));
   const [shown, setShown] = useState(false);
   const [laidOut, setLaidOut] = useState(false);
@@ -168,7 +180,8 @@ export function AnchoredDataDialog({
   useAppBackAction(true, systemClose, 20);
   const interpolate = (from: number, to: number) => progress.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
   return <Modal visible transparent animationType="none" onShow={() => setShown(true)} onRequestClose={systemClose}>
-    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 20 }}>
+    <View style={[{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, paddingVertical: hasFooter ? 12 : 20 },
+      hasFooter && viewport ? { position: 'absolute', left: viewport.x, top: viewport.y, width: viewport.width, height: viewport.height } : null]}>
       <Animated.View pointerEvents={dismissOnBackdrop && !closing ? 'auto' : 'none'}
         style={[StyleSheet.absoluteFill, { backgroundColor: dismissOnBackdrop ? '#00000099' : '#000000AA', opacity: progress }]}>
         {dismissOnBackdrop ? <Pressable accessible={false} importantForAccessibility="no-hide-descendants"
@@ -199,6 +212,7 @@ export function AnchoredDataDialog({
               {children}
             </Pressable> : children}
           </ScrollView>
+          {footer ? <View style={{ paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: 1, borderColor: t.line }}>{footer}</View> : null}
         </Animated.View>
       </View>
     </View>

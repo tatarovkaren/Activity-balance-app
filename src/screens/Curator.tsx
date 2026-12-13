@@ -32,7 +32,7 @@ import { REFERRAL, type CuratorAccount } from '../core/promo';
 import { PromoPanel, PromoSidebar, type PromoActions } from './Promo';
 import { dayPlan, GOAL_MODES, validateSetting, type DayPlan, type GoalMode } from '../core/targets';
 import { historyLine, planLine, settingErrorText } from '../ui/targets';
-import { Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, TextField, Fields } from '../ui/kit';
+import { Btn, Card, Gap, Note, NumField, Row, Seg, T, TextField, Fields } from '../ui/kit';
 import { useTextScale, useTheme } from '../ui/theme';
 import { curatorLayout, curatorPaneHeight } from '../ui/curator-layout';
 import { coachSwitchColors } from '../ui/palette';
@@ -44,7 +44,10 @@ import { DisclosureTrigger, InfoDisclosure } from '../ui/DayDisclosure';
 import { GainDynamics } from '../ui/GainDynamics';
 import { DiaryCharts } from './Charts';
 import { CuratorAdvice } from './Advice';
-import { MessageSentTime } from '../ui/MessageSentTime';
+import { MessageBubble, MessageComposer } from '../ui/MessageComposer';
+import { useMessageDrafts } from '../ui/useMessageDrafts';
+import { conversationTimeline, editMessage } from '../core/messageComposer';
+import { AnchoredDataDialog, measureDialogAnchor } from '../ui/AnchoredDataDialog';
 import { CuratorDailyReport } from './CuratorDailyReport';
 
 const NO_OVERRIDES = {};
@@ -119,7 +122,7 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
   const [raw, setRaw] = useState<{ id: string; name: string; profile: Profile; days: DayMap }[]>([]);
   const [err, setErr] = useState('');
   const [reportDates, setReportDates] = useState<Record<string, ISODate>>({});
-  const [drafts, setDrafts] = useState<Record<string, Record<ISODate, string>>>({});
+  const { drafts, setDraft, draftUnavailable } = useMessageDrafts(session.mode + ':curator:' + session.userId);
   const [viewed, setViewed] = useState<ReadonlySet<string>>(() => new Set());
   const [checkedReports, setCheckedReports] = useState(false);
   const [onlyUnreadClients, setOnlyUnreadClients] = useState(false);
@@ -429,11 +432,8 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
           <CuratorDetailPane wide={wide} height={paneHeight} scrollRef={detailScroll}>
           {!wide ? <><Btn kind="link" title={A.back} onPress={back} testID="curatorBackToClients" /><Gap h={8} /></> : null}
           <MotionScreen screen={sel.id}><ClientDay key={sel.id} c={sel} today={today} cloud={cloud} reload={reload} layout={layout}
-            reportDate={reportDates[sel.id]} drafts={drafts[sel.id]}
-            setDraft={(date, text, expected) => setDrafts(cur => {
-              const previous = cur[sel.id] || {};
-              return expected !== undefined && previous[date] !== expected ? cur : { ...cur, [sel.id]: { ...previous, [date]: text } };
-            })}
+            reportDate={reportDates[sel.id]} drafts={drafts} draftUnavailable={draftUnavailable}
+            setDraft={(date, text, expected) => setDraft(sel.id + ':' + date, text, expected)}
             onReportViewed={markViewed}
             formatSentAt={ms => sentTime.format(new Date(ms))} onEnd={canEndCoaching ? end : undefined}
             onDate={(date) => setReportDates(cur => ({ ...cur, [sel.id]: date }))}
@@ -481,12 +481,13 @@ function CuratorDetailPane({ wide, height, scrollRef, children }: React.PropsWit
   </ScrollView>;
 }
 
-function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, onDemoComment, formatSentAt, onEnd, drafts, setDraft, onReportViewed, layout }: {
+function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, onDemoComment, formatSentAt, onEnd, drafts, setDraft, draftUnavailable, onReportViewed, layout }: {
   c: ClientRow;
   today: ISODate;
   cloud: boolean;
   layout: ReturnType<typeof curatorLayout>;
-  drafts?: Record<ISODate, string>;
+  drafts?: Record<string, string>;
+  draftUnavailable?: boolean;
   setDraft: (date: ISODate, value: string, expected?: string) => void;
   onReportViewed: (id: string, date: ISODate, sentAt: number) => void;
   reload: number;
@@ -514,6 +515,12 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
   const [showProposal, setShowProposal] = useState(false);
   const [loaded, setLoaded] = useState<Record<ISODate, DayComment[]>>({});
   const [saving, setSaving] = useState(false);
+  const sendingComment = useRef(false);
+  const [focusComposer, setFocusComposer] = useState<{ date: ISODate; nonce: number }>();
+  const threadAnchor = useRef<React.ElementRef<typeof View>>(null);
+  const [threadDialog, setThreadDialog] = useState<{ date: ISODate; anchor: Awaited<ReturnType<typeof measureDialogAnchor>>; closing: boolean }>();
+  const closeThread = () => setThreadDialog(old => old ? { ...old, closing: true } : old);
+
   const [sendError, setSendError] = useState<{ date: ISODate; text: string }>();
   const [readError, setReadError] = useState<ISODate>();
   const dates = Object.keys(c.days).sort();
@@ -556,14 +563,14 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
         : load<ClientCommentReply[]>(DEMO_REPLY_KEY, []).then(all => all.filter(r => ids.includes(r.commentId)));
       request.then(entries => {
         if (live) setChild({ parents: parentIds, entries });
-      }).catch(() => { if (live) setChild({ parents: parentIds, entries: [], failed: true }); });
+      }).catch(() => { if (live) setChild(old => ({ parents: parentIds, entries: old?.parents === parentIds ? old.entries : [], failed: true })); });
     };
     refresh();
     const timer = cloud ? setInterval(refresh, 20000) : undefined;
     return () => { live = false; clearInterval(timer); };
   }, [cloud, parentIds, reload]);
   const childEntries = child?.parents === parentIds ? child.entries : [];
-  const comment = drafts?.[d] || '';
+  const comment = drafts?.[c.id + ':' + d] || '';
 
   useEffect(() => {
     if (!cloud || !e) return;
@@ -580,7 +587,8 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
 
   const sendComment = async () => {
     const value = comment.trim();
-    if (!e || !value || saving) return;
+    if (!e || !value || sendingComment.current) return;
+    sendingComment.current = true;
     setSaving(true);
     setSendError(undefined);
     try {
@@ -595,6 +603,7 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
     } catch (err) {
       setSendError({ date: d, text: errorText(L, err) });
     } finally {
+      sendingComment.current = false;
       setSaving(false);
     }
   };
@@ -644,37 +653,49 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
         {e?.reportSentAt && Number.isFinite(e.reportSentAt) ? <T muted size={12}>{A.sentAt(formatSentAt(e.reportSentAt))}</T> : null}
     </>
   );
-  const commentsPanel = (
-    <>
-      {e ? (
-          <>
-            <T muted size={12}>{R.commentDestination(f.dmy(d))}</T>
-            <TextField value={comment} onChange={(value) => setDraft(d, value)}
-              placeholder={C.commentPh} testID="curatorCommentInput" multiline />
-            <Btn small style={roomy ? { alignSelf: 'flex-start', minHeight: 44 } : undefined} title={C.send} disabled={saving || !comment.trim()} onPress={sendComment} testID="curatorCommentSend" />
-            {sendError?.date === d ? <Note color={t.red}>{sendError.text}</Note> : null}
-          </>
-        ) : null}
-        {e && (comments.length > 0 || readError === d) ? (
-          <View testID="curatorDayComments">
-            <Divider />
-            <T size={13} bold>{R.coachComments}</T>
-            {readError === d ? <Note color={t.amber}>{R.commentReadError}</Note> : null}
-            {child?.parents === parentIds && child.failed ? <Note>{tx.day.replyInbox.responseLoadFailed}</Note> : null}
-            {comments.map(x => <View key={x.id} style={{ gap: 3, paddingVertical: 3 }}>
-              <T size={13} color={t.violet}>{C.you(x.text)}</T>
-              <MessageSentTime createdAt={x.createdAt} testID="curatorCommentTime" />
-              {childEntries.filter(reply => reply.commentId === x.id).map(reply => <View key={reply.id}
-                style={{ marginLeft: 8, paddingLeft: 8, borderLeftWidth: 2, borderColor: t.line }}>
-                <T size={12} muted>{tx.day.replyInbox.clientResponse}</T>
-                <T size={14} testID="curatorClientReply">{reply.text}</T>
-                <MessageSentTime createdAt={reply.createdAt} testID="curatorClientReplyTime" />
-              </View>)}
-            </View>)}
-          </View>
-        ) : null}
-    </>
-  );
+  const M = tx.messages;
+  const conversation = conversationTimeline(comments, childEntries);
+  const quoteReply = (message: string) => {
+    const preview = Array.from(message.replace(/\s+/g, ' ').trim()).slice(0, 160).join('');
+    const next = editMessage(comment, '↪ ' + preview + '\n', { start: 0, end: 0 });
+    if (next) {
+      setDraft(d, next.text);
+      setFocusComposer(old => ({ date: d, nonce: (old?.nonce ?? 0) + 1 }));
+    }
+  };
+  const threadHistory = <>
+      {readError === d ? <Note color={t.amber}>{R.commentReadError}</Note> : null}
+      {child?.parents === parentIds && child.failed ? <Note>{tx.day.replyInbox.responseLoadFailed}</Note> : null}
+      {conversation.map(item => item.kind === 'coach'
+        ? <MessageBubble key={'coach-' + item.value.id} text={item.value.text} name={M.you}
+          time={item.value.createdAt} own timeID="curatorCommentTime" />
+        : <MessageBubble key={'client-' + item.value.id} text={item.value.text} name={c.name}
+          time={item.value.createdAt} own={false} textID="curatorClientReply" timeID="curatorClientReplyTime">
+          <Btn small kind="link" title={M.quote} disabled={saving} onPress={() => quoteReply(item.value.text)} testID="curatorQuoteReply" />
+        </MessageBubble>)}
+      {!conversation.length && readError !== d ? <T size={12} muted>{M.empty}</T> : null}
+  </>;
+  const threadComposer = e ? (
+      <MessageComposer key={d} text={comment} onText={value => setDraft(d, value)} onSend={sendComment}
+        placeholder={C.commentPh} sendLabel={C.send} inputID="curatorCommentInput" sendID="curatorCommentSend" coach busy={saving}
+        focusSignal={focusComposer?.date === d ? focusComposer.nonce : 0}
+        error={sendError?.date === d ? M.sendFailed + ' ' + sendError.text : undefined} draftUnavailable={draftUnavailable} />
+  ) : null;
+  const commentsPanel = e ? (
+    <View testID="curatorDayComments" style={{ gap: 8 }}>
+      <T size={15} bold>{M.conversation}</T>
+      <T muted size={12}>{M.reportFor(f.dmy(d))}</T>
+      {threadHistory}
+      {threadComposer}
+    </View>
+  ) : null;
+  const threadButton = !roomy && e ? (
+    <View ref={threadAnchor} collapsable={false}>
+      <Btn small title={M.conversation} testID="curatorOpenConversation" onPress={() => {
+        void measureDialogAnchor(threadAnchor.current).then(anchor => setThreadDialog(old => old ?? { date: d, anchor, closing: false }));
+      }} style={{ minHeight: 44, alignSelf: 'flex-start' }} />
+    </View>
+  ) : null;
   const report = (section: 'all' | 'summary' | 'details') =>
     e ? <CuratorDailyReport date={d} entry={e} days={c.days} profile={c.profile} section={section}
       availableWidth={section === 'summary' || !twoColumns ? detailWidth : (detailWidth - 12) / 2.2}
@@ -689,11 +710,12 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
         <View testID="curatorReportPane" style={twoColumns ? { flex: 1, minWidth: 0 } : undefined}>
           <Card accent={t.amber}>
             {!roomy ? header : null}
+            {threadButton}
             {report(roomy ? 'details' : 'all')}
           </Card>
-          {(twoColumns || !roomy) && e ? <Card>{commentsPanel}</Card> : null}
         </View>
         <View testID="curatorAnalyticsPane" style={twoColumns ? { flex: 1.2, minWidth: 0 } : undefined}>
+          {twoColumns && e ? <Card>{commentsPanel}</Card> : null}
           <Card accent={t.blue}>
             <DisclosureTrigger title={A.dynamics} open={showDynamics} onPress={() => setDynamicsOverride(!showDynamics)} testID="curatorChartsToggle" />
             {showDynamics ? (
@@ -716,6 +738,21 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
         </View>
       </View>
       {roomy && !twoColumns && e ? <Card>{commentsPanel}</Card> : null}
+      {!roomy && threadDialog?.date === d && threadComposer ? (
+        <AnchoredDataDialog anchor={threadDialog.anchor} measureAnchor={() => measureDialogAnchor(threadAnchor.current)}
+          testID="curatorConversationDialog" contentKey={d} closing={threadDialog.closing} requestClose={closeThread}
+          onClosed={() => setThreadDialog(undefined)} dismissOnBackdrop footer={threadComposer}
+          header={<>
+            <Row gap={8} style={{ alignItems: 'center' }}>
+              <T bold size={17} style={{ flex: 1, minWidth: 0 }}>{M.conversation} · {c.name}</T>
+              <Pressable accessibilityRole="button" accessibilityLabel={tx.day.replyInbox.close} testID="curatorConversationClose"
+                onPress={closeThread} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><T size={24}>×</T></Pressable>
+            </Row>
+            <T muted size={12}>{M.reportFor(f.dmy(d))}</T>
+          </>}>
+          <View testID="curatorDayComments" style={{ gap: 8 }}>{threadHistory}</View>
+        </AnchoredDataDialog>
+      ) : null}
 
       <Card accent={t.violet}>
         <DisclosureTrigger title={C.proposeTitle} open={showProposal} testID="curatorProposalToggle"
