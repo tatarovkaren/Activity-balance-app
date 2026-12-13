@@ -17,6 +17,7 @@ export const helpEn = {
   "guideTitle": "Step-by-step guides",
   "guideNote": "Select a section to see its instructions.",
   "shotCaption": "Example with demo data",
+  "stream": {"legacyQuestion": "Where can I read a coach reply?", "question": "How do I message my coach?", "client": "In Light and Advanced, open Messages at the top of Day. You can message your active coach without a report. Report comments stay in the same conversation; use the label to open the report date. Sent messages are stored on the server; drafts stay on this device. After coaching ends, both participants can read past messages in Message archive, but cannot send new ones. Demo messages are not sent to the server.", "coach": "Open a client and choose Messages to write without a report, or Comment on report to link a message to the selected report. Both kinds of messages appear in the same conversation. Emoji and quick phrases go into the draft without sending. After coaching ends, Message archive keeps the conversation but does not give the coach access to the client’s diary or reports."},
   "guide": [
     {
       "id": "start",
@@ -88,7 +89,7 @@ export const helpEn = {
       "text": [
         "Choose a wellbeing score from 1 to 10 in either mode. In Light, tap Save in the form. Use the comment to explain anything unusual.",
         "At the bottom of Day, open the report, check its date and confirm sending it to your coach. Downloading a report does not send it. If it is waiting for a connection, the server has not accepted it yet.",
-        "In either mode, use Coach replies at the top of Day to reopen the conversation and reply. The report date is separate from the send date and time shown on each message."
+        "In either mode, use Coach replies at the top of Day to reopen the conversation and reply. The report date is separate from the send time. History is above the reply field. Reply opens a quote; emoji goes into the draft and does not send it."
       ]
     },
     {
@@ -135,7 +136,7 @@ export const helpEn = {
         "Client progress labels a target from a submitted report with its date. Otherwise it uses only the shared diary. If the calculation date has no applicable weigh-in, a manual setting does not stand in for calculated nutrition targets.",
         "Connect a coach by code or invitation link. You choose what they can access. Earlier diary entries are private by default; confirm an earlier date separately if you want to share them.",
         "If you have connected clients, Day shows a Coach dashboard button. Its badge counts unreviewed reports. At the top of the dashboard you can return to your diary or invite a client.",
-        "New reports appear first. Reviewed reports are grouped by month in a collapsed archive. Review markers are saved in this browser."
+        "On a phone, open Conversation in the report. On a wide screen it sits beside the report. You can edit quick phrases before sending. New reports appear first. Reviewed reports are grouped by month in a collapsed archive. Review markers are saved in this browser."
       ]
     },
     {
@@ -206,7 +207,7 @@ export const helpEn = {
     },
     {
       "q": "Where can I read a coach reply?",
-      "a": "In either mode, use Coach replies at the top of Day to reopen the conversation and reply. The report date is separate from the send date and time shown on each message. The badge counts new messages; read threads remain available."
+      "a": "In either mode, use Coach replies at the top of Day to reopen the conversation and reply. The report date is separate from the send date and time shown on each message. The badge counts new messages; read threads remain available. When signed in, drafts stay on this device if browser storage is available. You can retry if sending fails."
     },
     {
       "q": "What can my coach see?",

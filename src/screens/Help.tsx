@@ -8,6 +8,8 @@ import { HELP_SHOTS, type HelpShot } from '../help/shots.gen';
 import { Btn, Card, Gap, T } from '../ui/kit';
 import { useFs, useTheme } from '../ui/theme';
 import { useI18n } from '../i18n';
+import { coachStreamEnabled } from '../data/coachStream';
+import { useStore } from '../data/store';
 import { APP_VERSION, RELEASE } from '../about';
 
 /** Текст с **жирными** частями. */
@@ -75,7 +77,12 @@ const currentShots = new Set(['start', 'onboard']);
 export function HelpScreen({ onClose }: { onClose: () => void }) {
   const t = useTheme();
   const { lang, tx, f } = useI18n();
+  const { session } = useStore();
   const H = tx.help;
+  const stream = (session.mode === 'cloud' || session.mode === 'demo') && coachStreamEnabled(session.mode === 'demo');
+  const guide = stream ? H.guide.map(g => g.id === 'comment' || g.id === 'curator'
+    ? { ...g, text: [...g.text.filter((_, index) => index !== (g.id === 'comment' ? 2 : 3)), g.id === 'comment' ? H.stream.client : H.stream.coach + ' ' + g.text[3].split('. ').slice(3).join('. ')] } : g) : H.guide;
+  const questions = stream ? H.faq.map(entry => entry.q === H.stream.legacyQuestion ? { q: H.stream.question, a: H.stream.client } : entry) : H.faq;
   const shots = HELP_SHOTS[lang] || HELP_SHOTS.en;
   const [open, setOpen] = useState<string | null>(null);
   const [faq, setFaq] = useState<number | null>(null);
@@ -101,7 +108,7 @@ export function HelpScreen({ onClose }: { onClose: () => void }) {
 
       <Card title={H.guideTitle} accent={t.blue}>
         <T muted size={12}>{H.guideNote}</T>
-        {H.guide.map((g, i) => {
+        {guide.map((g, i) => {
           const on = open === g.id;
           const shot = currentShots.has(g.id) ? shots[g.id] : undefined;
           return (
@@ -126,7 +133,7 @@ export function HelpScreen({ onClose }: { onClose: () => void }) {
       </Card>
 
       <Card title={H.faqTitle} accent={t.green}>
-        {H.faq.map((x, i) => {
+        {questions.map((x, i) => {
           const on = faq === i;
           return (
             <View key={i} style={{ borderTopWidth: i ? 1 : 0, borderColor: t.line }}>
@@ -142,7 +149,7 @@ export function HelpScreen({ onClose }: { onClose: () => void }) {
       </Card>
 
       <Card title={H.moreTitle} accent={t.muted}>
-        <Rich text={H.more} color={t.muted} size={13} />
+        <Rich text={stream ? H.more.replace(lang === 'ru' ? 'Ответы куратора' : 'Coach replies', lang === 'ru' ? 'Переписка' : 'Messages') : H.more} color={t.muted} size={13} />
       </Card>
       <Btn small title={'← ' + H.back} onPress={onClose} />
       <Gap h={12} />

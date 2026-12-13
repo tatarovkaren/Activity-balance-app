@@ -254,6 +254,109 @@ async function main() {
       console.info('QA_ONBOARDING LEGACY: active local diary and past backup preserved separately with explicit export');
     } finally { await legacyBrowser.close(); }
 
+    // Shared chat preview, independent of the legacy report-conversation regression checks.
+    for (const lang of ['ru','en']) {
+      const context = await browser.newContext({ viewport:{width:390,height:730}, locale:lang==='ru'?'ru-RU':'en-GB',timezoneId:'Europe/Moscow' });
+      try {
+        await context.route('**/*', r => r.request().url().startsWith(origin+'/') ? r.continue() : r.abort());
+        const p=await context.newPage(), id=k=>p.getByTestId(k);
+        const consent = async () => { for (const doc of ['terms','privacy','consent']) await id('consent-'+doc).click(); };
+        await p.goto(origin+'/?messages=stream');
+        await id('startDemo').waitFor();
+        await consent();
+        await id('startDemo').click();
+        await id('onbSex').getByRole('button').first().click();
+        await id('onbNext').click();
+        await id('onboardingGoalChoice').getByRole('button').nth(2).click();
+        await id('onbDone').click();
+        for (const mode of [0,1]) {
+          await id('tab-profile').click();
+          if(!await id('uiMode').isVisible()) await id('profileSection-appearance').click();
+          await id('uiMode').getByRole('button').nth(mode).click();
+          await id('tab-day').click();
+          await id('coachStreamOpen-client').click();
+          await id('coachStreamDialog-client').waitFor();
+          const linked=id('coachStreamReportLink'), input=id('coachStreamInput');
+          const before = await linked.count();
+          assert(before > 0,'old report comments are missing');
+          await input.fill('Demo plain client '+mode);
+          await id('coachStreamSend').click();
+          await id('coachStreamText').filter({hasText:'Demo plain client '+mode}).waitFor();
+          assert.equal(await linked.count(),before,'plain chat fabricated a report link');
+          await id('coachStreamReply').last().click();
+          await id('messageQuote').waitFor();
+          await input.fill('Demo report response '+mode);
+          await id('coachStreamSend').click();
+          await id('coachStreamText').filter({hasText:'Demo report response '+mode}).waitFor();
+          assert.equal(await linked.count(),before+1,'report reply lost context');
+          await linked.last().click();
+          await id('coachStreamDialog-client').waitFor({state:'hidden'});
+          await id('coachStreamArchive-client').click();
+          await id('coachStreamArchivedPeer-client').click();
+          await id('coachStreamDialog-client').waitFor();
+          assert.equal(await id('coachStreamText').count(),3,'archived dialogue is incomplete');
+          assert.equal(await id('coachStreamInput').count(),0,'archived client can compose');
+          assert.equal(await id('coachStreamReply').count(),0,'archived client can reply');
+          assert(await id('coachStreamReportLink').count() > 0,'client lost a link to their own report date');
+          await id('coachStreamClose').click();
+          await id('coachStreamDialog-client').waitFor({state:'hidden'});
+          await id('coachStreamArchive-client').click();
+        }
+        await id('tab-profile').click();
+        if(!await id('openHelp').isVisible()) await id('profileSection-account').click();
+        await id('openHelp').click();
+        await id('help-comment').click();
+        assert(await p.getByText(lang==='ru'?'В демо отправки на сервер нет.':'Demo messages are not sent to the server.',{exact:false}).count());
+      } finally { await context.close(); }
+      const coach = await browser.newContext({viewport:{width:lang==='ru'?390:1280,height:820},locale:lang==='ru'?'ru-RU':'en-GB'});
+      try {
+        await coach.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
+        const p=await coach.newPage(), id=k=>p.getByTestId(k);
+        await p.goto(origin+'/?messages=stream');
+        await id('startCurator').waitFor();
+        for(const doc of ['terms','privacy','consent']) await id('consent-'+doc).click();
+        await id('startCurator').click();
+        await id('curatorWorkspace').waitFor();
+        await p.locator('[data-testid^="curatorReceived-"]').first().click();
+        const dialog=id('coachStreamDialog-coach');
+        await id('coachStreamFromReport').click();
+        await dialog.waitFor();
+        await id('messageQuote').waitFor();
+        const prior = await id('coachStreamReportLink').count();
+        await id('coachStreamInput').fill('Demo linked coach');
+        await id('coachStreamSend').click();
+        await id('coachStreamText').filter({hasText:'Demo linked coach'}).waitFor();
+        assert.equal(await id('coachStreamReportLink').count(),prior+1);
+        await id('coachStreamInput').fill('Demo plain coach');
+        await id('coachStreamSend').click();
+        await id('coachStreamText').filter({hasText:'Demo plain coach'}).waitFor();
+        assert.equal(await id('coachStreamReportLink').count(),prior+1);
+        await id('coachStreamReportLink').last().click();
+        await dialog.waitFor({state:'hidden'});
+        await id('coachStreamOpen-coach').click();
+        await id('coachStreamText').filter({hasText:'Demo linked coach'}).waitFor();
+        await id('coachStreamText').filter({hasText:'Demo plain coach'}).waitFor();
+        await id('coachStreamClose').click();
+        await dialog.waitFor({state:'hidden'});
+        if (await id('curatorBackToClients').isVisible()) await id('curatorBackToClients').click();
+        await id('curatorOpenClient-c2').click();
+        await id('coachStreamOpen-coach').click();
+        await dialog.waitFor();
+        assert.equal(await id('coachStreamText').filter({hasText:'Demo plain coach'}).count(),0,'message leaked to another client');
+        await id('coachStreamClose').click();
+        await dialog.waitFor({state:'hidden'});
+        if (await id('curatorBackToClients').isVisible()) await id('curatorBackToClients').click();
+        await id('coachStreamArchive-coach').click();
+        await id('coachStreamArchivedPeer-coach').click();
+        await dialog.waitFor();
+        assert.equal(await id('coachStreamText').count(),3,'coach lost archived comments or replies');
+        assert.equal(await id('coachStreamInput').count(),0,'archived coach can compose');
+        assert.equal(await id('coachStreamReply').count(),0,'archived coach can reply');
+        assert.equal(await id('coachStreamReportLink').count(),0,'archive grants coach a report link');
+      } finally { await coach.close(); }
+      console.info('QA_COACH_STREAM '+lang+': plain and linked messages, date link, separate clients, read-only archive on both sides');
+    }
+
     for (const viewport of viewports) for (const lang of ['ru','en']) {
       const {width,height}=viewport;
       const context=await browser.newContext({viewport:{width,height},locale:lang==='ru'?'ru-RU':'en-GB',timezoneId:lang==='ru'?'Europe/Moscow':'Europe/London',colorScheme:lang==='ru'?'light':'dark'});
@@ -414,8 +517,31 @@ async function main() {
             assert(/\b\d{2}:\d{2}\b/.test(sent),'coach message has no local send time');
             assert(sent.includes(lang==='ru'?'Отправлено:':'Sent:'),'coach time is not localized');
             const oldReplies=await id('clientReplySentTime').count();
+            assert.equal(await id('clientReplyInput').count(),1,'the report has more than one composer');
             await id('clientReplyOpen').click();
-            await id('clientReplyInput').fill('QA synthetic client reply');
+            await id('messageQuote').waitFor();
+            await id('messageEmojiToggle').click();
+            await id('messageEmoji-0').click();
+            assert.equal(await id('clientReplyInput').inputValue(),'👍','emoji was not inserted in the draft');
+            assert.equal(await id('clientReplySentTime').count(),oldReplies,'emoji sent a message without confirmation');
+            for (const [index, emoji, ru, en] of [
+              [6, '😭', 'Громко плачу', 'Crying'], [7, '😁', 'Улыбаюсь', 'Grinning'], [8, '🫪', 'Подглядываю', 'Peeking'],
+            ]) {
+              await id('clientReplyInput').fill('');
+              await id('messageEmojiToggle').click();
+              const option = id('messageEmoji-' + index);
+              assert.equal(await option.getAttribute('aria-label'), lang === 'ru' ? ru : en);
+              await option.click();
+              assert.equal(await id('clientReplyInput').inputValue(), emoji, 'new emoji was not inserted');
+              assert.equal(await id('clientReplySentTime').count(), oldReplies, 'new emoji sent a message');
+            }
+            await id('clientReplyInput').fill('👍 QA synthetic client reply');
+            const originalDate = await id('coachReplyDialogDate').innerText();
+            await page.locator('[data-testid^="coachReplyPick-"]').first().click();
+            assert.equal(await id('clientReplyInput').inputValue(),'','draft leaked to another report');
+            await page.locator('[data-testid^="coachReplyPick-"]').first().click();
+            assert.equal(await id('coachReplyDialogDate').innerText(),originalDate);
+            assert.equal(await id('clientReplyInput').inputValue(),'👍 QA synthetic client reply','draft lost when switching report date');
             await id('clientReplySend').click();
             const stamp=id('clientReplySentTime').nth(oldReplies);
             await stamp.waitFor();
@@ -614,6 +740,10 @@ async function main() {
         await id('cal-'+date).click();
         assert.equal(await id('curatorActiveReportDate').innerText(),reportDate);
         const priorComments=await id('curatorCommentTime').count();
+        await id('messageEmojiToggle').click();
+        await id('messageTemplate-0').click();
+        assert.equal(await id('curatorCommentInput').inputValue(),lang==='ru'?'Отчёт посмотрел':'I’ve reviewed the report','quick phrase was not inserted in the draft');
+        assert.equal(await id('curatorCommentTime').count(),priorComments,'quick phrase was sent without confirmation');
         await id('curatorCommentInput').fill('QA synthetic coach message');
         await id('curatorCommentSend').click();
         const stamp=id('curatorCommentTime').nth(priorComments);
@@ -623,6 +753,19 @@ async function main() {
         await page.setViewportSize({width:760,height:620});
         await id('curatorSequential').waitFor();
         assert.equal(await id('curatorActiveReportDate').innerText(),reportDate,'resize lost selected report');
+        if(viewport.width===1280) {
+          await page.setViewportSize({width:390,height:680});
+          await id('curatorOpenConversation').click();
+          const dialog=id('curatorConversationDialog');
+          await dialog.waitFor();
+          assert.equal(await dialog.getByTestId('curatorCommentInput').inputValue(),'QA local draft','phone dialog lost draft');
+          await dialog.getByTestId('messageEmojiToggle').click();
+          await dialog.getByTestId('messageEmoji-8').click();
+          assert((await dialog.getByTestId('curatorCommentInput').inputValue()).includes('🫪'),'phone composer did not insert emoji');
+          await dialog.getByTestId('curatorCommentInput').fill('QA local draft');
+          await id('curatorConversationClose').click();
+          await dialog.waitFor({state:'hidden'});
+        }
         await page.setViewportSize(viewport);
         await id('curatorDetailTwoColumns').waitFor();
         assert.equal(await id('curatorCommentInput').inputValue(),'QA local draft','resize lost unsent comment');

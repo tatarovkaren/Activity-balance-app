@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.76.0',
+    ru: ['История переписки и одно поле ответа за выбранный день. Добавляйте эмодзи в черновик; куратору доступны быстрые фразы.', 'Черновики авторизованных пользователей сохраняются на этом устройстве.'],
+    en: ['Conversation history and a single reply field for the selected day. Insert emoji in drafts; coaches can also use quick phrases.', 'Drafts for signed-in users are kept on this device.'],
+  },
+  {
     v: '0.75.2',
     ru: ['На графике процента жира длинные промежутки между замерами показаны пунктиром. Пропущенные значения не подставляются.'],
     en: ['The body fat chart uses dashed lines for long gaps between measurements without filling in missing values.'],
