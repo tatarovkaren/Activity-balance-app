@@ -569,6 +569,7 @@ export const en: Dict = {
     deficitEmpty: 'Days with calories and weight are needed.',
     fatTitle: 'Body fat % (US Navy)',
     fat: 'body fat %',
+    fatGapHint: 'A dashed line connects points more than 7 days apart. Dots show values calculated from actual measurements only.',
     noFat: 'No measurements in this period.',
     scrubHint: 'Drag your finger or mouse along the chart to see the values for a day',
     unusualDay: 'unusual day',
