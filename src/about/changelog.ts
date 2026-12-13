@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.75.2',
+    ru: ['На графике процента жира длинные промежутки между замерами показаны пунктиром. Пропущенные значения не подставляются.'],
+    en: ['The body fat chart uses dashed lines for long gaps between measurements without filling in missing values.'],
+  },
+  {
     v: '0.75.1',
     ru: ['Итог дня в Light и Advanced подводится в 23:59 по местному времени. Закрывать день вручную не нужно; отчёт куратору можно отправить раньше.', 'На вкладке «Графики» дата выбранной точки теперь в заголовке. Нажмите на неё, чтобы убрать курсор.'],
     en: ['Light and Advanced score the day at 23:59 local time. There is no manual close button, and you can still send a coach report earlier.', 'On Charts, tap the selected date in the heading to clear the cursor.'],

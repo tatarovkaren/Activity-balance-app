@@ -331,13 +331,13 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       ) : null}
 
       {shown('fat') ? (
-      <InfoCard {...panel('fat')} title={C.fatTitle} accent={t.teal} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.fat.length)}>
+      <InfoCard {...panel('fat')} title={C.fatTitle} accent={t.teal} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.fat.length, C.fatGapHint)}>
         {series.fat.length ? (
           <Chart {...details('fat')}
             height={chartTab ? 134 : 140}
             compact={compact} unit={'%'}
               exportName={`${C.files.fat}-${from}-${to}`}
-            spec={{ title: C.fatTitle, from, to, series: [{ label: C.fat, color: t.teal, dots: true, points: series.fat }] }}
+            spec={{ title: C.fatTitle, from, to, series: [{ label: C.fat, color: t.teal, dots: true, gapDays: 7, bridgeGaps: true, points: series.fat }] }}
           />
         ) : (
           <T muted>{C.noFat}</T>

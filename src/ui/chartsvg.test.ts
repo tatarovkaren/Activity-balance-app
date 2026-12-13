@@ -69,3 +69,35 @@ describe('динамика веса и жира', () => {
     expect(withoutFat).not.toContain('>%</text>');
   });
 });
+
+describe('пунктир между замерами процента жира', () => {
+  const measured = [
+    { d: '2026-11-02', v: 21 },
+    { d: '2026-11-09', v: 20.5 },
+    { d: '2026-11-20', v: 20 },
+    { d: '2026-11-28', v: 19.5 },
+  ];
+  const fat = { label: '% жира', color: '#087', dots: true, gapDays: 7, bridgeGaps: true, points: measured };
+  const chart = { ...spec, from: '2026-11-01', to: '2026-12-01', series: [fat],
+    fmt: { num: (v: number, n = 1) => v.toFixed(n), dm: (d: string) => d.slice(5) } };
+  it('соединяет длинные разрывы ровно до точек и не выходит за крайние замеры', () => {
+    const svg = chartSvg(chart, LIGHT);
+    const paths = [...svg.matchAll(/<path d="([^"]+)"[^>]*>/g)];
+    const positions = paths.map(([, d]) => [...d.matchAll(/[ML]([\d.]+),/g)].map(([, x]) => +x));
+    expect(paths).toHaveLength(2);
+    expect(paths[0][0]).toContain('stroke-dasharray="4 3"');
+    expect(paths[1][0]).not.toContain('stroke-dasharray');
+    expect(positions).toEqual([[120, 230, 230, 310], [50, 120, 230, 310]]);
+    expect(svg.match(/r="2.2"/g)).toHaveLength(4);
+    expect(valuesAt(chart, '2026-11-15')).toEqual([]);
+    expect(valuesAt(chart, '2026-11-20')[0].v).toBe(20);
+    expect(seriesAt({ ...fat, dots: false }, '2026-11-05')).toBeNull();
+    expect(nearestDate(chart, 180)).toBe('2026-11-20');
+  });
+  it('оставляет одиночный замер точкой и не меняет серии без включённого пунктира', () => {
+    const single = chartSvg({ ...chart, series: [{ ...fat, points: measured.slice(0, 1) }] }, LIGHT);
+    expect(single).not.toContain('stroke-dasharray');
+    expect(single.match(/r="2.2"/g)).toHaveLength(1);
+    expect(chartSvg({ ...chart, series: [{ ...fat, bridgeGaps: false }] }, LIGHT)).not.toContain('stroke-dasharray');
+  });
+});

@@ -16,6 +16,8 @@ export interface Series {
   bars?: boolean;
   /** Разрыв линии при пропуске больше N дней (по умолчанию 7). */
   gapDays?: number;
+  /** Connect otherwise disconnected points visually; never interpolate values in the gap. */
+  bridgeGaps?: boolean;
 }
 
 export interface ChartSpec {
@@ -132,7 +134,7 @@ export function nearestDate(
 export function seriesAt(s: Series, d: ISODate): number | null {
   const exact = s.points.find((q) => q.d === d);
   if (exact) return exact.v;
-  if (s.bars || s.dots || s.points.length < 2) return null;
+  if (s.bars || s.dots || s.bridgeGaps || s.points.length < 2) return null;
   let a: Series['points'][number] | null = null;
   let b: Series['points'][number] | null = null;
   for (const p of s.points) {
@@ -219,14 +221,18 @@ export function chartSvg(spec: ChartSpec, t: Palette): string {
       }
       continue;
     }
-    // разрыв линии при пропуске больше 7 дней
     let dPath = '';
-    let prev: ISODate | null = null;
+    let bridgePath = '';
+    let prev: Series['points'][number] | undefined;
+    const xy = (p: Series['points'][number]) => x(p.d).toFixed(1) + ',' + y(p.v).toFixed(1);
     for (const p of pts) {
-      const jump = !prev || dayDiff(prev, p.d) > (s.gapDays ?? 7);
-      dPath += (jump ? 'M' : 'L') + x(p.d).toFixed(1) + ',' + y(p.v).toFixed(1) + ' ';
-      prev = p.d;
+      const gap = prev && dayDiff(prev.d, p.d) > (s.gapDays ?? 7);
+      if (s.bridgeGaps && gap && prev) bridgePath += 'M' + xy(prev) + ' L' + xy(p) + ' ';
+      dPath += (gap || !prev ? 'M' : 'L') + xy(p) + ' ';
+      prev = p;
     }
+    if (bridgePath)
+      g += `<path d="${bridgePath}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2}" stroke-dasharray="4 3" opacity=".7"/>`;
     g += `<path d="${dPath}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2}" ${s.dash ? 'stroke-dasharray="4 3"' : ''} stroke-linejoin="round"/>`;
     if (s.dots)
       for (const p of pts) g += `<circle cx="${x(p.d).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="2.2" fill="${s.color}"/>`;

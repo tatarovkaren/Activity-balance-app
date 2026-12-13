@@ -42,3 +42,12 @@ describe('chart export branding', () => {
     expect(svg).toContain('Необычный день');
   });
 });
+
+it('preserves body fat gap bridges and real dots in exports', () => {
+  const svg = brandedChartSvg({ ...ready, to: '2026-12-20', series: [{
+    label: 'body fat %', color: LIGHT.teal, dots: true, bridgeGaps: true, points: [{d:'2026-12-01',v:20},{d:'2026-12-20',v:19}],
+  }] }, LIGHT, heading);
+  expect(svg).toContain('stroke-dasharray="4 3" opacity=".7"');
+  expect(svg.match(/r="2.2"/g)).toHaveLength(2);
+  expect(svg).not.toContain('r="4.5"');
+});
