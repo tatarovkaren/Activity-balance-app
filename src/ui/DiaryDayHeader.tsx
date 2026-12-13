@@ -66,7 +66,7 @@ export function DiaryDayHeader({mode, date, onPick}: {
     </Row>
     <View testID="diaryCoachActions" style={{flexDirection:'row', gap:6, alignItems:'stretch'}}>
       <DayCuratorShortcut compact />
-      <CoachReplyBanner compact />
+      <CoachReplyBanner compact onReport={onPick} />
     </View>
     {dialog ? <AnchoredDataDialog anchor={dialog.anchor} measureAnchor={measure} closing={dialog.closing}
       requestClose={close} onClosed={() => setDialog(undefined)} testID="diaryCalendarDialog" dismissOnBackdrop>

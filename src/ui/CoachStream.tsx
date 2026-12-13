@@ -1,0 +1,210 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Keyboard, Platform, Pressable, View } from 'react-native';
+import { demoCoachComments, DEMO_REPLY_KEY, type ClientCommentReply } from '../core/coachConversation';
+import { streamTimeline, type StreamMessage, type StreamPair } from '../core/coachStream';
+import { todayISO, type ISODate } from '../core/dates';
+import { addCuratorComment, coachCommentReplyAvailable, sendClientCommentReply } from '../data/cloud';
+import { activeStreamPair, readCoachStream, sendCoachStreamMessage } from '../data/coachStream';
+import { useStore } from '../data/store';
+import { load } from '../data/storage';
+import { useI18n } from '../i18n';
+import { AnchoredDataDialog, measureDialogAnchor } from './AnchoredDataDialog';
+import { useAppBackAction } from './AppBack';
+import { Btn, Note, Row, T } from './kit';
+import { MessageBubble, MessageComposer } from './MessageComposer';
+import { useMessageDrafts } from './useMessageDrafts';
+
+const labels = {
+  ru: { title: 'Переписка', write: 'Написать сообщение', send: 'Отправить сообщение', fromReport: 'Написать к отчёту',
+    older: 'Показать ранние сообщения', unavailable: 'Переписка недоступна без активной связи.',
+    readFailed: 'Не удалось загрузить переписку.', loading: 'Загружаем сообщения…',
+    noHistory: 'Сообщений пока нет. Можно написать без отчёта.', demo: 'Демо: сообщения не отправляются на сервер.' },
+  en: { title: 'Messages', write: 'Write a message', send: 'Send message', fromReport: 'Comment on report',
+    older: 'Show earlier messages', unavailable: 'Messages require an active coaching link.',
+    readFailed: 'Could not load messages.', loading: 'Loading messages…',
+    noHistory: 'No messages yet. You can write without a report.', demo: 'Demo: no messages are sent to the server.' },
+};
+const demoCtx = createContext<{ messages: Record<string, StreamMessage[]>; append: (peer: string, message: StreamMessage) => void } | null>(null);
+export function CoachStreamDemoScope({ children }: { children: React.ReactNode }) {
+  const [messages, setMessages] = useState<Record<string, StreamMessage[]>>({});
+  const append = useCallback((peer: string, message: StreamMessage) =>
+    setMessages(old => ({ ...old, [peer]: [...(old[peer] ?? []), message] })), []);
+  return <demoCtx.Provider value={{ messages, append }}>{children}</demoCtx.Provider>;
+}
+
+type Anchor = Awaited<ReturnType<typeof measureDialogAnchor>>;
+export function CoachStreamButton({ role, peer, name, demo, compact, report, notice, count, onNotice, onReport, onRead, canOpenReport }: {
+  role: StreamMessage['from']; peer?: string; name?: string; demo: boolean; compact?: boolean;
+  report?: ISODate; notice?: ISODate; count?: number; onNotice?: () => void;
+  onReport?: (date: ISODate) => void;
+  onRead?: (ids: string[]) => void; canOpenReport?: (date: ISODate) => boolean;
+}) {
+  const { lang, f } = useI18n();
+  const { session } = useStore();
+  const draftState = useMessageDrafts(session.mode + ':stream:' + role + ':' + session.userId);
+  const C = labels[lang];
+  const anchor = useRef<React.ElementRef<typeof View>>(null);
+  const opening = useRef(false);
+  const [dialog, setDialog] = useState<{ anchor: Anchor; report?: ISODate }>();
+  const measure = useCallback(() => measureDialogAnchor(anchor.current), []);
+  const open = useCallback(async (date?: ISODate) => {
+    if (opening.current || dialog) return;
+    opening.current = true;
+    try { setDialog({ anchor: await measure(), report: date }); }
+    finally { opening.current = false; }
+  }, [dialog, measure]);
+  useEffect(() => {
+    if (notice && !dialog) { void open(); onNotice?.(); }
+  }, [dialog, notice, onNotice, open]);
+  return <View ref={anchor} collapsable={false} style={compact ? { flexBasis: 0, flexGrow: 1, minWidth: 0, marginTop: 4 } : { alignSelf: 'flex-start' }}>
+    <Row gap={4} style={{ flexWrap: 'wrap' }}>
+      <Btn small title={C.title + (count ? ' · ' + f.int(count) : '')} testID={'coachStreamOpen-' + role}
+        style={compact ? { flex: 1, minHeight: 36 } : { minHeight: 44 }} onPress={() => { void open(); }} />
+      {report && role === 'coach' ? <Btn small title={C.fromReport} testID="coachStreamFromReport"
+        style={{ minHeight: 44 }} onPress={() => { void open(report); }} /> : null}
+    </Row>
+    {dialog ? <CoachStreamDialog role={role} peer={peer} name={name} demo={demo} anchor={dialog.anchor}
+      initialReport={dialog.report} draftState={draftState} measure={measure} onClose={() => setDialog(undefined)}
+      onReport={onReport} onRead={onRead} canOpenReport={canOpenReport} /> : null}
+  </View>;
+}
+
+function CoachStreamDialog({ role, peer, name, demo, anchor, initialReport, draftState, measure, onClose, onReport, onRead, canOpenReport }: {
+  role: StreamMessage['from']; peer?: string; name?: string; demo: boolean; anchor: Anchor; initialReport?: ISODate;
+  draftState: ReturnType<typeof useMessageDrafts>; measure: () => Promise<Anchor>; onClose: () => void; onReport?: (date: ISODate) => void;
+  onRead?: (ids: string[]) => void; canOpenReport?: (date: ISODate) => boolean;
+}) {
+  const { session } = useStore();
+  const { lang, tx, f } = useI18n();
+  const C = labels[lang], M = tx.messages;
+  const demoState = useContext(demoCtx);
+  const demoKey = peer ?? 'c1';
+  const [active, setActive] = useState<StreamPair | null>();
+  const [messages, setMessages] = useState<StreamMessage[]>([]);
+  const [legacyDemo, setLegacyDemo] = useState<ClientCommentReply[]>([]);
+  const [readFailed, setReadFailed] = useState(false);
+  const [sendFailed, setSendFailed] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [limit, setLimit] = useState(40);
+  const [closing, setClosing] = useState(false);
+  const [opened, setOpened] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
+  const [report, setReport] = useState(initialReport);
+  const [parent, setParent] = useState<StreamMessage>();
+  const [focus, setFocus] = useState(0);
+  const dateToOpen = useRef<ISODate | undefined>(undefined);
+  const pairKey = demo ? demoKey : active ? [active.curatorId, active.clientId, active.linkedAt.replace(/[^0-9A-Za-z]/g, '_')].join(':') : '';
+  const { drafts, setDraft, draftUnavailable } = draftState;
+  const draftKey = 'stream:' + pairKey + (parent ? ':' + parent.key : report ? ':report:' + report : ':direct');
+  const text = drafts[draftKey] ?? '';
+  const draftReport = parent?.report ?? report;
+  const demoMessages = demoState?.messages[demoKey];
+  const timeline = useMemo(() => demo ? streamTimeline(demoKey === 'c1' ? demoCoachComments(todayISO(), lang === 'ru') : [],
+    legacyDemo, demoMessages ?? []) : messages, [demo, demoKey, demoMessages, lang, legacyDemo, messages]);
+  const visibleMessages = timeline.slice(-limit);
+  const atEnd = timeline.at(-1)?.key;
+
+  useEffect(() => {
+    if (demo) {
+      let live = true;
+      void load<ClientCommentReply[]>(DEMO_REPLY_KEY, []).then(replies => { if (live) setLegacyDemo(replies); });
+      return () => { live = false; };
+    }
+    let live = true, updating = false;
+    const identity = (p: StreamPair | null) => p ? [p.curatorId, p.clientId, p.linkedAt].join(':') : '';
+    const update = async () => {
+      if (updating || (Platform.OS === 'web' && document.visibilityState === 'hidden')) return;
+      updating = true;
+      try {
+        const pair = await activeStreamPair(session.userId, role, peer);
+        const next = pair ? await readCoachStream(pair) : [];
+        const verified = pair ? await activeStreamPair(session.userId, role, peer) : null;
+        if (!live) return;
+        if (identity(pair) !== identity(verified)) {
+          setActive(undefined); setMessages([]); setParent(undefined); setReport(undefined);
+          return;
+        }
+        setActive(pair); setMessages(next); setReadFailed(false);
+        if (!pair) { setParent(undefined); setReport(undefined); }
+      } catch {
+        if (live) { setReadFailed(true); setActive(undefined); setMessages([]); }
+      } finally { updating = false; }
+    };
+    void update();
+    const timer = setInterval(update, 12000);
+    return () => { live = false; clearInterval(timer); };
+  }, [demo, peer, refresh, role, session.userId]);
+  useEffect(() => {
+    if (!opened || closing || !onRead) return;
+    const ids = timeline.slice(-limit).flatMap(m => m.legacyComment ? [m.legacyComment] : []);
+    if (ids.length) onRead(ids);
+  }, [closing, limit, timeline, onRead, opened]);
+  const changeContext = (next?: StreamMessage) => {
+    if (sending.current) return;
+    setParent(next); setReport(undefined); setSendFailed(false);
+    if (next) setFocus(n => n + 1);
+  };
+  useAppBackAction(!!draftReport && !closing, () => { Keyboard.dismiss(); changeContext(); }, 30);
+  const send = async () => {
+    if ((!demo && !active) || !text.trim() || sending.current) return;
+    const value = text.trim();
+    sending.current = true; setBusy(true); setSendFailed(false);
+    try {
+      if (demo) {
+        const at = new Date().toISOString();
+        demoState?.append(demoKey, { key: 'demo:' + at, text: value, from: role, at, report: draftReport, parent: parent?.key });
+      } else if (active) {
+        const current = await activeStreamPair(session.userId, role, peer);
+        if (!current || current.linkedAt !== active.linkedAt || current.curatorId !== active.curatorId || current.clientId !== active.clientId) {
+          setActive(null); setMessages([]); throw new Error('Link changed');
+        }
+        let entry: StreamMessage;
+        if (draftReport && role === 'coach') {
+          if (!canOpenReport?.(draftReport)) throw new Error('Report unavailable');
+          const comment = await addCuratorComment(active.clientId, draftReport, value);
+          entry = { key: 'c:' + comment.id, text: comment.text, at: comment.createdAt, from: 'coach', report: comment.date, legacyComment: comment.id };
+        } else if (parent?.legacyComment && role === 'client') {
+          const reply = await sendClientCommentReply(parent.legacyComment, value);
+          entry = { key: 'r:' + reply.id, text: reply.text, at: reply.createdAt, from: 'client', report: draftReport, parent: parent.key };
+        } else entry = await sendCoachStreamMessage(active, value);
+        setMessages(old => [...old.filter(m => m.key !== entry.key), entry]);
+        setRefresh(x => x + 1);
+      }
+      setDraft(draftKey, '', text); setParent(undefined); setReport(undefined);
+      Keyboard.dismiss();
+    } catch { setSendFailed(true); }
+    finally { sending.current = false; setBusy(false); }
+  };
+  const close = () => setClosing(true);
+  return <AnchoredDataDialog anchor={anchor} measureAnchor={measure} closing={closing} requestClose={close}
+    requestSystemClose={() => { if (draftReport) changeContext(); else close(); }}
+    onClosed={() => { onClose(); if (dateToOpen.current) onReport?.(dateToOpen.current); }} onOpened={() => setOpened(true)}
+    dismissOnBackdrop testID={'coachStreamDialog-' + role} scrollToEndOn={atEnd}
+    header={<Row gap={8} style={{ alignItems: 'center', flexWrap: 'nowrap' }}>
+      <T bold size={17} style={{ flex: 1, minWidth: 0 }}>{C.title}{name ? ' · ' + name : ''}</T>
+      <Pressable accessibilityRole="button" accessibilityLabel={tx.day.replyInbox.close} testID="coachStreamClose" onPress={close}
+        style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><T size={24}>×</T></Pressable>
+    </Row>}
+    footer={demo || active ? <MessageComposer key={draftKey} text={text} onText={v => setDraft(draftKey, v)}
+      onSend={send} placeholder={C.write} sendLabel={C.send} inputID="coachStreamInput" sendID="coachStreamSend"
+      coach={role === 'coach'} busy={busy} focusSignal={parent ? focus : 0} draftUnavailable={draftUnavailable}
+      error={sendFailed ? M.sendFailed : undefined}
+      quote={draftReport ? M.reportFor(f.dmy(draftReport)) + (parent ? ' · ' + parent.text : '') : undefined}
+      onClearQuote={draftReport ? () => changeContext() : undefined} /> : undefined}>
+    {demo ? <T size={11} muted>{C.demo}</T> : null}
+    {readFailed ? <><Note>{C.readFailed}</Note><Btn small kind="link" title={M.retry} onPress={() => setRefresh(x => x + 1)} /></> : null}
+    {!demo && !readFailed && active === undefined ? <T muted>{C.loading}</T> : null}
+    {!demo && active === null ? <T muted>{C.unavailable}</T> : null}
+    {!readFailed && (demo || active) && !timeline.length ? <T muted>{C.noHistory}</T> : null}
+    {timeline.length > limit ? <Btn small title={C.older} onPress={() => setLimit(x => x + 40)} /> : null}
+    {visibleMessages.map(m => <MessageBubble key={m.key} own={m.from === role} text={m.text}
+      time={m.at} timeID="coachStreamTime" textID="coachStreamText">
+      {m.report ? onReport && (!canOpenReport || canOpenReport(m.report)) ? <Btn small kind="link"
+        title={M.reportFor(f.dmy(m.report))} testID="coachStreamReportLink" onPress={() => { dateToOpen.current = m.report; close(); }} />
+        : <T muted size={12}>{M.reportFor(f.dmy(m.report))}</T> : null}
+      {m.report && m.from !== role && (role === 'client' ? m.legacyComment && (demo || coachCommentReplyAvailable()) : canOpenReport?.(m.report)) ?
+        <Btn small kind="link" title={M.reply} testID="coachStreamReply" disabled={busy} onPress={() => changeContext(m)} /> : null}
+    </MessageBubble>)}
+  </AnchoredDataDialog>;
+}

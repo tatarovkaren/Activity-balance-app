@@ -42,7 +42,7 @@ export function measureDialogAnchor(view: ViewRef | null) {
 
 export function AnchoredDataDialog({
   anchor, measureAnchor, closing, requestClose, onClosed, children,
-  onOpened, requestSystemClose, testID = 'chillDataDialog', header, contentKey, dismissOnBackdrop, dismissContentHint, placement, footer,
+  onOpened, requestSystemClose, testID = 'chillDataDialog', header, contentKey, dismissOnBackdrop, dismissContentHint, placement, footer, scrollToEndOn,
 }: {
   anchor: Box | null;
   measureAnchor: () => Promise<Box | null>;
@@ -55,6 +55,7 @@ export function AnchoredDataDialog({
   header?: React.ReactNode;
   footer?: React.ReactNode;
   contentKey?: string;
+  scrollToEndOn?: string;
   dismissOnBackdrop?: boolean;
   dismissContentHint?: string;
   placement?: 'below-anchor';
@@ -62,6 +63,14 @@ export function AnchoredDataDialog({
 }) {
   const t = useTheme();
   const card = useRef<ViewRef>(null);
+  const scroll = useRef<React.ElementRef<typeof ScrollView>>(null);
+  const scrolled = useRef<string | undefined>(undefined);
+  const scrollToLatest = () => {
+    if (scrollToEndOn && scrolled.current !== scrollToEndOn) {
+      scrolled.current = scrollToEndOn;
+      scroll.current?.scrollToEnd({ animated: false });
+    }
+  };
   const hasFooter = footer != null;
   const [viewport, setViewport] = useState<Box | null>(null);
   useEffect(() => {
@@ -204,7 +213,7 @@ export function AnchoredDataDialog({
             ] : undefined,
           }}>
           {header ? <View style={{ paddingHorizontal: 14, paddingTop: 14, paddingBottom: 8 }}>{header}</View> : null}
-          <ScrollView key={contentKey} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, flexShrink: 1 }}
+          <ScrollView ref={scroll} onContentSizeChange={scrollToEndOn ? scrollToLatest : undefined} key={contentKey} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, flexShrink: 1 }}
             contentContainerStyle={dismissContentHint ? undefined
               : header ? { paddingHorizontal: 14, paddingBottom: 14, gap: 10 } : { padding: 18 }}>
             {dismissContentHint ? <Pressable accessibilityRole="button" accessibilityHint={dismissContentHint}

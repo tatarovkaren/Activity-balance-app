@@ -224,7 +224,7 @@ export function DayScreen({
         </Row>
       </Row>
       </>}
-      {!adv ? <CoachReplyBanner /> : null}
+      {!adv ? <CoachReplyBanner onReport={setSel} /> : null}
       {!adv ? <DayCuratorShortcut /> : null}
       {!adv ? <View ref={topAnchor} collapsable={false} style={{ alignSelf: 'flex-start', marginBottom: 8 }}>
         <DayAddFood onPress={() => { void openFoodMenu('top'); }} />

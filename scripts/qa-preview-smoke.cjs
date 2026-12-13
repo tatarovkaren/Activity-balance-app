@@ -254,6 +254,89 @@ async function main() {
       console.info('QA_ONBOARDING LEGACY: active local diary and past backup preserved separately with explicit export');
     } finally { await legacyBrowser.close(); }
 
+    // Shared chat preview, independent of the legacy report-conversation regression checks.
+    for (const lang of ['ru','en']) {
+      const context = await browser.newContext({ viewport:{width:390,height:730}, locale:lang==='ru'?'ru-RU':'en-GB',timezoneId:'Europe/Moscow' });
+      try {
+        await context.route('**/*', r => r.request().url().startsWith(origin+'/') ? r.continue() : r.abort());
+        const p=await context.newPage(), id=k=>p.getByTestId(k);
+        const consent = async () => { for (const doc of ['terms','privacy','consent']) await id('consent-'+doc).click(); };
+        await p.goto(origin+'/?messages=stream');
+        await id('startDemo').waitFor();
+        await consent();
+        await id('startDemo').click();
+        await id('onbSex').getByRole('button').first().click();
+        await id('onbNext').click();
+        await id('onboardingGoalChoice').getByRole('button').nth(2).click();
+        await id('onbDone').click();
+        for (const mode of [0,1]) {
+          await id('tab-profile').click();
+          if(!await id('uiMode').isVisible()) await id('profileSection-appearance').click();
+          await id('uiMode').getByRole('button').nth(mode).click();
+          await id('tab-day').click();
+          await id('coachStreamOpen-client').click();
+          await id('coachStreamDialog-client').waitFor();
+          const linked=id('coachStreamReportLink'), input=id('coachStreamInput');
+          const before = await linked.count();
+          assert(before > 0,'old report comments are missing');
+          await input.fill('Demo plain client '+mode);
+          await id('coachStreamSend').click();
+          await id('coachStreamText').filter({hasText:'Demo plain client '+mode}).waitFor();
+          assert.equal(await linked.count(),before,'plain chat fabricated a report link');
+          await id('coachStreamReply').last().click();
+          await id('messageQuote').waitFor();
+          await input.fill('Demo report response '+mode);
+          await id('coachStreamSend').click();
+          await id('coachStreamText').filter({hasText:'Demo report response '+mode}).waitFor();
+          assert.equal(await linked.count(),before+1,'report reply lost context');
+          await linked.last().click();
+          await id('coachStreamDialog-client').waitFor({state:'hidden'});
+        }
+        await id('tab-profile').click();
+        if(!await id('openHelp').isVisible()) await id('profileSection-account').click();
+        await id('openHelp').click();
+        await id('help-comment').click();
+        assert(await p.getByText(lang==='ru'?'В демо отправки на сервер нет.':'Demo messages are not sent to the server.',{exact:false}).count());
+      } finally { await context.close(); }
+      const coach = await browser.newContext({viewport:{width:lang==='ru'?390:1280,height:820},locale:lang==='ru'?'ru-RU':'en-GB'});
+      try {
+        await coach.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
+        const p=await coach.newPage(), id=k=>p.getByTestId(k);
+        await p.goto(origin+'/?messages=stream');
+        await id('startCurator').waitFor();
+        for(const doc of ['terms','privacy','consent']) await id('consent-'+doc).click();
+        await id('startCurator').click();
+        await id('curatorWorkspace').waitFor();
+        await p.locator('[data-testid^="curatorReceived-"]').first().click();
+        const dialog=id('coachStreamDialog-coach');
+        await id('coachStreamFromReport').click();
+        await dialog.waitFor();
+        await id('messageQuote').waitFor();
+        const prior = await id('coachStreamReportLink').count();
+        await id('coachStreamInput').fill('Demo linked coach');
+        await id('coachStreamSend').click();
+        await id('coachStreamText').filter({hasText:'Demo linked coach'}).waitFor();
+        assert.equal(await id('coachStreamReportLink').count(),prior+1);
+        await id('coachStreamInput').fill('Demo plain coach');
+        await id('coachStreamSend').click();
+        await id('coachStreamText').filter({hasText:'Demo plain coach'}).waitFor();
+        assert.equal(await id('coachStreamReportLink').count(),prior+1);
+        await id('coachStreamReportLink').last().click();
+        await dialog.waitFor({state:'hidden'});
+        await id('coachStreamOpen-coach').click();
+        await id('coachStreamText').filter({hasText:'Demo linked coach'}).waitFor();
+        await id('coachStreamText').filter({hasText:'Demo plain coach'}).waitFor();
+        await id('coachStreamClose').click();
+        await dialog.waitFor({state:'hidden'});
+        if (await id('curatorBackToClients').isVisible()) await id('curatorBackToClients').click();
+        await id('curatorOpenClient-c2').click();
+        await id('coachStreamOpen-coach').click();
+        await dialog.waitFor();
+        assert.equal(await id('coachStreamText').filter({hasText:'Demo plain coach'}).count(),0,'message leaked to another client');
+      } finally { await coach.close(); }
+      console.info('QA_COACH_STREAM '+lang+': plain and linked messages, archived date link, same conversation, separate clients');
+    }
+
     for (const viewport of viewports) for (const lang of ['ru','en']) {
       const {width,height}=viewport;
       const context=await browser.newContext({viewport:{width,height},locale:lang==='ru'?'ru-RU':'en-GB',timezoneId:lang==='ru'?'Europe/Moscow':'Europe/London',colorScheme:lang==='ru'?'light':'dark'});

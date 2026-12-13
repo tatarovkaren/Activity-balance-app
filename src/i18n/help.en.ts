@@ -17,6 +17,7 @@ export const helpEn = {
   "guideTitle": "Step-by-step guides",
   "guideNote": "Select a section to see its instructions.",
   "shotCaption": "Example with demo data",
+  "stream": {"legacyQuestion": "Where can I read a coach reply?", "question": "How do I message my coach?", "client": "In Light and Advanced, open Messages at the top of Day. You can message your active coach without a report. Report comments stay in the same conversation; use the label to open the report date. Sent messages are stored on the server; drafts stay on this device. Demo messages are not sent to the server.", "coach": "Open a client and choose Messages to write without a report, or Comment on report to link a message to the selected report. Both kinds of messages appear in the same conversation. Emoji and quick phrases go into the draft without sending."},
   "guide": [
     {
       "id": "start",

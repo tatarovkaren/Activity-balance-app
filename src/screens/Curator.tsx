@@ -48,6 +48,8 @@ import { MessageBubble, MessageComposer } from '../ui/MessageComposer';
 import { useMessageDrafts } from '../ui/useMessageDrafts';
 import { conversationTimeline, editMessage } from '../core/messageComposer';
 import { AnchoredDataDialog, measureDialogAnchor } from '../ui/AnchoredDataDialog';
+import { CoachStreamButton } from '../ui/CoachStream';
+import { coachStreamEnabled } from '../data/coachStream';
 import { CuratorDailyReport } from './CuratorDailyReport';
 
 const NO_OVERRIDES = {};
@@ -503,6 +505,7 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
   const { tx, f } = L;
   const C = tx.curator;
   const R = C.daily;
+  const stream = coachStreamEnabled(!cloud);
   const A = C.compact;
   const [calendarOpen, setCalendarOpen] = useState(false);
   const { roomy, twoColumns, detailWidth } = layout;
@@ -554,7 +557,7 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
   const parentIds = comments.map(comment => comment.id).join(',');
   const [child, setChild] = useState<{ parents: string; entries: ClientCommentReply[]; failed?: boolean }>();
   useEffect(() => {
-    if (!parentIds || (cloud && !coachCommentReplyAvailable())) return;
+    if (stream || !parentIds || (cloud && !coachCommentReplyAvailable())) return;
     let live = true;
     const ids = parentIds.split(',');
     const refresh = () => {
@@ -568,12 +571,12 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
     refresh();
     const timer = cloud ? setInterval(refresh, 20000) : undefined;
     return () => { live = false; clearInterval(timer); };
-  }, [cloud, parentIds, reload]);
+  }, [cloud, parentIds, reload, stream]);
   const childEntries = child?.parents === parentIds ? child.entries : [];
   const comment = drafts?.[c.id + ':' + d] || '';
 
   useEffect(() => {
-    if (!cloud || !e) return;
+    if (stream || !cloud || !e) return;
     let current = true;
     curatorCommentsFor(c.id, d)
       .then((list) => {
@@ -583,7 +586,7 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
       })
       .catch(() => { if (current) setReadError(d); });
     return () => { current = false; };
-  }, [cloud, c.id, d, e, reload]);
+  }, [cloud, c.id, d, e, reload, stream]);
 
   const sendComment = async () => {
     const value = comment.trim();
@@ -689,7 +692,7 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
       {threadComposer}
     </View>
   ) : null;
-  const threadButton = !roomy && e ? (
+  const threadButton = !stream && !roomy && e ? (
     <View ref={threadAnchor} collapsable={false}>
       <Btn small title={M.conversation} testID="curatorOpenConversation" onPress={() => {
         void measureDialogAnchor(threadAnchor.current).then(anchor => setThreadDialog(old => old ?? { date: d, anchor, closing: false }));
@@ -710,12 +713,14 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
         <View testID="curatorReportPane" style={twoColumns ? { flex: 1, minWidth: 0 } : undefined}>
           <Card accent={t.amber}>
             {!roomy ? header : null}
-            {threadButton}
+            {stream ? <CoachStreamButton role="coach" peer={c.id} name={c.name} demo={!cloud}
+              report={sentAt || (!cloud && e) ? d : undefined} onReport={onDate}
+              canOpenReport={date => !!c.days[date]?.reportSentAt || (!cloud && !!c.days[date])} /> : threadButton}
             {report(roomy ? 'details' : 'all')}
           </Card>
         </View>
         <View testID="curatorAnalyticsPane" style={twoColumns ? { flex: 1.2, minWidth: 0 } : undefined}>
-          {twoColumns && e ? <Card>{commentsPanel}</Card> : null}
+          {!stream && twoColumns && e ? <Card>{commentsPanel}</Card> : null}
           <Card accent={t.blue}>
             <DisclosureTrigger title={A.dynamics} open={showDynamics} onPress={() => setDynamicsOverride(!showDynamics)} testID="curatorChartsToggle" />
             {showDynamics ? (
@@ -737,8 +742,8 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
           </Card>
         </View>
       </View>
-      {roomy && !twoColumns && e ? <Card>{commentsPanel}</Card> : null}
-      {!roomy && threadDialog?.date === d && threadComposer ? (
+      {!stream && roomy && !twoColumns && e ? <Card>{commentsPanel}</Card> : null}
+      {!stream && !roomy && threadDialog?.date === d && threadComposer ? (
         <AnchoredDataDialog anchor={threadDialog.anchor} measureAnchor={() => measureDialogAnchor(threadAnchor.current)}
           testID="curatorConversationDialog" contentKey={d} closing={threadDialog.closing} requestClose={closeThread}
           onClosed={() => setThreadDialog(undefined)} dismissOnBackdrop footer={threadComposer}
