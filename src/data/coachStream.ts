@@ -1,7 +1,7 @@
 import { supabase, clientCommentRepliesFor } from './cloud';
 import type { ISODate } from '../core/dates';
 import { COMMENT_REPLY_MAX } from '../core/coachConversation';
-import { streamTimeline, type StreamComment, type StreamMessage, type StreamPair } from '../core/coachStream';
+import { streamTimeline, type ArchivedStream, type StreamComment, type StreamMessage, type StreamPair } from '../core/coachStream';
 
 export function coachStreamEnabled(demo: boolean): boolean {
   if (!demo) return process.env.EXPO_PUBLIC_COACH_STREAM_ENABLED === '1';
@@ -21,19 +21,19 @@ export async function activeStreamPair(user: string, role: StreamMessage['from']
 
 type DirectRow = { id: string; sender_id: string; text: string; created_at: string };
 const directColumns = 'id,sender_id,text,created_at';
-const directMessage = (row: DirectRow, pair: StreamPair): StreamMessage => ({
+const directMessage = (row: DirectRow, pair: Pick<StreamPair, 'curatorId'>): StreamMessage => ({
   key: 'm:' + row.id, from: row.sender_id === pair.curatorId ? 'coach' : 'client',
   text: row.text, at: row.created_at,
 });
 
-export async function readCoachStream(pair: StreamPair) {
+export async function readCoachStream(pair: Pick<StreamPair, 'curatorId' | 'clientId'>) {
   const sb = supabase();
   if (!sb) throw new Error('No server');
   const direct = async () => {
     const result: StreamMessage[] = [];
     for (let start = 0; ; start += 400) {
       const { data, error } = await sb.from('coach_stream_messages').select(directColumns)
-        .eq('curator_id', pair.curatorId).eq('client_id', pair.clientId).eq('linked_at', pair.linkedAt)
+        .eq('curator_id', pair.curatorId).eq('client_id', pair.clientId)
         .order('created_at').order('id').range(start, start + 399);
       if (error) throw error;
       for (const row of data) result.push(directMessage(row, pair));
@@ -45,7 +45,6 @@ export async function readCoachStream(pair: StreamPair) {
     for (let start = 0; ; start += 400) {
       const { data, error } = await sb.from('day_comments').select('id,date,text,created_at')
         .eq('curator_id', pair.curatorId).eq('client_id', pair.clientId)
-        .gte('created_at', pair.linkedAt).gte('date', pair.diaryFrom)
         .order('created_at').order('id').range(start, start + 399);
       if (error) throw error;
       comments.push(...data.map(r => ({ id: String(r.id), date: r.date as ISODate, text: r.text, createdAt: r.created_at })));
@@ -56,6 +55,21 @@ export async function readCoachStream(pair: StreamPair) {
   };
   const [{ comments, replies }, messages] = await Promise.all([reports(), direct()]);
   return streamTimeline(comments, replies, messages);
+}
+
+export async function archivedCoachStreams(role: StreamMessage['from']): Promise<ArchivedStream[]> {
+  const sb = supabase();
+  if (!sb) throw new Error('No server');
+  const all: ArchivedStream[] = [];
+  for (let start = 0; ; start += 400) {
+    const { data, error } = await sb.rpc('coach_stream_archived_peers', { view_as_coach: role === 'coach' })
+      .order('ended_at', { ascending: false, nullsFirst: false }).order('linked_at', { ascending: false })
+      .order('curator_id').order('client_id').range(start, start + 399);
+    if (error) throw error;
+    for (const item of data) all.push({ curatorId: item.curator_id, clientId: item.client_id, linkedAt: item.linked_at,
+      endedAt: item.ended_at ?? undefined, name: item.peer_name ?? undefined });
+    if (data.length < 400) return all;
+  }
 }
 
 export async function sendCoachStreamMessage(pair: StreamPair, text: string): Promise<StreamMessage> {

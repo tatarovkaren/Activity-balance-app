@@ -291,6 +291,16 @@ async function main() {
           assert.equal(await linked.count(),before+1,'report reply lost context');
           await linked.last().click();
           await id('coachStreamDialog-client').waitFor({state:'hidden'});
+          await id('coachStreamArchive-client').click();
+          await id('coachStreamArchivedPeer-client').click();
+          await id('coachStreamDialog-client').waitFor();
+          assert.equal(await id('coachStreamText').count(),3,'archived dialogue is incomplete');
+          assert.equal(await id('coachStreamInput').count(),0,'archived client can compose');
+          assert.equal(await id('coachStreamReply').count(),0,'archived client can reply');
+          assert(await id('coachStreamReportLink').count() > 0,'client lost a link to their own report date');
+          await id('coachStreamClose').click();
+          await id('coachStreamDialog-client').waitFor({state:'hidden'});
+          await id('coachStreamArchive-client').click();
         }
         await id('tab-profile').click();
         if(!await id('openHelp').isVisible()) await id('profileSection-account').click();
@@ -333,8 +343,18 @@ async function main() {
         await id('coachStreamOpen-coach').click();
         await dialog.waitFor();
         assert.equal(await id('coachStreamText').filter({hasText:'Demo plain coach'}).count(),0,'message leaked to another client');
+        await id('coachStreamClose').click();
+        await dialog.waitFor({state:'hidden'});
+        if (await id('curatorBackToClients').isVisible()) await id('curatorBackToClients').click();
+        await id('coachStreamArchive-coach').click();
+        await id('coachStreamArchivedPeer-coach').click();
+        await dialog.waitFor();
+        assert.equal(await id('coachStreamText').count(),3,'coach lost archived comments or replies');
+        assert.equal(await id('coachStreamInput').count(),0,'archived coach can compose');
+        assert.equal(await id('coachStreamReply').count(),0,'archived coach can reply');
+        assert.equal(await id('coachStreamReportLink').count(),0,'archive grants coach a report link');
       } finally { await coach.close(); }
-      console.info('QA_COACH_STREAM '+lang+': plain and linked messages, archived date link, same conversation, separate clients');
+      console.info('QA_COACH_STREAM '+lang+': plain and linked messages, date link, separate clients, read-only archive on both sides');
     }
 
     for (const viewport of viewports) for (const lang of ['ru','en']) {

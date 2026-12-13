@@ -2,6 +2,7 @@ import type { ISODate } from './dates';
 import type { ClientCommentReply } from './coachConversation';
 
 export type StreamPair = { curatorId: string; clientId: string; linkedAt: string; diaryFrom: ISODate };
+export type ArchivedStream = Pick<StreamPair, 'curatorId' | 'clientId' | 'linkedAt'> & { endedAt?: string; name?: string };
 export type StreamComment = { id: string; date: ISODate; text: string; createdAt: string };
 export type StreamMessage = {
   key: string;

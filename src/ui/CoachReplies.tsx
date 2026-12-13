@@ -13,7 +13,7 @@ import { coachSwitchColors } from './palette';
 import { useTheme } from './theme';
 import { MessageBubble, MessageComposer } from './MessageComposer';
 import { conversationTimeline } from '../core/messageComposer';
-import { CoachStreamButton, CoachStreamDemoScope } from './CoachStream';
+import { CoachStreamArchive, CoachStreamButton, CoachStreamDemoScope } from './CoachStream';
 import { coachStreamEnabled } from '../data/coachStream';
 import { useMessageDrafts } from './useMessageDrafts';
 import { AnchoredDataDialog, measureDialogAnchor } from './AnchoredDataDialog';
@@ -87,12 +87,17 @@ export function CoachReplyBanner({compact=false,onReport}: {compact?:boolean; on
   const ctx = useContext(Ctx);
   const { data, session } = useStore();
   const demo = session.mode === 'demo';
-  if ((demo || (session.mode === 'cloud' && data.curator)) && coachStreamEnabled(demo)) {
+  if ((demo || session.mode === 'cloud') && coachStreamEnabled(demo)) {
     const count = ctx?.inbox?.unread.reduce((total, item) => total + item.count, 0);
     const key = demo ? 'demo' : data.curator?.code + ':' + data.curator?.linkedAtExact;
-    return <CoachStreamButton key={key} role="client" name={data.curator?.name} demo={demo} compact={compact}
-      notice={ctx?.target} onNotice={ctx?.clearTarget} count={count} onRead={ctx?.markRead} onReport={onReport}
-      canOpenReport={date => demo || !!data.days[date]} />;
+    const canOpenReport = (date: ISODate) => demo || !!data.days[date];
+    if (!demo && !data.curator) return <CoachStreamArchive role="client" demo={false} onReport={onReport} canOpenReport={canOpenReport} />;
+    return <View style={compact ? { flexBasis: 0, flexGrow: 1, minWidth: 0 } : undefined}>
+      <CoachStreamButton key={key} role="client" name={data.curator?.name} demo={demo} compact={compact}
+        notice={ctx?.target} onNotice={ctx?.clearTarget} count={count} onRead={ctx?.markRead} onReport={onReport}
+        canOpenReport={canOpenReport} />
+      <CoachStreamArchive role="client" demo={demo} onReport={onReport} canOpenReport={canOpenReport} />
+    </View>;
   }
   return <LegacyCoachReplyBanner compact={compact} />;
 }

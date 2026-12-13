@@ -1,10 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Platform, Pressable, View } from 'react-native';
 import { demoCoachComments, DEMO_REPLY_KEY, type ClientCommentReply } from '../core/coachConversation';
-import { streamTimeline, type StreamMessage, type StreamPair } from '../core/coachStream';
+import { streamTimeline, type ArchivedStream, type StreamMessage, type StreamPair } from '../core/coachStream';
 import { todayISO, type ISODate } from '../core/dates';
 import { addCuratorComment, coachCommentReplyAvailable, sendClientCommentReply } from '../data/cloud';
-import { activeStreamPair, readCoachStream, sendCoachStreamMessage } from '../data/coachStream';
+import { activeStreamPair, archivedCoachStreams, readCoachStream, sendCoachStreamMessage } from '../data/coachStream';
 import { useStore } from '../data/store';
 import { load } from '../data/storage';
 import { useI18n } from '../i18n';
@@ -15,11 +15,11 @@ import { MessageBubble, MessageComposer } from './MessageComposer';
 import { useMessageDrafts } from './useMessageDrafts';
 
 const labels = {
-  ru: { title: 'Переписка', write: 'Написать сообщение', send: 'Отправить сообщение', fromReport: 'Написать к отчёту',
+  ru: { title: 'Переписка', archive: 'Архив переписки', readOnly: 'Ведение завершилось. История доступна только для чтения.', formerCoach: 'Куратор', formerClient: 'Клиент', write: 'Написать сообщение', send: 'Отправить сообщение', fromReport: 'Написать к отчёту',
     older: 'Показать ранние сообщения', unavailable: 'Переписка недоступна без активной связи.',
     readFailed: 'Не удалось загрузить переписку.', loading: 'Загружаем сообщения…',
     noHistory: 'Сообщений пока нет. Можно написать без отчёта.', demo: 'Демо: сообщения не отправляются на сервер.' },
-  en: { title: 'Messages', write: 'Write a message', send: 'Send message', fromReport: 'Comment on report',
+  en: { title: 'Messages', archive: 'Message archive', readOnly: 'Coaching has ended. Messages are read-only.', formerCoach: 'Coach', formerClient: 'Client', write: 'Write a message', send: 'Send message', fromReport: 'Comment on report',
     older: 'Show earlier messages', unavailable: 'Messages require an active coaching link.',
     readFailed: 'Could not load messages.', loading: 'Loading messages…',
     noHistory: 'No messages yet. You can write without a report.', demo: 'Demo: no messages are sent to the server.' },
@@ -33,6 +33,64 @@ export function CoachStreamDemoScope({ children }: { children: React.ReactNode }
 }
 
 type Anchor = Awaited<ReturnType<typeof measureDialogAnchor>>;
+export function CoachStreamArchive({ role, demo, onReport, canOpenReport }: {
+  role: StreamMessage['from']; demo: boolean; onReport?: (date: ISODate) => void; canOpenReport?: (date: ISODate) => boolean;
+}) {
+  const { session, data } = useStore();
+  const { lang, f, tx } = useI18n();
+  const C = labels[lang];
+  const anchor = useRef<React.ElementRef<typeof View>>(null);
+  const measure = useCallback(() => measureDialogAnchor(anchor.current), []);
+  const [entries, setEntries] = useState<ArchivedStream[]>([]);
+  const [expanded, setExpanded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [selected, setSelected] = useState<{ peer: ArchivedStream; anchor: Anchor }>();
+  const opening = useRef(false);
+  const draftState = useMessageDrafts('demo:readonly-archive');
+  const relationship = data.curator?.linkedAtExact;
+  const today = todayISO();
+  useEffect(() => {
+    if (demo) return;
+    let live = true, requesting = false;
+    const update = async () => {
+      if (requesting || (Platform.OS === 'web' && document.visibilityState === 'hidden')) return;
+      requesting = true;
+      try {
+        const rows = await archivedCoachStreams(role);
+        if (live) { setEntries(rows); setFailed(false); }
+      } catch { if (live) setFailed(true); }
+      finally { requesting = false; }
+    };
+    void update();
+    const timer = setInterval(update, 15000);
+    return () => { live = false; clearInterval(timer); };
+  }, [demo, expanded, relationship, role, session.userId]);
+  const list = demo ? [{ curatorId: 'demo-curator', clientId: 'demo-client', linkedAt: today,
+    endedAt: today, name: role === 'client' ? (lang === 'ru' ? 'Демо-куратор' : 'Demo coach') : (lang === 'ru' ? 'Демо-клиент' : 'Demo client') }] : entries;
+  if (!list.length && !failed) return null;
+  return <View ref={anchor} collapsable={false} style={{ gap: 4, alignSelf: 'flex-start' }}>
+    <Btn small kind="link" title={C.archive} testID={'coachStreamArchive-' + role} expanded={expanded}
+      onPress={() => setExpanded(v => !v)} />
+    {expanded ? <>
+      {failed ? <Note>{C.readFailed}</Note> : null}
+      {list.map(item => {
+        const name = item.name ?? (role === 'coach' ? C.formerClient : C.formerCoach);
+        const date = (item.endedAt ?? item.linkedAt).slice(0, 10);
+        return <Btn key={item.curatorId + ':' + item.clientId} small title={name + ' · ' + f.dmy(date)}
+          accessibilityLabel={tx.messages.conversation + ' · ' + name} testID={'coachStreamArchivedPeer-' + role}
+          onPress={() => {
+            if (opening.current || selected) return;
+            opening.current = true;
+            void measure().then(box => { setSelected({ peer: item, anchor: box }); }).finally(() => { opening.current = false; });
+          }} />;
+      })}
+    </> : null}
+    {selected ? <CoachStreamDialog role={role} name={selected.peer.name} demo={demo} archive={selected.peer}
+      anchor={selected.anchor} draftState={draftState} measure={measure} onClose={() => setSelected(undefined)}
+      onReport={onReport} canOpenReport={canOpenReport} /> : null}
+  </View>;
+}
+
 export function CoachStreamButton({ role, peer, name, demo, compact, report, notice, count, onNotice, onReport, onRead, canOpenReport }: {
   role: StreamMessage['from']; peer?: string; name?: string; demo: boolean; compact?: boolean;
   report?: ISODate; notice?: ISODate; count?: number; onNotice?: () => void;
@@ -69,8 +127,8 @@ export function CoachStreamButton({ role, peer, name, demo, compact, report, not
   </View>;
 }
 
-function CoachStreamDialog({ role, peer, name, demo, anchor, initialReport, draftState, measure, onClose, onReport, onRead, canOpenReport }: {
-  role: StreamMessage['from']; peer?: string; name?: string; demo: boolean; anchor: Anchor; initialReport?: ISODate;
+function CoachStreamDialog({ role, peer, name, demo, archive, anchor, initialReport, draftState, measure, onClose, onReport, onRead, canOpenReport }: {
+  role: StreamMessage['from']; peer?: string; name?: string; demo: boolean; archive?: ArchivedStream; anchor: Anchor; initialReport?: ISODate;
   draftState: ReturnType<typeof useMessageDrafts>; measure: () => Promise<Anchor>; onClose: () => void; onReport?: (date: ISODate) => void;
   onRead?: (ids: string[]) => void; canOpenReport?: (date: ISODate) => boolean;
 }) {
@@ -78,11 +136,12 @@ function CoachStreamDialog({ role, peer, name, demo, anchor, initialReport, draf
   const { lang, tx, f } = useI18n();
   const C = labels[lang], M = tx.messages;
   const demoState = useContext(demoCtx);
-  const demoKey = peer ?? 'c1';
+  const demoKey = archive ? 'archived' : peer ?? 'c1';
   const [active, setActive] = useState<StreamPair | null>();
   const [messages, setMessages] = useState<StreamMessage[]>([]);
   const [legacyDemo, setLegacyDemo] = useState<ClientCommentReply[]>([]);
   const [readFailed, setReadFailed] = useState(false);
+  const [archiveLoaded, setArchiveLoaded] = useState(false);
   const [sendFailed, setSendFailed] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [limit, setLimit] = useState(40);
@@ -100,8 +159,16 @@ function CoachStreamDialog({ role, peer, name, demo, anchor, initialReport, draf
   const text = drafts[draftKey] ?? '';
   const draftReport = parent?.report ?? report;
   const demoMessages = demoState?.messages[demoKey];
-  const timeline = useMemo(() => demo ? streamTimeline(demoKey === 'c1' ? demoCoachComments(todayISO(), lang === 'ru') : [],
-    legacyDemo, demoMessages ?? []) : messages, [demo, demoKey, demoMessages, lang, legacyDemo, messages]);
+  const timeline = useMemo(() => {
+    if (!demo) return messages;
+    if (archive) {
+      const history = demoCoachComments(todayISO(), lang === 'ru');
+      return streamTimeline(history, [{ id: 'archive-reply', commentId: history[0].id,
+        text: lang === 'ru' ? 'Спасибо за поддержку!' : 'Thanks for your support!',
+        createdAt: history[0].date + 'T18:00:00Z' }], []);
+    }
+    return streamTimeline(demoKey === 'c1' ? demoCoachComments(todayISO(), lang === 'ru') : [], legacyDemo, demoMessages ?? []);
+  }, [archive, demo, demoKey, demoMessages, lang, legacyDemo, messages]);
   const visibleMessages = timeline.slice(-limit);
   const atEnd = timeline.at(-1)?.key;
 
@@ -109,6 +176,12 @@ function CoachStreamDialog({ role, peer, name, demo, anchor, initialReport, draf
     if (demo) {
       let live = true;
       void load<ClientCommentReply[]>(DEMO_REPLY_KEY, []).then(replies => { if (live) setLegacyDemo(replies); });
+      return () => { live = false; };
+    }
+    if (archive) {
+      let live = true;
+      void readCoachStream(archive).then(next => { if (live) { setMessages(next); setReadFailed(false); setArchiveLoaded(true); } })
+        .catch(() => { if (live) setReadFailed(true); });
       return () => { live = false; };
     }
     let live = true, updating = false;
@@ -134,7 +207,7 @@ function CoachStreamDialog({ role, peer, name, demo, anchor, initialReport, draf
     void update();
     const timer = setInterval(update, 12000);
     return () => { live = false; clearInterval(timer); };
-  }, [demo, peer, refresh, role, session.userId]);
+  }, [archive, demo, peer, refresh, role, session.userId]);
   useEffect(() => {
     if (!opened || closing || !onRead) return;
     const ids = timeline.slice(-limit).flatMap(m => m.legacyComment ? [m.legacyComment] : []);
@@ -147,7 +220,7 @@ function CoachStreamDialog({ role, peer, name, demo, anchor, initialReport, draf
   };
   useAppBackAction(!!draftReport && !closing, () => { Keyboard.dismiss(); changeContext(); }, 30);
   const send = async () => {
-    if ((!demo && !active) || !text.trim() || sending.current) return;
+    if (archive || (!demo && !active) || !text.trim() || sending.current) return;
     const value = text.trim();
     sending.current = true; setBusy(true); setSendFailed(false);
     try {
@@ -186,24 +259,26 @@ function CoachStreamDialog({ role, peer, name, demo, anchor, initialReport, draf
       <Pressable accessibilityRole="button" accessibilityLabel={tx.day.replyInbox.close} testID="coachStreamClose" onPress={close}
         style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><T size={24}>×</T></Pressable>
     </Row>}
-    footer={demo || active ? <MessageComposer key={draftKey} text={text} onText={v => setDraft(draftKey, v)}
+    footer={!archive && (demo || active) ? <MessageComposer key={draftKey} text={text} onText={v => setDraft(draftKey, v)}
       onSend={send} placeholder={C.write} sendLabel={C.send} inputID="coachStreamInput" sendID="coachStreamSend"
       coach={role === 'coach'} busy={busy} focusSignal={parent ? focus : 0} draftUnavailable={draftUnavailable}
       error={sendFailed ? M.sendFailed : undefined}
       quote={draftReport ? M.reportFor(f.dmy(draftReport)) + (parent ? ' · ' + parent.text : '') : undefined}
       onClearQuote={draftReport ? () => changeContext() : undefined} /> : undefined}>
+    {archive ? <Note>{C.readOnly}</Note> : null}
     {demo ? <T size={11} muted>{C.demo}</T> : null}
     {readFailed ? <><Note>{C.readFailed}</Note><Btn small kind="link" title={M.retry} onPress={() => setRefresh(x => x + 1)} /></> : null}
-    {!demo && !readFailed && active === undefined ? <T muted>{C.loading}</T> : null}
+    {!demo && !readFailed && (archive ? !archiveLoaded : active === undefined) ? <T muted>{C.loading}</T> : null}
     {!demo && active === null ? <T muted>{C.unavailable}</T> : null}
-    {!readFailed && (demo || active) && !timeline.length ? <T muted>{C.noHistory}</T> : null}
+    {!readFailed && (demo || active || archiveLoaded) && !timeline.length ? <T muted>{C.noHistory}</T> : null}
     {timeline.length > limit ? <Btn small title={C.older} onPress={() => setLimit(x => x + 40)} /> : null}
     {visibleMessages.map(m => <MessageBubble key={m.key} own={m.from === role} text={m.text}
       time={m.at} timeID="coachStreamTime" textID="coachStreamText">
       {m.report ? onReport && (!canOpenReport || canOpenReport(m.report)) ? <Btn small kind="link"
         title={M.reportFor(f.dmy(m.report))} testID="coachStreamReportLink" onPress={() => { dateToOpen.current = m.report; close(); }} />
         : <T muted size={12}>{M.reportFor(f.dmy(m.report))}</T> : null}
-      {m.report && m.from !== role && (role === 'client' ? m.legacyComment && (demo || coachCommentReplyAvailable()) : canOpenReport?.(m.report)) ?
+      {!archive && m.report && m.from !== role && (role === 'client' ? m.legacyComment && (demo ||
+        (coachCommentReplyAvailable() && active && Date.parse(m.at) >= Date.parse(active.linkedAt) && m.report >= active.diaryFrom)) : canOpenReport?.(m.report)) ?
         <Btn small kind="link" title={M.reply} testID="coachStreamReply" disabled={busy} onPress={() => changeContext(m)} /> : null}
     </MessageBubble>)}
   </AnchoredDataDialog>;

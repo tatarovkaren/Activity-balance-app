@@ -48,7 +48,7 @@ import { MessageBubble, MessageComposer } from '../ui/MessageComposer';
 import { useMessageDrafts } from '../ui/useMessageDrafts';
 import { conversationTimeline, editMessage } from '../core/messageComposer';
 import { AnchoredDataDialog, measureDialogAnchor } from '../ui/AnchoredDataDialog';
-import { CoachStreamButton } from '../ui/CoachStream';
+import { CoachStreamArchive, CoachStreamButton } from '../ui/CoachStream';
 import { coachStreamEnabled } from '../data/coachStream';
 import { CuratorDailyReport } from './CuratorDailyReport';
 
@@ -335,6 +335,8 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
     <View testID="curatorWorkspace">
       <View testID="curatorDashboardTop" onLayout={wide ? event => setHeaderHeight(event.nativeEvent.layout.height) : undefined} style={{ display: !wide && detailOpen && sel ? 'none' : 'flex' }}>
         <T size={22} bold>{C.title}</T>
+        {(cloud || session.mode === 'demo') && coachStreamEnabled(session.mode === 'demo') ?
+          <CoachStreamArchive role="coach" demo={session.mode === 'demo'} /> : null}
         <T muted size={13}>
           {tx.day.title(f.dmy(today), f.weekday(today))}
           {session.mode !== 'cloud' ? C.demoData : ''}
