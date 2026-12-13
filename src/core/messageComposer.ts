@@ -1,6 +1,6 @@
 import { COMMENT_REPLY_MAX, type ClientCommentReply } from './coachConversation';
 
-export const MESSAGE_EMOJI = ['👍', '💪', '👏', '🙌', '🤔', '📌'] as const;
+export const MESSAGE_EMOJI = ['👍', '💪', '👏', '🙌', '🤔', '📌', '😭', '😁', '🫪'] as const;
 
 type Selection = { start: number; end: number };
 

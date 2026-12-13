@@ -421,6 +421,17 @@ async function main() {
             await id('messageEmoji-0').click();
             assert.equal(await id('clientReplyInput').inputValue(),'👍','emoji was not inserted in the draft');
             assert.equal(await id('clientReplySentTime').count(),oldReplies,'emoji sent a message without confirmation');
+            for (const [index, emoji, ru, en] of [
+              [6, '😭', 'Громко плачу', 'Crying'], [7, '😁', 'Улыбаюсь', 'Grinning'], [8, '🫪', 'Подглядываю', 'Peeking'],
+            ]) {
+              await id('clientReplyInput').fill('');
+              await id('messageEmojiToggle').click();
+              const option = id('messageEmoji-' + index);
+              assert.equal(await option.getAttribute('aria-label'), lang === 'ru' ? ru : en);
+              await option.click();
+              assert.equal(await id('clientReplyInput').inputValue(), emoji, 'new emoji was not inserted');
+              assert.equal(await id('clientReplySentTime').count(), oldReplies, 'new emoji sent a message');
+            }
             await id('clientReplyInput').fill('👍 QA synthetic client reply');
             const originalDate = await id('coachReplyDialogDate').innerText();
             await page.locator('[data-testid^="coachReplyPick-"]').first().click();
@@ -646,8 +657,8 @@ async function main() {
           await dialog.waitFor();
           assert.equal(await dialog.getByTestId('curatorCommentInput').inputValue(),'QA local draft','phone dialog lost draft');
           await dialog.getByTestId('messageEmojiToggle').click();
-          await dialog.getByTestId('messageEmoji-0').click();
-          assert((await dialog.getByTestId('curatorCommentInput').inputValue()).includes('👍'),'phone composer did not insert emoji');
+          await dialog.getByTestId('messageEmoji-8').click();
+          assert((await dialog.getByTestId('curatorCommentInput').inputValue()).includes('🫪'),'phone composer did not insert emoji');
           await dialog.getByTestId('curatorCommentInput').fill('QA local draft');
           await id('curatorConversationClose').click();
           await dialog.waitFor({state:'hidden'});

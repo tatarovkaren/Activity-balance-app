@@ -532,7 +532,7 @@ export const en: Dict = {
   messages: {
     conversation: 'Conversation', reportFor: (date: string) => 'Report for ' + date,
     reply: 'Reply', quote: 'Quote', replying: 'Replying to', clearQuote: 'Collapse quote',
-    emoji: 'Emoji', emojiNames: ['Got it', 'Support', 'Well done', 'Thank you', 'I have a question', 'Important'],
+    emoji: 'Emoji', emojiNames: ['Got it', 'Support', 'Well done', 'Thank you', 'I have a question', 'Important', 'Crying', 'Grinning', 'Peeking'],
     templatesLabel: 'Quick phrases', templates: ['I’ve reviewed the report', 'Could you clarify…', 'Let’s stick with the plan'],
     retry: 'Retry', sendFailed: 'Could not confirm the message was sent. Your draft is still in the field.',
     draftUnavailable: 'Could not save the draft on this device. Keep the app open.',
