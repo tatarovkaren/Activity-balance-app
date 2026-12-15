@@ -26,6 +26,12 @@ const text = releaseDigest(CHANGELOG.slice(0, count));
 console.log(text);
 
 if (process.argv.includes('--send')) {
+  // Release 0.77.0 only. The scheduled task reruns this exact push job after 24h.
+  if (version === '0.77.0' && process.env.GITHUB_EVENT_NAME === 'push'
+      && process.env.GITHUB_RUN_ATTEMPT !== '2') {
+    console.log('DEFERRED_0770: Telegram не отправлен. Отправка только при втором запуске задания.');
+    process.exit(0);
+  }
   const token = process.env.TESTERS_BOT_TOKEN;
   const chatId = process.env.TESTERS_CHAT_ID;
   if (!token || !chatId) {

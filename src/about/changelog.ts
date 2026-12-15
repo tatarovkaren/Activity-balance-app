@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.77.0',
+    ru: ['Обновите приложение на всех устройствах. Если на телефоне изменить вес, а на планшете — шаги за тот же день, сохранятся обе правки.', 'Если одно и то же поле изменили по-разному, можно выбрать, какое значение оставить.', 'Длинные дневники загружаются по частям. При обрыве связи сохраняется предыдущая копия.'],
+    en: ['Update the app on all devices. If you edit weight on your phone and steps on your tablet for the same day, both changes are kept.', 'If the same field was changed differently, you can choose which value to keep.', 'Long diaries load in pages. If the connection drops, your previous copy is kept.'],
+  },
+  {
     v: '0.76.0',
     ru: ['История переписки и одно поле ответа за выбранный день. Добавляйте эмодзи в черновик; куратору доступны быстрые фразы.', 'Черновики авторизованных пользователей сохраняются на этом устройстве.'],
     en: ['Conversation history and a single reply field for the selected day. Insert emoji in drafts; coaches can also use quick phrases.', 'Drafts for signed-in users are kept on this device.'],
