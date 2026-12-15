@@ -18,7 +18,7 @@ vi.mock('@supabase/supabase-js',()=>({
       select:()=>({
         eq:(_column:string,user:string)=>{
           if(table==='profiles') return {maybeSingle:async()=>({data:structuredClone(backend.profiles.get(user)??null),error:null})};
-          if(table==='day_entries') return Promise.resolve({data:[],error:null});
+          if(table==='day_entries') return { order:()=>({limit:async()=>({data:[],count:0,error:null})}) };
           if(table==='plan_history') {
             backend.ledgerCalls++;
             return {order:()=>({range:async(from:number,to:number)=>({data:[...backend.ledger.values()].filter(r=>r.user_id===user).sort((a,b)=>a.id.localeCompare(b.id)).slice(from,to+1).map(r=>({snapshot:structuredClone(r.snapshot)})),error:null})})};

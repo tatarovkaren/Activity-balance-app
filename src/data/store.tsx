@@ -1,3 +1,4 @@
+import { DayConflict, type Changes } from './daySync';
 import { changeIncludedCategory } from '../core/reinclude';
 // Состояние приложения: локальная рабочая копия + синхронизация с облаком.
 // Правила синхронизации из прототипа: флаг неотправленных изменений; без флага облако главнее;
@@ -169,6 +170,8 @@ interface StoreApi {
   session: Session;
   data: AppData;
   sync: SyncStatus;
+  conflict?: DayConflict;
+  resolveDay: (choice: 'local' | 'cloud') => void;
   localSaveFailed: boolean;
   retryLocalSave: () => void;
   loadingCloud: boolean;
@@ -230,6 +233,7 @@ interface StoreApi {
 }
 
 interface CloudDraft {
+  bases?: Changes;
   days: Record<ISODate, DayEntry | null>;
   profile?: Profile;
   keep?: KeepMap;
@@ -237,6 +241,7 @@ interface CloudDraft {
 
 function pendingDraft(data: AppData, pending: PendingSync): CloudDraft {
   return {
+    bases: pending.bases,
     days: Object.fromEntries(pending.days.map((date) => [date, data.days[date] ?? null])),
     ...(pending.profile ? { profile: data.profile, keep: data.keep } : {}),
   };
@@ -278,6 +283,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const pullRevision = useRef(0);
   const pullTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const signingOut = useRef(false);
+  const bases = useRef<Changes>({});
+  const [conflict, setConflict] = useState<DayConflict>();
+  const blocked = useRef<DayConflict | undefined>(undefined);
   const pendingDays = useRef(new Map<ISODate, number>());
   const pendingProfile = useRef(0);
   const revision = useRef(0);
@@ -290,6 +298,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [savedReports, setSavedReports] = useState<{ scope: string; stamps: Record<string, number> }>({ scope: '', stamps: {} });
   const [acceptedReports, setAcceptedReports] = useState<{ scope: string; stamps: Record<string, number> }>({ scope: '', stamps: {} });
   const readPending = useCallback((): PendingSync => ({
+    bases: { ...bases.current },
     days: [...pendingDays.current.keys()], profile: pendingProfile.current !== 0,
   }), []);
   const writeCache = useCallback(async (snapshot: AppData, scope: string, pending: PendingSync) => {
@@ -314,6 +323,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [data]);
 
   const setPending = useCallback((pending: PendingSync) => {
+    bases.current = { ...pending.bases };
+    blocked.current = undefined;
+    setConflict(undefined);
     pendingDays.current = new Map(pending.days.map((date) => [date, ++revision.current]));
     pendingProfile.current = pending.profile ? ++revision.current : 0;
   }, []);
@@ -325,7 +337,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const restored = applyDraft(data, draft);
     // Save the restored values before exposing their pending flags. A fast reload
     // must not push an empty cache while the working copy's debounce is still running.
-    const next = { days: Object.keys(draft.days), profile: !!draft.profile };
+    const next = { bases: draft.bases, days: Object.keys(draft.days), profile: !!draft.profile };
     if (!await writeCache(restored, 'cloud:' + userId, next)) return null;
     return { data: restored, pending: next };
   }, [writeCache]);
@@ -452,6 +464,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   // ---- облако ----
   const pushNow = useCallback(function push() {
+    if (blocked.current) return;
     if (pushActive.current) return pushActive.current;
     const r = repo.current;
     const owner = repoOwner.current;
@@ -472,17 +485,38 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               const entry = snapshot.days[date];
               changes[date] = entry && Object.keys(compactEntry(entry)).length ? entry : null;
             }
-            pendingWrites.push(r.pushDays(changes).then(() => {
+            pendingWrites.push(r.pushDays(changes, { ...bases.current }).then((accepted) => {
               if (repo.current !== r) return;
               writeCount.current++;
+              const applied: Changes = {};
               for (const [date, sentRevision] of days) {
-                if (pendingDays.current.get(date) === sentRevision) pendingDays.current.delete(date);
+                if (pendingDays.current.get(date) === sentRevision) {
+                  pendingDays.current.delete(date);
+                  delete bases.current[date];
+                  applied[date] = accepted[date];
+                } else {
+                  // The next edit was made against the submitted value, before this ACK.
+                  bases.current[date] = changes[date];
+                }
+              }
+              if (Object.keys(applied).length) {
+                const apply = (cur: AppData) => {
+                  const next = { ...cur.days };
+                  for (const [date, entry] of Object.entries(applied)) {
+                    if (cur.days[date] !== snapshot.days[date]) continue;
+                    if (entry) next[date] = entry;
+                    else delete next[date];
+                  }
+                  return { ...cur, days: next };
+                };
+                dataRef.current = apply(dataRef.current);
+                setData(apply);
               }
               if (owner) {
                 const scope = 'cloud:' + owner;
                 const stamps: Record<string, number> = {};
                 for (const [date, revision] of days) {
-                  const stamp = changes[date]?.reportSentAt;
+                  const stamp = accepted[date]?.reportSentAt;
                   if (stamp != null && (!pendingDays.current.has(date) || pendingDays.current.get(date) === revision)) stamps[date] = stamp;
                 }
                 if (Object.keys(stamps).length) setAcceptedReports(prev => ({
@@ -501,15 +535,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             }));
           }
           const results = await Promise.allSettled(pendingWrites);
-          if (results.some((result) => result.status === 'rejected')) throw new Error('Cloud write failed');
+          for (const result of results) if (result.status === 'rejected') throw result.reason;
         }
         if (repo.current === r) {
           if (owner) void remove(cloudDraftKey(owner));
           setSync({ kind: 'ok', code: 'saved', at: hhmm() });
         }
-      } catch {
+      } catch (error) {
         if (repo.current !== r) return;
         setSync({ kind: 'offline', code: 'offlineSaved' });
+        if (error instanceof DayConflict && (dataRef.current.days[error.date] ?? null) === error.submitted) {
+          blocked.current = error;
+          setConflict(error);
+          return;
+        }
         if (timer.current) clearTimeout(timer.current);
         timer.current = setTimeout(push, 30000);
       }
@@ -682,7 +721,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // ---- действия ----
   const touchDays = (dates: ISODate[]) => {
     if (session.mode !== 'cloud') return;
-    dates.forEach((d) => pendingDays.current.set(d, ++revision.current));
+    dates.forEach((d) => {
+      if (!pendingDays.current.has(d)) bases.current[d] = dataRef.current.days[d] ?? null;
+      pendingDays.current.set(d, ++revision.current);
+    });
     schedulePush();
   };
   const touchProfile = () => {
@@ -702,6 +744,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   };
 
   const api: StoreApi = {
+    conflict,
+    resolveDay: choice => {
+      if (!conflict || conflict !== blocked.current || signingOut.current) return;
+      blocked.current = undefined;
+      setConflict(undefined);
+      const { date, remote, submitted } = conflict;
+      if ((dataRef.current.days[date] ?? null) !== submitted) { schedulePush(); return; }
+      const entry = choice === 'local' ? conflict.localChoice : conflict.cloudChoice;
+      bases.current[date] = remote;
+      setData(cur => {
+        const days = { ...cur.days };
+        if (entry) days[date] = entry;
+        else delete days[date];
+        return { ...cur, days };
+      });
+      touchDays([date]);
+    },
     reportState: (date, stamp) => ({
       pending: pendingDays.current.has(date),
       locallySaved: savedReports.scope === scope && savedReports.stamps[date] === stamp,
@@ -1082,7 +1141,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
   };
 
-  const value = useMemo(() => api, [ready, session, data, sync, loadingCloud, leaving, localSaveFailed, savedReports, acceptedReports]); // eslint-disable-line react-hooks/exhaustive-deps
+  const value = useMemo(() => api, [ready, session, data, sync, conflict, loadingCloud, leaving, localSaveFailed, savedReports, acceptedReports]); // eslint-disable-line react-hooks/exhaustive-deps
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

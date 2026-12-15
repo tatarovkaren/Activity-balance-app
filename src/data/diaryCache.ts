@@ -1,8 +1,10 @@
+import type { Changes } from './daySync';
 import type { DayMap } from '../core/types';
 import type { ISODate } from '../core/dates';
 
 export interface PendingSync {
   days: ISODate[];
+  bases?: Changes;
   profile: boolean;
 }
 

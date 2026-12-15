@@ -9,8 +9,8 @@ import { Platform } from 'react-native';
 import type { ISODate } from '../core/dates';
 import { COMMENT_REPLY_MAX, type ClientCommentReply } from '../core/coachConversation';
 import { AppError } from '../core/errors';
-import { keepBotWrites } from '../core/merge';
-import type { DayEntry, DayMap, KeepMap, PhotoMeal, Profile } from '../core/types';
+import { readDays, writeDays, type Changes } from './daySync';
+import type { DayMap, KeepMap, PhotoMeal, Profile } from '../core/types';
 import { mergePlanHistory, type GoalProposal, type PlanSnapshot } from '../core/targets';
 import { latinSurname, type CuratorPlan, type Referral, type ReferralOffer } from '../core/promo';
 
@@ -85,7 +85,7 @@ export interface CloudSnapshot {
 
 export interface CloudRepo {
   pull(): Promise<CloudSnapshot>;
-  pushDays(days: Record<ISODate, DayEntry | null>): Promise<void>;
+  pushDays(days: Changes, bases: Changes): Promise<Changes>;
   pushProfile(p: Profile, keep: KeepMap): Promise<void>;
 }
 
@@ -96,12 +96,9 @@ export function supabaseRepo(userId: string): CloudRepo {
     async pull() {
       const [prof, days] = await Promise.all([
         sb.from('profiles').select('data, anomaly_keep').eq('id', userId).maybeSingle(),
-        sb.from('day_entries').select('date, data').eq('user_id', userId),
+        readDays(sb, userId),
       ]);
       if (prof.error) throw prof.error;
-      if (days.error) throw days.error;
-      const map: DayMap = {};
-      for (const r of days.data || []) map[r.date as string] = r.data as DayEntry;
       // The curator snapshot exposes profiles.data, but never the owner-only anomaly_keep.
       const { $maintenanceCorridor: corridor, ...keep } = (prof.data?.anomaly_keep ?? {}) as KeepMap & {
         $maintenanceCorridor?: Profile['maintenanceCorridor'];
@@ -123,36 +120,15 @@ export function supabaseRepo(userId: string): CloudRepo {
         }
         profile={...profile,planHistory:mergePlanHistory(history)};
       }
-      return { profile, keep: prof.data?.anomaly_keep ? keep : undefined, days: map };
+      return { profile, keep: prof.data?.anomaly_keep ? keep : undefined, days };
     },
-    async pushDays(input) {
+    async pushDays(input, bases) {
       if (!workoutListsSupported && Object.values(input).some((day) => day?.additionalWorkouts?.length)) {
         const { data, error } = await sb.rpc('workout_lists_supported');
         if (error || data !== true) throw error ?? new Error('Workout lists require migration 0010');
         workoutListsSupported = true;
       }
-      // записанное Telegram-ботом, пока это устройство было открыто, не затираем старой копией дня
-      const changes = { ...input };
-      const dates = Object.keys(changes);
-      for (let i = 0; i < dates.length; i += 200) {
-        const { data: srv, error } = await sb.from('day_entries').select('date, data').eq('user_id', userId).in('date', dates.slice(i, i + 200));
-        if (error) throw error;
-        for (const r of srv || []) changes[r.date as string] = keepBotWrites(changes[r.date as string], r.data as DayEntry);
-      }
-      const up = Object.entries(changes)
-        .filter(([, e]) => e)
-        .map(([date, e]) => ({ user_id: userId, date, data: e }));
-      const del = Object.entries(changes)
-        .filter(([, e]) => !e)
-        .map(([d]) => d);
-      if (up.length) {
-        const { error } = await sb.from('day_entries').upsert(up, { onConflict: 'user_id,date' });
-        if (error) throw error;
-      }
-      if (del.length) {
-        const { error } = await sb.from('day_entries').delete().eq('user_id', userId).in('date', del);
-        if (error) throw error;
-      }
+      return writeDays(sb, userId, input, bases);
     },
     async pushProfile(p, keep) {
       const {planHistory, maintenanceCorridor, ...shared}=p;
