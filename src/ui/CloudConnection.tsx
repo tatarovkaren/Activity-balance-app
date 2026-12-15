@@ -1,3 +1,4 @@
+import { DiaryConflict } from './DiaryConflict';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState, Platform, Pressable, View } from 'react-native';
 import Svg, { G, Path, Rect } from 'react-native-svg';
@@ -74,7 +75,7 @@ export function CloudConnectionProvider({ children }: { children: React.ReactNod
     };
   }, [userId]);
   const value = !userId ? 'local' : status?.userId === userId ? status.state : 'checking';
-  return <Context.Provider value={{ state: value, check }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ state: value, check }}>{children}<DiaryConflict /></Context.Provider>;
 }
 
 const arrow = 'M7.8 29.2C5.8 20.9 12.3 13 20.5 13H30.8V9.7Q30.8 8.1 32.2 9.1L41.1 16.4Q42.2 17.3 41.1 18.2L32.2 25.4Q30.8 26.4 30.8 24.8V21H20.5C16.4 21 13.4 23.8 13.1 26.2Z';
@@ -104,7 +105,7 @@ export function CloudConnectionButton({ expanded, onOpen, compact = false }: { e
 
 export function CloudConnectionDetail({ onDismiss }: { onDismiss: () => void }) {
   const { state, check } = useContext(Context);
-  const { tx } = useI18n();
+  const { tx, lang } = useI18n();
   const { localSaveFailed, retryCloud, session, sync } = useStore();
   const [retrying, setRetrying] = useState(false);
   const [attempted, setAttempted] = useState(false);
@@ -133,6 +134,9 @@ export function CloudConnectionDetail({ onDismiss }: { onDismiss: () => void }) 
       testID="anchoredDialogDismissContent" style={{ gap: 4 }}>
       <T bold size={16}>{localSaveFailed ? tx.connection.saveWarningTitle : tx.connection[state]}</T>
       <T muted size={12}>{hint}</T>
+      {session.mode === 'cloud' && <T muted size={12}>{lang === 'ru'
+        ? 'Локальная копия хранится на устройстве. Дождись подтверждения синхронизации перед сменой устройства. Если одно поле изменилось в двух местах, приложение предложит выбрать значение.'
+        : 'A local copy stays on this device. Wait for sync confirmation before switching devices. If both devices change the same field, you can choose which value to keep.'}</T>}
     </Pressable>
     {showRetry ? <Btn small title={retrying || sync.kind === 'busy' ? tx.connection.retrying : tx.connection.retrySync}
       disabled={retrying || sync.kind === 'busy'} onPress={() => void retry()} testID="retryCloudConnection"
