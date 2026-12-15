@@ -1,3 +1,4 @@
+import { wikiText } from '../i18n/reference';
 // Профиль → «Wiki: баланс энергии»: ключевые исследования с краткой сутью, ограничениями и ссылками.
 // Библиография — src/wiki/refs.ts, тексты — src/i18n/wiki.*.ts.
 
@@ -18,8 +19,8 @@ export function shortCite(r: WikiRef, etAl: string) {
 
 function RefItem({ r, first }: { r: WikiRef; first: boolean }) {
   const t = useTheme();
-  const { tx } = useI18n();
-  const W = tx.wiki;
+  const { lang } = useI18n();
+  const W = wikiText[lang];
   const it = W.items[r.id as keyof typeof W.items];
   const [open, setOpen] = useState(false);
   return (
@@ -56,8 +57,8 @@ function RefItem({ r, first }: { r: WikiRef; first: boolean }) {
 
 export function WikiScreen({ onClose }: { onClose: () => void }) {
   const t = useTheme();
-  const { tx } = useI18n();
-  const W = tx.wiki;
+  const { lang } = useI18n();
+  const W = wikiText[lang];
   return (
     <View testID="wiki">
       <Btn small title={'← ' + W.back} onPress={onClose} testID="wikiBack" />
@@ -95,16 +96,5 @@ export function WikiScreen({ onClose }: { onClose: () => void }) {
       <Gap h={8} />
       <Btn small title={'← ' + W.back} onPress={onClose} />
     </View>
-  );
-}
-
-/** Карточка в профиле, открывающая Wiki. */
-export function WikiCard({ onOpen }: { onOpen: () => void }) {
-  const t = useTheme();
-  const { tx } = useI18n();
-  return (
-    <Card title={tx.wiki.title} accent={t.green} right={<Btn small title={tx.wiki.open} onPress={onOpen} testID="openWiki" />}>
-      <T muted size={13}>{tx.wiki.cardNote}</T>
-    </Card>
   );
 }

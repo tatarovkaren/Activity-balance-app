@@ -82,3 +82,19 @@ export async function sendCoachStreamMessage(pair: StreamPair, text: string): Pr
   if (error) throw error;
   return directMessage(data, pair);
 }
+
+// The RPC checks the link at the same snapshot as the messages under RLS.
+export async function streamWindow(pair: StreamPair, take: number, known: string | null) {
+  const sb = supabase();
+  if (!sb) throw Error('No server');
+  const { data, error } = await sb.rpc('coach_stream_window', {
+    coach: pair.curatorId, client: pair.clientId, linked: pair.linkedAt, take, known,
+  });
+  if (error?.code === 'PGRST202') {
+    const messages = await readCoachStream(pair);
+    const check = await activeStreamPair(pair.curatorId, 'coach', pair.clientId);
+    return check?.linkedAt === pair.linkedAt ? { messages, more:false, tag:null } : null;
+  }
+  if (error) throw error;
+  return data as { messages?: StreamMessage[]; more?: boolean; tag: string } | null;
+}

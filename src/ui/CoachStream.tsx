@@ -4,7 +4,7 @@ import { demoCoachComments, DEMO_REPLY_KEY, type ClientCommentReply } from '../c
 import { streamTimeline, type ArchivedStream, type StreamMessage, type StreamPair } from '../core/coachStream';
 import { todayISO, type ISODate } from '../core/dates';
 import { addCuratorComment, coachCommentReplyAvailable, sendClientCommentReply } from '../data/cloud';
-import { activeStreamPair, archivedCoachStreams, readCoachStream, sendCoachStreamMessage } from '../data/coachStream';
+import { activeStreamPair, archivedCoachStreams, readCoachStream, streamWindow, sendCoachStreamMessage } from '../data/coachStream';
 import { useStore } from '../data/store';
 import { load } from '../data/storage';
 import { useI18n } from '../i18n';
@@ -62,7 +62,7 @@ export function CoachStreamArchive({ role, demo, onReport, canOpenReport }: {
       finally { requesting = false; }
     };
     void update();
-    const timer = setInterval(update, 15000);
+    const timer = setInterval(update, expanded ? 15000 : 60000);
     return () => { live = false; clearInterval(timer); };
   }, [demo, expanded, relationship, role, session.userId]);
   const list = demo ? [{ curatorId: 'demo-curator', clientId: 'demo-client', linkedAt: today,
@@ -144,6 +144,7 @@ function CoachStreamDialog({ role, peer, name, demo, archive, anchor, initialRep
   const [archiveLoaded, setArchiveLoaded] = useState(false);
   const [sendFailed, setSendFailed] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const [more, setMore] = useState(false);
   const [limit, setLimit] = useState(40);
   const [closing, setClosing] = useState(false);
   const [opened, setOpened] = useState(false);
@@ -185,29 +186,35 @@ function CoachStreamDialog({ role, peer, name, demo, archive, anchor, initialRep
       return () => { live = false; };
     }
     let live = true, updating = false;
-    const identity = (p: StreamPair | null) => p ? [p.curatorId, p.clientId, p.linkedAt].join(':') : '';
+    let tag: string | null = null, lastPair = '';
+    const identity = (p: StreamPair | null) => p ? [p.curatorId, p.clientId, p.linkedAt, p.diaryFrom].join(':') : '';
     const update = async () => {
       if (updating || (Platform.OS === 'web' && document.visibilityState === 'hidden')) return;
       updating = true;
       try {
         const pair = await activeStreamPair(session.userId, role, peer);
-        const next = pair ? await readCoachStream(pair) : [];
-        const verified = pair ? await activeStreamPair(session.userId, role, peer) : null;
+        const key = identity(pair);
+        const result = pair ? await streamWindow(pair, limit, key === lastPair ? tag : null) : null;
         if (!live) return;
-        if (identity(pair) !== identity(verified)) {
-          setActive(undefined); setMessages([]); setParent(undefined); setReport(undefined);
+        if (!result || !pair) {
+          lastPair = ''; tag = null;
+          setActive(null); setMessages([]); setParent(undefined); setReport(undefined);
+          setMore(false); setReadFailed(false);
           return;
         }
-        setActive(pair); setMessages(next); setReadFailed(false);
-        if (!pair) { setParent(undefined); setReport(undefined); }
+        if (lastPair && lastPair !== key) { setParent(undefined); setReport(undefined); }
+        if (key !== lastPair || result.messages) setActive(pair);
+        lastPair = key; tag = result.tag;
+        if (result.messages) { setMessages(result.messages); setMore(!!result.more); }
+        setReadFailed(false);
       } catch {
-        if (live) { setReadFailed(true); setActive(undefined); setMessages([]); }
+        if (live) { tag = null; setReadFailed(true); setActive(undefined); setMore(false); setMessages([]); }
       } finally { updating = false; }
     };
     void update();
     const timer = setInterval(update, 12000);
     return () => { live = false; clearInterval(timer); };
-  }, [archive, demo, peer, refresh, role, session.userId]);
+  }, [archive, demo, peer, refresh, role, session.userId, limit]);
   useEffect(() => {
     if (!opened || closing || !onRead) return;
     const ids = timeline.slice(-limit).flatMap(m => m.legacyComment ? [m.legacyComment] : []);
@@ -271,7 +278,7 @@ function CoachStreamDialog({ role, peer, name, demo, archive, anchor, initialRep
     {!demo && !readFailed && (archive ? !archiveLoaded : active === undefined) ? <T muted>{C.loading}</T> : null}
     {!demo && active === null ? <T muted>{C.unavailable}</T> : null}
     {!readFailed && (demo || active || archiveLoaded) && !timeline.length ? <T muted>{C.noHistory}</T> : null}
-    {timeline.length > limit ? <Btn small title={C.older} onPress={() => setLimit(x => x + 40)} /> : null}
+    {(timeline.length > limit || more) ? <Btn small title={C.older} onPress={() => setLimit(x => x + 40)} /> : null}
     {visibleMessages.map(m => <MessageBubble key={m.key} own={m.from === role} text={m.text}
       time={m.at} timeID="coachStreamTime" textID="coachStreamText">
       {m.report ? onReport && (!canOpenReport || canOpenReport(m.report)) ? <Btn small kind="link"

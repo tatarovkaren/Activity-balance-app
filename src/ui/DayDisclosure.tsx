@@ -1,21 +1,25 @@
-import React, { useState } from 'react';
+import React, { useRef, useState, type ElementRef } from 'react';
 import { Pressable, View } from 'react-native';
-import { Card, T } from './kit';
+import { Btn, Card, T } from './kit';
 import { MotionDisclosure, motion } from './motion';
+import { useI18n } from '../i18n';
+import { AnchoredDataDialog, measureDialogAnchor } from './AnchoredDataDialog';
+import type { DialogBox } from './anchoredMotion';
 import { useTheme } from './theme';
 
 /** Accessible row toggle: its content stays adjacent instead of moving focus to a modal. */
-export function DisclosureTrigger({ title, label, open, onPress, testID, info = false }: {
+export function DisclosureTrigger({ title, label, open, onPress, testID, info = false, triggerRef }: {
   title: string;
   label?: string;
   open: boolean;
   onPress: () => void;
   testID?: string;
   info?: boolean;
+  triggerRef?: React.Ref<ElementRef<typeof View>>;
 }) {
   const t = useTheme();
   return (
-    <Pressable {...motion("action")} accessibilityRole="button" accessibilityLabel={label || title} accessibilityState={{ expanded: open }} aria-expanded={open}
+    <Pressable ref={triggerRef} {...motion("action")} accessibilityRole="button" accessibilityLabel={label || title} accessibilityState={{ expanded: open }} aria-expanded={open}
       onPress={onPress} testID={testID}
       style={({ pressed }) => ({
         alignSelf: 'flex-start', maxWidth: '100%', minHeight: 44, minWidth: 44,
@@ -45,21 +49,41 @@ export function InfoDisclosure({ label, children, testID }: {
 }
 
 /** Places a single accessible help button beside the heading, with wrapped help inside the card. */
-export function InfoCard({ help, label, infoID, children, ...props }: React.ComponentProps<typeof Card> & {
+export function InfoCard({ help, label, infoID, popup = false, children, ...props }: React.ComponentProps<typeof Card> & {
   help?: React.ReactNode;
   label: string;
   infoID?: string;
+  popup?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const t = useTheme();
+  const { lang } = useI18n();
+  const trigger = useRef<ElementRef<typeof View>>(null);
+  const launching = useRef(false);
+  const [dialog, setDialog] = useState<{ anchor: DialogBox | null; closing: boolean }>();
+  const measure = () => measureDialogAnchor(trigger.current);
+  const press = async () => {
+    if (!popup) { setOpen(v => !v); return; }
+    if (dialog || launching.current) return;
+    launching.current = true;
+    try { setDialog({ anchor: await measure(), closing: false }); }
+    finally { launching.current = false; }
+  };
+  const close = () => setDialog(previous => previous && { ...previous, closing: true });
   return <Card {...props} titleAction={help == null ? undefined : (
-    <DisclosureTrigger title="i" label={label} open={open} onPress={() => setOpen(v => !v)} testID={infoID} info />
+    <DisclosureTrigger title="i" label={label} open={popup ? !!dialog && !dialog.closing : open} onPress={() => void press()} triggerRef={trigger} testID={infoID} info />
   )}>
-    {help != null ? <MotionDisclosure open={open}>
+    {help != null && !popup ? <MotionDisclosure open={open}>
       <View style={{ borderLeftWidth: 2, borderColor: t.line, paddingLeft: 10, marginBottom: 8, minWidth: 0 }}>
         {help}
       </View>
     </MotionDisclosure> : null}
     {children}
+    {dialog ? <AnchoredDataDialog anchor={dialog.anchor} measureAnchor={measure} closing={dialog.closing}
+      requestClose={close} onClosed={() => setDialog(undefined)} testID={infoID && infoID + 'Dialog'}
+      header={<T bold size={17}>{props.title}</T>} dismissOnBackdrop>
+      <View style={{ gap: 6 }}>{help}</View>
+      <Btn title={lang === 'ru' ? 'Закрыть' : 'Close'} small onPress={close} testID={infoID && infoID + 'Close'} />
+    </AnchoredDataDialog> : null}
   </Card>;
 }

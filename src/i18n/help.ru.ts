@@ -1,8 +1,7 @@
+import { helpRuCard } from './referenceCards';
 // Profile → Help and FAQ. Keep the guide IDs and question order in sync across languages.
 export const helpRu = {
-  "title": "Помощь и ЧаВо",
-  "cardNote": "Как вести дневник, настроить цели и работать с куратором.",
-  "open": "Открыть помощь",
+  ...helpRuCard,
   "back": "Назад",
   "motto": "Начните с веса, еды и шагов. Остальное добавляйте, когда понадобится.",
   "intro": "Руководство для Лайта и Продвинутого. Ниже: быстрый старт, инструкции по разделам и ответы на частые вопросы.",

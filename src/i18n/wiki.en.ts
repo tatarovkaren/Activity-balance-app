@@ -1,10 +1,9 @@
+import { wikiEnCard } from './referenceCards';
 // "Energy balance wiki" (Profile → Wiki). Bibliography is in src/wiki/refs.ts; here are the key
 // findings, limitations and the link to the app. Keys of items are ids from refs.ts.
 
 export const wikiEn = {
-  title: 'Wiki: energy balance',
-  cardNote: 'Key studies on losing fat and gaining mass: short summaries, limitations and links to the original papers.',
-  open: 'Open wiki',
+  ...wikiEnCard,
   back: 'Back',
   intro:
     'Energy balance (CICO: Calories In, Calories Out) is the basis of body weight regulation. Modern science sees it not as static arithmetic but as a **dynamic system**: changing one side of the equation triggers responses on the other. Below are the studies behind this view and behind the numbers in Activity Balance.',

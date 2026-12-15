@@ -1,6 +1,6 @@
 import { includesCategory } from '../core/reinclude';
 import React, { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { dayDiff, shiftDate, todayISO, type ISODate } from '../core/dates';
 import { dayKcal, KCAL_PER_KG } from '../core/energy';
 import { goalForecast, PARAMS, type ExclItem } from '../core/adaptive';
@@ -39,7 +39,6 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
       : null;
   const premiumLocked = tariff === 'free';
   const adv = useAdvanced(true);
-  const [showExplanation, setShowExplanation] = useState(false);
 
   const [details, setDetails] = useState<'breakdown' | 'chart' | 'excluded'>();
   const updateDetails = (section: typeof details) => setDetails(details === section ? undefined : section);
@@ -122,7 +121,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
   const pts = r?.series.filter((p) => p.E != null && p.qualityTier !== 'low' && p.qualityTier !== 'insufficient') || [];
 
   const historyChart = r && pts.length >= 7 ? (
-        <InfoCard title={F.chartTitle(PARAMS.WIN)} accent={t.amber} label={tx.charts.compact.scrubInfo} infoID="chartHelp"
+        <InfoCard popup title={F.chartTitle(PARAMS.WIN)} accent={t.amber} label={tx.charts.compact.scrubInfo} infoID="chartHelp"
           help={<><T bold size={13}>{tx.charts.compact.interactive}</T><T muted size={13}>{tx.charts.compact.interactionTip}</T></>}>
           <Chart
             height={150}
@@ -190,41 +189,16 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
   </>;
 
   const forecast = (
-      <Card
-        title={pf ? tx.target.forecastTitle : F.goalTitle}
-        accent={t.blue}
-        titleAction={adv ? <DisclosureTrigger title="i" label={F.howTitle} info open={showExplanation}
-          onPress={() => setShowExplanation(v => !v)} testID="factForecastInfo" /> : undefined}
-        right={!adv ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={F.howTitle}
-            accessibilityState={{ expanded: showExplanation }} aria-expanded={showExplanation}
-            hitSlop={6}
-            testID="factForecastInfo"
-            onPress={() => setShowExplanation(open => !open)}
-            style={{
-              width: 32, height: 32, borderRadius: 16, borderWidth: 1,
-              borderColor: t.blue, backgroundColor: showExplanation ? t.blue + '18' : t.card,
-              alignItems: 'center', justifyContent: 'center',
-            }}
-          >
-            <T bold size={14} color={t.blue}>i</T>
-          </Pressable>
-        ) : undefined}
-      >
+      <InfoCard popup title={pf ? tx.target.forecastTitle : F.goalTitle} accent={t.blue}
+        label={F.howTitle} infoID="factForecastInfo" help={<>
+          <T bold size={13}>{F.howTitle}</T>
+          <T muted size={13} testID="factForecastExplanation">{F.howBasic}</T>
+        </>}>
         {pf ? <T size={14}>{planForecastText(L, pf)}</T> : null}
         <T size={14}>{pf ? factForecastText(L, goal) : goalText(L, goal)}</T>
         {pf && factLags(pf, goal) ? <Note>{tx.target.lag}</Note> : null}
         {r?.trendW ? <T muted size={12}>{F.trendNow(f.num(r.trendW, 1), r.slope != null ? f.signed(r.slope * 7) : '')}</T> : null}
-        {showExplanation ? (
-          <>
-            <Divider />
-            <T bold size={13}>{F.howTitle}</T>
-            <T muted size={13} testID="factForecastExplanation">{F.howBasic}</T>
-          </>
-        ) : null}
-      </Card>
+      </InfoCard>
   );
   const kcal = (n: number) => `${int(n)} ${tx.common.kcal}`;
   const showBalance = (spent: number, intake: number) => {
@@ -261,7 +235,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
           {line(A.balance, showBalance(week.total, week.intake))}
         </> : <T muted size={12}>{D.balance.weekEmpty}</T>}
       </Card>
-      <InfoCard title={A.weightEstimate} accent={t.amber} label={A.estimateInfo} infoID="factEstimateInfo" help={r && c ? <>
+      <InfoCard popup title={A.weightEstimate} accent={t.amber} label={A.estimateInfo} infoID="factEstimateInfo" help={r && c ? <>
         <T size={13}>{A.estimateMeaning}</T>
         <T size={13}>{A.estimateMethod}</T>
         <T size={13}>{factLine(L, r)}</T>
@@ -303,7 +277,7 @@ export function FactScreen({ sel, setSel }: { sel: ISODate; setSel: (date: ISODa
     <View>
       {header}
       {daily}
-      <InfoCard title={A.weightEstimate} accent={t.amber} label={A.estimateInfo} infoID="factEstimateInfo" help={<>
+      <InfoCard popup title={A.weightEstimate} accent={t.amber} label={A.estimateInfo} infoID="factEstimateInfo" help={<>
         <T size={13}>{A.estimateMeaning}</T>
         <T size={13}>{A.estimateMethod}</T>
         <T muted size={12}>{reliabilityDetails(L, r)}</T>

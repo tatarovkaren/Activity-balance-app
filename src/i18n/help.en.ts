@@ -1,8 +1,7 @@
+import { helpEnCard } from './referenceCards';
 // Profile → Help and FAQ. Keep the guide IDs and question order in sync across languages.
 export const helpEn = {
-  "title": "Help and FAQ",
-  "cardNote": "How to log entries, set goals and work with a coach.",
-  "open": "Open help",
+  ...helpEnCard,
   "back": "Back",
   "motto": "Start with weight, food and steps. Add other details when you need them.",
   "intro": "A guide to both Light and Advanced: start here, browse the guides, or find an answer below.",

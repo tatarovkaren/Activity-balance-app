@@ -6,21 +6,26 @@ case "${VERCEL_GIT_COMMIT_REF:-}" in
     export EXPO_NO_DOTENV=1 EXPO_PUBLIC_SUPABASE_URL= EXPO_PUBLIC_SUPABASE_ANON_KEY=
     export EXPO_PUBLIC_PHOTO_ENDPOINT= EXPO_PUBLIC_CURATOR_FORM_KEY=disabled
     ;;
-  preview/p1-diary-sync|preview/coach-web-push)
+  preview/p1-diary-sync|preview/coach-web-push|preview/multiple-workouts-85|fix/cloud-profile-relogin|preview/fatsecret-manual-65|preview/chill-forecast-info|preview/p2-performance)
     export EXPO_NO_DOTENV=1 EXPO_PUBLIC_PHOTO_ENDPOINT= EXPO_PUBLIC_CURATOR_FORM_KEY=disabled
-    preview_url=https://pnqeznuzxrzybanuhwnr.supabase.co
-    if [[ "${EXPO_PUBLIC_SUPABASE_URL:-}" != "$preview_url" && "${EXPO_PUBLIC_SUPABASE_URL:-}" != "$preview_url/" ]]; then
-      export EXPO_PUBLIC_SUPABASE_URL= EXPO_PUBLIC_SUPABASE_ANON_KEY=
-    fi
-    ;;
-  preview/multiple-workouts-85|fix/cloud-profile-relogin|preview/fatsecret-manual-65|preview/chill-forecast-info)
-    export EXPO_NO_DOTENV=1 EXPO_PUBLIC_PHOTO_ENDPOINT= EXPO_PUBLIC_CURATOR_FORM_KEY=disabled
-    preview_url=https://pnqeznuzxrzybanuhwnr.supabase.co
-    if [[ "${EXPO_PUBLIC_SUPABASE_URL:-}" != "$preview_url" && "${EXPO_PUBLIC_SUPABASE_URL:-}" != "$preview_url/" ]]; then
-      export EXPO_PUBLIC_SUPABASE_URL= EXPO_PUBLIC_SUPABASE_ANON_KEY=
-    fi
     ;;
 esac
+
+# Guard all preview branches, including branches added after this release.
+if [[ "${VERCEL_ENV:-}" == preview ]]; then
+  preview_url=https://pnqeznuzxrzybanuhwnr.supabase.co
+  export EXPO_NO_DOTENV=1
+  if [[ -n "${EXPO_PUBLIC_SUPABASE_URL:-}" && "${EXPO_PUBLIC_SUPABASE_URL%/}" != "$preview_url" ]]; then
+    echo 'Preview requires the isolated Supabase project.' >&2
+    exit 1
+  fi
+  if [[ -z "${EXPO_PUBLIC_SUPABASE_URL:-}" ]]; then
+    export EXPO_PUBLIC_SUPABASE_ANON_KEY=
+  elif [[ -z "${EXPO_PUBLIC_SUPABASE_ANON_KEY:-}" ]]; then
+    echo 'Preview Supabase configuration is incomplete.' >&2
+    exit 1
+  fi
+fi
 
 case "${VERCEL_ENV:-}" in
   production)

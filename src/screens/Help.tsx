@@ -1,3 +1,4 @@
+import { helpText } from '../i18n/reference';
 // Профиль → «Помощь и ЧаВо»: быстрый старт, руководство по экранам со скриншотами и частые вопросы.
 // Тексты — src/i18n/help.*.ts, картинки — assets/help/<язык>/ (scripts/help-shots.cjs).
 
@@ -78,7 +79,7 @@ export function HelpScreen({ onClose }: { onClose: () => void }) {
   const t = useTheme();
   const { lang, tx, f } = useI18n();
   const { session } = useStore();
-  const H = tx.help;
+  const H = helpText[lang];
   const stream = (session.mode === 'cloud' || session.mode === 'demo') && coachStreamEnabled(session.mode === 'demo');
   const guide = stream ? H.guide.map(g => g.id === 'comment' || g.id === 'curator'
     ? { ...g, text: [...g.text.filter((_, index) => index !== (g.id === 'comment' ? 2 : 3)), g.id === 'comment' ? H.stream.client : H.stream.coach + ' ' + g.text[3].split('. ').slice(3).join('. ')] } : g) : H.guide;
@@ -159,16 +160,5 @@ export function HelpScreen({ onClose }: { onClose: () => void }) {
         </T>
       </View>
     </View>
-  );
-}
-
-/** Карточка в профиле, открывающая раздел. */
-export function HelpCard({ onOpen }: { onOpen: () => void }) {
-  const t = useTheme();
-  const { tx } = useI18n();
-  return (
-    <Card title={tx.help.title} accent={t.blue} right={<Btn small title={tx.help.open} onPress={onOpen} testID="openHelp" />}>
-      <T muted size={13}>{tx.help.cardNote}</T>
-    </Card>
   );
 }

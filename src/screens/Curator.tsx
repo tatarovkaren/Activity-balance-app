@@ -15,7 +15,6 @@ import {
   clientCommentRepliesFor,
   coachCommentReplyAvailable,
   createCuratorCode,
-  curatorClients,
   curatorCommentsFor,
   curatorReferrals,
   type DayComment,
@@ -23,6 +22,7 @@ import {
   myCuratorAccount,
   proposeGoal,
 } from '../data/cloud';
+import { refreshDashboard, type DashboardClient } from '../data/dashboard';
 import { load } from '../data/storage';
 import { curatorReportVersion, markCuratorReportViewed, viewedCuratorReportVersions, type CuratorReportVersion } from '../data/curatorReportViews';
 import { curatorReportMonths } from '../core/curatorReportArchive';
@@ -98,6 +98,26 @@ function statusOf(L: I18n, days: DayMap, today: ISODate): ClientRow['status'] {
   return { text: S.filled, tone: 'ok' };
 }
 
+function makeRowSelector(today: ISODate, L: I18n) {
+    const memo = new WeakMap<object, ClientRow>();
+    return (c: Pick<ClientRow, 'id' | 'profile' | 'days' | 'name'>): ClientRow => {
+        const previous = memo.get(c);
+        if (previous) return previous;
+        const r = adaptiveTDEE(today, { profile: c.profile, days: c.days }, {});
+        let weight: number | undefined;
+        let weightDate: ISODate | undefined;
+        for (let i = 0; i < 14 && !weight; i++) {
+          const date = shiftDate(today, -i);
+          const candidate = c.days[date]?.weight;
+          if (candidate != null && candidate > 0) { weight = candidate; weightDate = date; }
+        }
+        const g = goalForecast(r, today, c.profile.goalWeightKg, weight);
+        const row = { ...c, r, weight, weightDate, status: statusOf(L, c.days, today), goal: goalShort(L, g), plan: dayPlan(c.profile, c.days, {}, today) };
+        memo.set(c, row);
+        return row;
+    };
+}
+
 export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNoticeOpened, viewportHeight }: {
   viewportHeight?: number;
   onViewChange: (opened: boolean) => void; onOpenDiary: () => void;
@@ -121,7 +141,8 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
   const { session, data, createCuratorAccount, setCuratorPlan, endReferral } = useStore();
   const cloud = session.mode === 'cloud';
   const today = todayISO();
-  const [raw, setRaw] = useState<{ id: string; name: string; profile: Profile; days: DayMap }[]>([]);
+  const [raw, setRaw] = useState<DashboardClient[]>([]);
+  const cache = useRef<DashboardClient[]>([]);
   const [err, setErr] = useState('');
   const [reportDates, setReportDates] = useState<Record<string, ISODate>>({});
   const { drafts, setDraft, draftUnavailable } = useMessageDrafts(session.mode + ':curator:' + session.userId);
@@ -140,37 +161,49 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
   const [lastAction, setLastAction] = useState('');
   const [demoComments, setDemoComments] = useState<Record<string, DayComment[]>>({});
   const [cloudAcc, setCloudAcc] = useState<CuratorAccount | undefined>(undefined);
+  const [poll, setPoll] = useState(0);
   const [reload, setReload] = useState(0);
+  const accountRefresh = Math.floor(poll / 5);
   const [promoErr, setPromoErr] = useState('');
 
   // без сервера кабинет живёт на этом устройстве (в демо — демо-куратор), в облаке — на сервере
   const acc = cloud ? cloudAcc : data.curatorAccount;
 
+  const selected = detailOpen && selId ? selId : null;
   useEffect(() => {
     if (!cloud) return;
     let current = true;
-    curatorClients(null)
-      .then((rows) => {
-        if (current) setRaw(rows.map((r) => ({ id: r.client_id, name: r.name, profile: r.profile, days: r.days })));
-      })
-      .catch((e) => {
+    refreshDashboard(cache.current, selected)
+      .then(rows => {
         if (!current) return;
+        cache.current = rows;
+        setRaw(rows);
+        setErr('');
+      })
+      .catch(e => {
+        if (!current) return;
+        cache.current = [];
         setRaw([]);
         setErr(errorText(L, e));
       });
+    return () => { current = false; };
+  }, [cloud, selected, L, reload, poll]);
+  useEffect(() => {
+    if (!cloud) return;
+    let current = true;
     Promise.all([myCuratorAccount(), curatorReferrals().catch(() => [])])
       .then(([a, refs]) => {
         if (current) setCloudAcc(a ? { surname: a.surname, displayName: a.display_name, code: a.invite_code, plan: a.plan, createdAt: today, referrals: refs } : undefined);
       })
       .catch((e) => { if (current) setPromoErr(errorText(L, e)); });
     return () => { current = false; };
-  }, [cloud, today, L, reload]);
+  }, [cloud, today, L, reload, accountRefresh]);
 
   // вернулись в приложение — подтянуть свежие дневники клиентов
   useEffect(() => {
     if (!cloud) return;
     const sub = AppState.addEventListener('change', (st) => st === 'active' && setReload((n) => n + 1));
-    const interval = setInterval(() => { if (AppState.currentState === 'active') setReload(n => n + 1); }, 60_000);
+    const interval = setInterval(() => { if (AppState.currentState === 'active') setPoll(n => n + 1); }, 60_000);
     return () => { sub.remove(); clearInterval(interval); };
   }, [cloud]);
 
@@ -218,28 +251,15 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
         },
         end: async (id, how) => {
           await endCuratorLink(id, how);
-          setRaw(current => current.filter(client => client.id !== id));
+          cache.current = cache.current.filter(client => client.id !== id);
+          setRaw(cache.current);
           setReload((n) => n + 1);
         },
       }
     : { create: createCuratorAccount, setPlan: setCuratorPlan, end: endReferral };
 
-  const rows: ClientRow[] = useMemo(
-    () =>
-      clientData.map((c) => {
-        const r = adaptiveTDEE(today, { profile: c.profile, days: c.days }, {});
-        let weight: number | undefined;
-        let weightDate: ISODate | undefined;
-        for (let i = 0; i < 14 && !weight; i++) {
-          const date = shiftDate(today, -i);
-          const candidate = c.days[date]?.weight;
-          if (candidate != null && candidate > 0) { weight = candidate; weightDate = date; }
-        }
-        const g = goalForecast(r, today, c.profile.goalWeightKg, weight);
-        return { ...c, r, weight, weightDate, status: statusOf(L, c.days, today), goal: goalShort(L, g), plan: dayPlan(c.profile, c.days, {}, today) };
-      }),
-    [clientData, today, L],
-  );
+  const deriveRow = useMemo(() => makeRowSelector(today, L), [today, L]);
+  const rows = useMemo(() => clientData.map(deriveRow), [clientData, deriveRow]);
   const needsAttention = (c: ClientRow) => c.status.tone === 'warn' || c.r?.reliability === 'low';
   const attention = rows.filter(needsAttention).length;
   const ordered = [...rows].sort((a, b) => Number(needsAttention(b)) - Number(needsAttention(a)));
@@ -435,6 +455,7 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
         <View testID="curatorClientDetail" style={wide ? { flex: 1, minWidth: 0, minHeight: 0, height: paneHeight } : undefined}>
           <CuratorDetailPane wide={wide} height={paneHeight} scrollRef={detailScroll}>
           {!wide ? <><Btn kind="link" title={A.back} onPress={back} testID="curatorBackToClients" /><Gap h={8} /></> : null}
+          {cloud && !raw.find(c => c.id === sel.id)?.full ? <T muted>{L.lang === 'ru' ? 'Загрузка…' : 'Loading…'}</T> :
           <MotionScreen screen={sel.id}><ClientDay key={sel.id} c={sel} today={today} cloud={cloud} reload={reload} layout={layout}
             reportDate={reportDates[sel.id]} drafts={drafts} draftUnavailable={draftUnavailable}
             setDraft={(date, text, expected) => setDraft(sel.id + ':' + date, text, expected)}
@@ -444,7 +465,7 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
             demoComments={demoComments[sel.id] || []} onDemoComment={(entry) => {
               setDemoComments((cur) => ({ ...cur, [sel.id]: [...(cur[sel.id] || []), entry] }));
             }}
-          /></MotionScreen>
+          /></MotionScreen>}
           </CuratorDetailPane>
         </View>
       ) : wide ? <Card style={{ flex: 1 }}><T muted size={14}>{copy.pick}</T></Card> : null}

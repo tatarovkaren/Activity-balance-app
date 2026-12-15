@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.78.0',
+    ru: ['В «Расходе» и «Графиках» кнопка i открывает анимированную подсказку, как на вкладке «День».', 'Кабинет куратора загружает подробности только для выбранного клиента. В переписке сначала показываются последние 40 сообщений.', 'Справка и Wiki загружаются при открытии. Дневник реже перезаписывает локальную копию при синхронизации.'],
+    en: ['On Expenditure and Charts, the i button opens the same animated help as on Day.', 'The coach workspace loads details for the selected client. Conversations initially show the latest 40 messages.', 'Help and Wiki load when opened. The diary avoids redundant local saves during sync.'],
+  },
+  {
     v: '0.77.0',
     ru: ['Обновите приложение на всех устройствах. Если на телефоне изменить вес, а на планшете — шаги за тот же день, сохранятся обе правки.', 'Если одно и то же поле изменили по-разному, можно выбрать, какое значение оставить.', 'Длинные дневники загружаются по частям. При обрыве связи сохраняется предыдущая копия.'],
     en: ['Update the app on all devices. If you edit weight on your phone and steps on your tablet for the same day, both changes are kept.', 'If the same field was changed differently, you can choose which value to keep.', 'Long diaries load in pages. If the connection drops, your previous copy is kept.'],

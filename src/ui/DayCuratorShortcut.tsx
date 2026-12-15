@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { AppState, View } from 'react-native';
 import { activeCount } from '../core/promo';
 import { countUnreadCuratorReports } from '../data/curatorReportViews';
-import { curatorClients, hasActiveCuratorClients } from '../data/cloud';
+import { reportIndex } from '../data/dashboard';
+import { hasActiveCuratorClients } from '../data/cloud';
 import { SELF_ID, useStore } from '../data/store';
 import { useI18n } from '../i18n';
 import { Btn, Row } from './kit';
@@ -35,10 +36,10 @@ export function DayCuratorShortcutProvider({ enabled, children }: { enabled: boo
         }
         setResult(current => current?.owner === owner && current.hasClients ? current : { owner, hasClients: true });
         try {
-          const clients = await curatorClients(null);
+          const clients = await reportIndex();
           if (controller.signal.aborted) return;
           const unread = await countUnreadCuratorReports(owner, clients);
-          if (!controller.signal.aborted) setResult({ owner, hasClients: true, unread });
+          if (!controller.signal.aborted) setResult(old => old?.owner === owner && old.hasClients && old.unread === unread ? old : { owner, hasClients: true, unread });
         } catch {
           if (!controller.signal.aborted) setResult({ owner, hasClients: true, unread: 'unavailable' });
         }

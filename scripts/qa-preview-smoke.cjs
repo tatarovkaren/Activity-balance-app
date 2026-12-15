@@ -207,7 +207,8 @@ async function main() {
           const helpCard = id('chartHelp').first();
           await helpCard.click();
           await p.getByText(lang === 'ru' ? /нажмите на дату справа вверху/ : /tap the date at the top right to clear/i).waitFor();
-          await helpCard.click();
+          await id('chartHelpClose').click();
+          await id('chartHelpDialog').waitFor({state:'hidden'});
           await dateButton.click();
           await dateButton.waitFor({state:'hidden'});
           assert.equal(await id('chartsPeriodSelect').innerText(),range,'cursor reset changed the period');
@@ -307,6 +308,11 @@ async function main() {
         await id('openHelp').click();
         await id('help-comment').click();
         assert(await p.getByText(lang==='ru'?'В демо отправки на сервер нет.':'Demo messages are not sent to the server.',{exact:false}).count());
+        await id('helpBack').click();
+        if(!await id('openWiki').isVisible()) await id('profileSection-account').click();
+        await id('openWiki').click();
+        await id('wiki').waitFor();
+        await id('wikiBack').click();
       } finally { await context.close(); }
       const coach = await browser.newContext({viewport:{width:lang==='ru'?390:1280,height:820},locale:lang==='ru'?'ru-RU':'en-GB'});
       try {
@@ -563,9 +569,12 @@ async function main() {
             const forecast = await id('factForecastExplanation').innerText();
             assert(forecast.includes(lang==='ru'?'темп действующей планки':'pace from your active target'));
             assert(!forecast.includes('50'), 'forecast confuses date with expenditure smoothing');
-            await id('factForecastInfo').click();
+            await id('factForecastInfoClose').click();
+            await id('factForecastInfoDialog').waitFor({state:'hidden'});
             await id('factEstimateInfo').click();
             await page.getByText(lang==='ru'?/ограничено 50 ккал/:/at most 50 kcal/).waitFor();
+            await id('factEstimateInfoClose').click();
+            await id('factEstimateInfoDialog').waitFor({state:'hidden'});
           }
           await id('tab-charts').click();
           await id('chartsPeriodSelect').waitFor();
