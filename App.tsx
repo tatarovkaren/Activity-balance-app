@@ -21,9 +21,8 @@ import { FoodDiary } from './src/screens/FoodDiary';
 import { FatSecretManual, type FatSecretSuccess } from './src/screens/FatSecretManual';
 import { clearFatSecretCallback, fatSecretAvailable, readFatSecretCallback } from './src/data/fatsecretManual';
 import { CuratorScreen } from './src/screens/Curator';
+import { ReferenceScreen } from './src/screens/ReferenceScreen';
 import { LegalView, useLegalRoute } from './src/screens/Legal';
-import { HelpScreen } from './src/screens/Help';
-import { WikiScreen } from './src/screens/Wiki';
 import { OnboardingScreen } from './src/screens/Onboarding';
 import { CloudConnectionProvider } from './src/ui/CloudConnection';
 import { BasicModeNotice } from './src/ui/BasicModeNotice';
@@ -290,8 +289,8 @@ function Shell({ fatSecretCallback, clearPendingFatSecret }: {
             ) : null}
             {tab === 'profile' ? <ProfileScreen openHand={() => setTab('hand')} openHelp={() => setTab('help')} openWiki={() => setTab('wiki')}
               openFatSecret={hasFatSecret ? () => openFatSecret(undefined, 'profile') : undefined} /> : null}
-            {tab === 'help' ? <HelpScreen onClose={() => setTab('profile')} /> : null}
-            {tab === 'wiki' ? <WikiScreen onClose={() => setTab('profile')} /> : null}
+            {tab === 'help' ? <ReferenceScreen page="help" onClose={() => setTab('profile')} /> : null}
+            {tab === 'wiki' ? <ReferenceScreen page="wiki" onClose={() => setTab('profile')} /> : null}
             {tab === 'hand' ? <HandSetup initial={data.hand} onDone={() => setTab('profile')} /> : null}
             <Text style={{ color: sync.kind === 'offline' ? t.amber : t.muted, fontSize: fs(12), textAlign: 'center', marginTop: 8 }} testID="syncStatus">
               {sync.code === 'saved' || sync.code === 'synced' ? tx.sync[sync.code](sync.at || '') : tx.sync[sync.code]}

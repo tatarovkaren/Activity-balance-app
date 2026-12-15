@@ -4,8 +4,7 @@
 
 import { FOODS } from '../core/photo/foods';
 import { pad2, type FmtSpec } from './format';
-import { helpRu } from './help.ru';
-import { wikiRu } from './wiki.ru';
+import { helpRuCard, wikiRuCard } from './referenceCards';
 
 /** «год / года / лет» для числа. */
 const ruYears = (n: number) => {
@@ -1592,10 +1591,10 @@ export const ru = {
   },
 
   /** Раздел «Помощь и ЧаВо» — src/i18n/help.*.ts. */
-  help: helpRu,
+  help: helpRuCard,
 
   /** Раздел «Wiki: баланс энергии» — src/i18n/wiki.*.ts, источники — src/wiki/refs.ts. */
-  wiki: wikiRu,
+  wiki: wikiRuCard,
 
   /** Тексты демо-данных. */
   demo: {

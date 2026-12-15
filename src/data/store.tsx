@@ -1,3 +1,4 @@
+import { applyDraft, pendingDraft, type CloudDraft, patchAcknowledged, pendingChanges, sameComments } from './diaryQueue';
 import { DayConflict, type Changes } from './daySync';
 import { changeIncludedCategory } from '../core/reinclude';
 // Состояние приложения: локальная рабочая копия + синхронизация с облаком.
@@ -232,31 +233,6 @@ interface StoreApi {
   importReport: (r: { days: DayMap; keep: KeepMap; profile: Partial<Profile> }) => void;
 }
 
-interface CloudDraft {
-  bases?: Changes;
-  days: Record<ISODate, DayEntry | null>;
-  profile?: Profile;
-  keep?: KeepMap;
-}
-
-function pendingDraft(data: AppData, pending: PendingSync): CloudDraft {
-  return {
-    bases: pending.bases,
-    days: Object.fromEntries(pending.days.map((date) => [date, data.days[date] ?? null])),
-    ...(pending.profile ? { profile: data.profile, keep: data.keep } : {}),
-  };
-}
-
-function applyDraft(data: AppData, draft: CloudDraft): AppData {
-  const days = { ...data.days };
-  for (const [date, entry] of Object.entries(draft.days)) {
-    if (entry) days[date] = entry;
-    else delete days[date];
-  }
-  const profile=draft.profile ? {...draft.profile,planHistory:mergePlanHistory(data.profile.planHistory,draft.profile.planHistory)} : data.profile;
-  return migrateBasicMode({ ...data, days, profile, keep: draft.keep ?? data.keep });
-}
-
 const Ctx = createContext<StoreApi | null>(null);
 
 const cacheScope = (session: Session) => session.mode + ':' + session.userId;
@@ -301,10 +277,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     bases: { ...bases.current },
     days: [...pendingDays.current.keys()], profile: pendingProfile.current !== 0,
   }), []);
+  const lastWrite = useRef<{snapshot: AppData; scope: string; signature: string} | null>(null);
   const writeCache = useCallback(async (snapshot: AppData, scope: string, pending: PendingSync) => {
+    // A server acknowledgement and the ensuing layout effect may refer to the same immutable state.
+    const signature = JSON.stringify([pending.days, pending.profile, revision.current]);
+    const previous = lastWrite.current;
+    if (previous && previous.snapshot === snapshot && previous.scope === scope && previous.signature === signature) return true;
+    lastWrite.current = null;
     const attempt = ++saveAttempt.current;
     const ok = await save('data', diaryCheckpoint(snapshot, scope, pending));
     if (attempt === saveAttempt.current) {
+      if (ok) lastWrite.current = { snapshot, scope, signature };
       setLocalSaveFailed(!ok);
       if (ok) {
         const stamps: Record<string, number> = {};
@@ -323,6 +306,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [data]);
 
   const setPending = useCallback((pending: PendingSync) => {
+    lastWrite.current = null;
     bases.current = { ...pending.bases };
     blocked.current = undefined;
     setConflict(undefined);
@@ -480,11 +464,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           const snapshot = dataRef.current;
           const pendingWrites: Promise<void>[] = [];
           if (days.size) {
-            const changes: Record<ISODate, DayEntry | null> = {};
-            for (const date of days.keys()) {
-              const entry = snapshot.days[date];
-              changes[date] = entry && Object.keys(compactEntry(entry)).length ? entry : null;
-            }
+            const changes = pendingChanges(snapshot.days, days.keys());
             pendingWrites.push(r.pushDays(changes, { ...bases.current }).then((accepted) => {
               if (repo.current !== r) return;
               writeCount.current++;
@@ -500,17 +480,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                 }
               }
               if (Object.keys(applied).length) {
-                const apply = (cur: AppData) => {
-                  const next = { ...cur.days };
-                  for (const [date, entry] of Object.entries(applied)) {
-                    if (cur.days[date] !== snapshot.days[date]) continue;
-                    if (entry) next[date] = entry;
-                    else delete next[date];
-                  }
-                  return { ...cur, days: next };
-                };
-                dataRef.current = apply(dataRef.current);
-                setData(apply);
+                const apply = (cur: AppData) => patchAcknowledged(cur, snapshot.days, applied);
+                const committed = apply(dataRef.current);
+                dataRef.current = committed;
+                setData(cur => cur === snapshot ? committed : apply(cur));
               }
               if (owner) {
                 const scope = 'cloud:' + owner;
@@ -656,7 +629,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       pending = true;
       try {
         const curatorComments = await myDayComments('0001-01-01');
-        if (active && repo.current === r && !signingOut.current) setData(cur => ({ ...cur, curatorComments }));
+        if (active && repo.current === r && !signingOut.current) setData(cur => sameComments(cur.curatorComments, curatorComments) ? cur : { ...cur, curatorComments });
       } catch { /* сохраняем ответы в памяти, пока облако недоступно */ }
       finally { pending = false; }
     };

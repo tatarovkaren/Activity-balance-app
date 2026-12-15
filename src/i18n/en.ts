@@ -3,8 +3,7 @@
 import { FOODS } from '../core/photo/foods';
 import { pad2, type FmtSpec } from './format';
 import type { Dict } from './ru';
-import { helpEn } from './help.en';
-import { wikiEn } from './wiki.en';
+import { helpEnCard, wikiEnCard } from './referenceCards';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -1544,8 +1543,8 @@ export const en: Dict = {
     copyright: (y: string) => `© ${y} Activity Balance`,
   },
 
-  help: helpEn,
-  wiki: wikiEn,
+  help: helpEnCard,
+  wiki: wikiEnCard,
 
   demo: {
     strength: 'Strength',

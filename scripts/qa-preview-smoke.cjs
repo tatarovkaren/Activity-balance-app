@@ -307,6 +307,11 @@ async function main() {
         await id('openHelp').click();
         await id('help-comment').click();
         assert(await p.getByText(lang==='ru'?'В демо отправки на сервер нет.':'Demo messages are not sent to the server.',{exact:false}).count());
+        await id('helpBack').click();
+        if(!await id('openWiki').isVisible()) await id('profileSection-account').click();
+        await id('openWiki').click();
+        await id('wiki').waitFor();
+        await id('wikiBack').click();
       } finally { await context.close(); }
       const coach = await browser.newContext({viewport:{width:lang==='ru'?390:1280,height:820},locale:lang==='ru'?'ru-RU':'en-GB'});
       try {
