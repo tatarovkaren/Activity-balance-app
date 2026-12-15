@@ -248,7 +248,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       ) : null}
 
       {shown('weight') ? (
-      <InfoCard {...panel('weight')} title={C.weightTitle} accent={t.blue} label={B.scrubInfo} infoID="chartHelp" help={<>
+      <InfoCard popup={chartTab} {...panel('weight')} title={C.weightTitle} accent={t.blue} label={B.scrubInfo} infoID="chartHelp" help={<>
         {info(!!series.weights.length, B.weightMethod) ?? <T size={13}>{B.weightMethod}</T>}
         <T size={13}>{planningCopy[lang].forecast.help}</T>
       </>}>
@@ -281,7 +281,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       ) : null}
 
       {shown('energy') ? (
-      <InfoCard {...panel('energy')} title={C.kcalTitle} accent={t.amber} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.intake.length)}>
+      <InfoCard popup={chartTab} {...panel('energy')} title={C.kcalTitle} accent={t.amber} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.intake.length)}>
         {series.intake.length ? (
           <Chart {...details('energy')} height={chartTab ? 168 : undefined}
             compact={compact} unit={tx.common.kcal}
@@ -305,7 +305,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       ) : null}
 
       {adv && shown('trajectory') ? (
-      <InfoCard {...panel('trajectory')} title={C.deficitTitle} accent={t.green} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.expected.length, C.deficitNote)}>
+      <InfoCard popup={chartTab} {...panel('trajectory')} title={C.deficitTitle} accent={t.green} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.expected.length, C.deficitNote)}>
         {series.expected.length ? (
           <>
             <Chart {...details('trajectory')} height={chartTab ? 168 : undefined}
@@ -331,7 +331,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       ) : null}
 
       {shown('fat') ? (
-      <InfoCard {...panel('fat')} title={C.fatTitle} accent={t.teal} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.fat.length, C.fatGapHint)}>
+      <InfoCard popup={chartTab} {...panel('fat')} title={C.fatTitle} accent={t.teal} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.fat.length, C.fatGapHint)}>
         {series.fat.length ? (
           <Chart {...details('fat')}
             height={chartTab ? 134 : 140}
@@ -346,7 +346,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       ) : null}
 
       {shown('volumes') ? (
-      <InfoCard {...panel('volumes')} title={C.volumesTitle} accent={t.violet} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.volumes.length, C.volumesNote)}>
+      <InfoCard popup={chartTab} {...panel('volumes')} title={C.volumesTitle} accent={t.violet} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.volumes.length, C.volumesNote)}>
         {series.volumes.length ? (
           <>
             {compact ? (
