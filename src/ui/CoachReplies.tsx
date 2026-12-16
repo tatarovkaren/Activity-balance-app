@@ -309,7 +309,8 @@ function CoachReplyDialog({ opened, measureBanner, onPick, onClose }: {
     </>}>
     {timeline.map(item => item.kind === 'coach'
       ? <MessageBubble key={'coach-' + item.value.id} name={item.value.curatorName} text={item.value.text}
-        time={item.value.createdAt} own={false} textID="coachReplyDialogBody" timeID="coachReplyDialogTime">
+        time={item.value.createdAt} own={false} textID="coachReplyDialogBody" timeID="coachReplyDialogTime"
+        onSwipeReply={canReply && !busy ? () => pickParent(item.value.id, true) : undefined}>
         {canReply ? <Btn small kind="link" title={C.reply} testID="clientReplyOpen" disabled={busy}
           onPress={() => pickParent(item.value.id, true)} /> : null}
       </MessageBubble>
