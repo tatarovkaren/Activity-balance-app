@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.79.0',
+    ru: ['В переписке проведите влево по сообщению с кнопкой «Ответить», чтобы открыть ответ с цитатой. На поддерживаемых устройствах свайп сопровождается короткой вибрацией.', 'В Advanced на вкладке «День» кнопка i у «Питание · КБЖУ» открывает всплывающее пояснение, не сдвигая экран.'],
+    en: ['In Messages, swipe left on a message with a Reply button to open a quoted reply. On supported devices, a short vibration confirms the swipe.', 'In Advanced mode on Day, the i button next to Nutrition · Macros opens a pop-up without shifting the page.'],
+  },
+  {
     v: '0.78.1',
     ru: ['В кабинете куратора кнопки i открывают всплывающие пояснения без прокрутки страницы.', 'Переписка и архив открываются на последних сообщениях. Новое сообщение не мешает чтению истории.', 'Кнопка «Переписка» на «Дне» доступна при действующей связи с куратором, даже если дневник не загрузился.'],
     en: ['In the coach workspace, the i buttons open pop-up explanations without scrolling the page.', 'Conversations and their archive open at the latest messages. New messages do not interrupt reading earlier ones.', 'Messages on Day remains available with an active coach link even if the diary fails to load.'],
