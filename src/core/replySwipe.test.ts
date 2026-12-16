@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canStartReplySwipe, completesReplySwipe, replySwipeAxis } from './replySwipe';
+import { canStartReplySwipe, completesReplySwipe, replySwipeAxis, replySwipeDistance, REPLY_SWIPE_LIMIT } from './replySwipe';
 
 describe('swipe left to start a reply', () => {
   const start = { x: 175, y: 200 };
@@ -9,6 +9,11 @@ describe('swipe left to start a reply', () => {
     expect(canStartReplySwipe(378, 390)).toBe(false);
     const end = { x: 105, y: 207 };
     expect(completesReplySwipe(start, end, replySwipeAxis(start, end))).toBe(true);
+  });
+  it('tracks the finger but clamps the visible offset to the reply threshold', () => {
+    expect(replySwipeDistance(start, { x: 190, y: 200 })).toBe(0);
+    expect(replySwipeDistance(start, { x: 145, y: 200 })).toBe(30);
+    expect(replySwipeDistance(start, { x: 50, y: 200 })).toBe(REPLY_SWIPE_LIMIT);
   });
   it('ignores taps, short drags, right swipes and vertical or diagonal scrolling', () => {
     for (const end of [{ x: 174, y: 198 }, { x: 146, y: 197 }, { x: 250, y: 201 },

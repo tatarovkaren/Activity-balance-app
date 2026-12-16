@@ -1,41 +1,93 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, TextInput, View, useWindowDimensions, type GestureResponderEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Animated, Platform, Pressable, TextInput, Vibration, View, useWindowDimensions, type GestureResponderEvent, type ViewStyle } from 'react-native';
 import { COMMENT_REPLY_MAX } from '../core/coachConversation';
 import { editMessage, MESSAGE_EMOJI } from '../core/messageComposer';
-import { canStartReplySwipe, completesReplySwipe, replySwipeAxis, type SwipeAxis } from '../core/replySwipe';
+import { canStartReplySwipe, completesReplySwipe, REPLY_SWIPE_LIMIT, replySwipeAxis, replySwipeDistance, type SwipeAxis } from '../core/replySwipe';
 import { useI18n } from '../i18n';
 import { Btn, Note, T } from './kit';
 import { MessageSentTime } from './MessageSentTime';
 import { useFs, useTheme } from './theme';
 
-function ReplySwipeSurface({ children, onReply, style }: React.PropsWithChildren<{ onReply: () => void; style: StyleProp<ViewStyle> }>) {
+function replySwipeFeedback() {
+  try {
+    if (Platform.OS === 'android') Vibration.vibrate(12);
+    else if (Platform.OS === 'web' && typeof navigator.vibrate === 'function') navigator.vibrate(12);
+  } catch { /* Haptics are optional; never interrupt the reply. */ }
+}
+
+function ReplySwipeSurface({ children, onReply, style }: React.PropsWithChildren<{ onReply: () => void; style: ViewStyle }>) {
   const { width } = useWindowDimensions();
+  const t = useTheme();
+  const { alignSelf, maxWidth, ...cardStyle } = style;
+  const [drag] = useState(() => new Animated.Value(0));
+  const hapticSent = useRef(false);
+  const reducedMotion = useRef(false);
   const gesture = useRef<{ id: number; x: number; y: number; axis: SwipeAxis } | null>(null);
-  const cancel = () => { gesture.current = null; };
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    let live = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then(value => { if (live) reducedMotion.current = value; });
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', value => { reducedMotion.current = value; });
+    return () => { live = false; sub.remove(); };
+  }, []);
+  useEffect(() => () => drag.stopAnimation(), [drag]);
+
+  const settle = () => {
+    const reduced = Platform.OS === 'web' ? globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches : reducedMotion.current;
+    if (reduced) { drag.setValue(0); return; }
+    Animated.spring(drag, { toValue: 0, stiffness: 380, damping: 32, mass: 0.85, overshootClamping: true,
+      useNativeDriver: Platform.OS !== 'web' }).start();
+  };
+  const cancel = () => {
+    if (gesture.current?.axis === 'left') settle();
+    gesture.current = null;
+  };
   const start = ({ nativeEvent }: GestureResponderEvent) => {
     cancel();
     const touch = nativeEvent.touches[0];
-    if (nativeEvent.touches.length === 1 && touch && canStartReplySwipe(touch.pageX, width)) {
-      gesture.current = { id: touch.identifier, x: touch.pageX, y: touch.pageY, axis: 'waiting' };
-    }
+    if (nativeEvent.touches.length !== 1 || !touch || !canStartReplySwipe(touch.pageX, width)) return;
+    drag.setValue(0);
+    hapticSent.current = false;
+    gesture.current = { id: touch.identifier, x: touch.pageX, y: touch.pageY, axis: 'waiting' };
   };
   const move = ({ nativeEvent }: GestureResponderEvent) => {
     const origin = gesture.current;
     if (!origin) return;
     const touch = nativeEvent.touches[0];
     if (nativeEvent.touches.length !== 1 || !touch || touch.identifier !== origin.id) return cancel();
-    if (origin.axis === 'waiting') origin.axis = replySwipeAxis(origin, { x: touch.pageX, y: touch.pageY });
+    const point = { x: touch.pageX, y: touch.pageY };
+    if (origin.axis === 'waiting') origin.axis = replySwipeAxis(origin, point);
+    if (origin.axis !== 'left') return;
+    const distance = replySwipeDistance(origin, point);
+    drag.setValue(distance);
+    if (!hapticSent.current && distance >= REPLY_SWIPE_LIMIT && replySwipeAxis(origin, point) === 'left') {
+      hapticSent.current = true;
+      replySwipeFeedback();
+    }
   };
   const end = ({ nativeEvent }: GestureResponderEvent) => {
     const origin = gesture.current;
     cancel();
     const touch = nativeEvent.changedTouches[0];
     if (!origin || nativeEvent.touches.length || !touch || touch.identifier !== origin.id) return;
-    if (completesReplySwipe(origin, { x: touch.pageX, y: touch.pageY }, origin.axis)) onReply();
+    if (completesReplySwipe(origin, { x: touch.pageX, y: touch.pageY }, origin.axis)) {
+      if (!hapticSent.current) replySwipeFeedback();
+      onReply();
+    }
   };
   return <View testID="messageSwipeReply" onTouchStart={start} onTouchMove={move} onTouchEnd={end} onTouchCancel={cancel}
-    style={[style, Platform.OS === 'web' ? { touchAction: 'pan-y pinch-zoom' } as object : undefined]}>
-    {children}
+    style={[{ alignSelf, maxWidth, minWidth: 0 }, Platform.OS === 'web' ? { touchAction: 'pan-y pinch-zoom' } as object : undefined]}>
+    <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+      style={{ position: 'absolute', top: 0, bottom: 0, right: 10, justifyContent: 'center',
+        opacity: drag.interpolate({ inputRange: [0, 12, REPLY_SWIPE_LIMIT], outputRange: [0, 0, 1] }) }}>
+      <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: t.violet + '24',
+        alignItems: 'center', justifyContent: 'center' }}><T bold size={20} color={t.violet}>↶</T></View>
+    </Animated.View>
+    <Animated.View testID="messageSwipeCard" style={[cardStyle, {
+      transform: [{ translateX: drag.interpolate({ inputRange: [0, REPLY_SWIPE_LIMIT], outputRange: [0, -REPLY_SWIPE_LIMIT] }) }],
+    }]}>
+      {children}
+    </Animated.View>
   </View>;
 }
 

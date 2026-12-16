@@ -20,7 +20,7 @@ async function checkConversationAtEnd(scroll) {
   }));
 }
 // Real Chromium touch input, not a synthetic React event.
-async function dragMessage(context, page, bubble, dx, dy, belowText=false) {
+async function dragMessage(context, page, bubble, dx, dy, belowText=false, inspectMotion=false) {
   await bubble.scrollIntoViewIfNeeded();
   const rect=await bubble.boundingBox();
   assert(rect && rect.width>70,'reply target is not wide enough for the gesture');
@@ -29,10 +29,37 @@ async function dragMessage(context, page, bubble, dx, dy, belowText=false) {
   const x=Math.round(rect.x+Math.min(rect.width-12,100));
   const y=Math.round(text ? text.y+text.height+4 : rect.y+Math.min(rect.height/2,16));
   const cdp=await context.newCDPSession(page);
+  const card=bubble.getByTestId('messageSwipeCard');
+  const shift=()=>card.evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).m41);
+  const initialBuzz=inspectMotion ? await page.evaluate(()=>window.qaReplyBuzz.length) : 0;
   try {
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
-    for(let i=1;i<=4;i++) await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:Math.round(x+dx*i/4),y:Math.round(y+dy*i/4)}]});
+    for(let i=1;i<=4;i++) {
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:Math.round(x+dx*i/4),y:Math.round(y+dy*i/4)}]});
+      if(inspectMotion && i===1) {
+        const offset=await shift();
+        assert(offset < -12 && offset > -26,'card did not move with the finger: '+offset);
+        assert.equal(await page.evaluate(()=>window.qaReplyBuzz.length),initialBuzz,'feedback happened too early');
+      }
+    }
+    if(inspectMotion) {
+      assert.equal(await shift(),-56,'card did not stop at the reply threshold');
+      assert.equal(await page.evaluate(()=>window.qaReplyBuzz.length),initialBuzz+1,'threshold must request exactly one vibration');
+    }
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    if(inspectMotion) {
+      await card.evaluate(el=>new Promise((resolve,reject)=>{
+        const expire=performance.now()+1000;
+        function cycle() {
+          const offset=new DOMMatrix(getComputedStyle(el).transform).m41;
+          if(Math.abs(offset)<0.1) resolve();
+          else if(performance.now()>expire) reject(new Error('card did not return to origin'));
+          else requestAnimationFrame(cycle);
+        }
+        cycle();
+      }));
+      assert.equal(await page.evaluate(()=>window.qaReplyBuzz.length),initialBuzz+1,'release vibrated a second time');
+    }
   } finally { await cdp.detach(); }
 }
 
@@ -289,6 +316,10 @@ async function main() {
     for (const lang of ['ru','en']) {
       const context = await browser.newContext({ viewport:{width:390,height:730}, hasTouch:true, locale:lang==='ru'?'ru-RU':'en-GB',timezoneId:'Europe/Moscow' });
       try {
+        await context.addInitScript(()=>{
+          window.qaReplyBuzz=[];
+          Object.defineProperty(navigator,'vibrate',{value:ms=>{window.qaReplyBuzz.push(ms);return true;}});
+        });
         await context.route('**/*', r => r.request().url().startsWith(origin+'/') ? r.continue() : r.abort());
         const p=await context.newPage(), id=k=>p.getByTestId(k);
         const consent = async () => { for (const doc of ['terms','privacy','consent']) await id('consent-'+doc).click(); };
@@ -316,8 +347,10 @@ async function main() {
           assert.equal(await linked.count(),before,'plain chat fabricated a report link');
           const target=id('messageSwipeReply').last();
           const beforeSwipe=await id('coachStreamText').count();
+          const buzzBefore=await p.evaluate(()=>window.qaReplyBuzz.length);
           await dragMessage(context,p,target,-4,-70);
           assert.equal(await id('messageQuote').count(),0,'vertical scroll started a reply');
+          assert.equal(await p.evaluate(()=>window.qaReplyBuzz.length),buzzBefore,'vertical scroll vibrated');
           if (mode===1) {
             await id('coachStreamReply').last().click();
             await id('messageQuote').waitFor();
@@ -325,7 +358,7 @@ async function main() {
             await id('messageQuote').waitFor({state:'hidden'});
             await id('coachStreamDialog-client').waitFor();
           }
-          await dragMessage(context,p,target,-78,2,true);
+          await dragMessage(context,p,target,-78,2,true,true);
           await id('messageQuote').waitFor();
           assert.equal(await id('coachStreamText').count(),beforeSwipe,'reply gesture sent a message');
           assert.equal(await input.inputValue(),'','reply gesture filled the draft unexpectedly');
