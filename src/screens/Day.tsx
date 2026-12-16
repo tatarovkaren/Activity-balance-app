@@ -279,7 +279,7 @@ export function DayScreen({
 
       {/* КБЖУ */}
       <View>
-      <InfoCard key={sel} title={D.food.title} accent={t.amber} right={score ? <DayLabel s={score} testID="dayLabel" /> : null}
+      <InfoCard popup key={sel} title={D.food.title} accent={t.amber} right={score ? <DayLabel s={score} testID="dayLabel" /> : null}
         label={compact.foodInfo} infoID="dayNutritionInfo" help={adv ? <>
           <T size={13}>{compact.rules}</T>
           {e.kcalManual || autoKcal != null ? <T muted size={12}>{e.kcalManual ? D.food.manual : D.food.auto}</T> : null}
