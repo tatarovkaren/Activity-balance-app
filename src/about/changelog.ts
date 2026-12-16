@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.78.1',
+    ru: ['В кабинете куратора кнопки i открывают всплывающие пояснения без прокрутки страницы.', 'Переписка и архив открываются на последних сообщениях. Новое сообщение не мешает чтению истории.', 'Кнопка «Переписка» на «Дне» доступна при действующей связи с куратором, даже если дневник не загрузился.'],
+    en: ['In the coach workspace, the i buttons open pop-up explanations without scrolling the page.', 'Conversations and their archive open at the latest messages. New messages do not interrupt reading earlier ones.', 'Messages on Day remains available with an active coach link even if the diary fails to load.'],
+  },
+  {
     v: '0.78.0',
     ru: ['В «Расходе» и «Графиках» кнопка i открывает анимированную подсказку, как на вкладке «День».', 'Кабинет куратора загружает подробности только для выбранного клиента. В переписке сначала показываются последние 40 сообщений.', 'Справка и Wiki загружаются при открытии. Дневник реже перезаписывает локальную копию при синхронизации.'],
     en: ['On Expenditure and Charts, the i button opens the same animated help as on Day.', 'The coach workspace loads details for the selected client. Conversations initially show the latest 40 messages.', 'Help and Wiki load when opened. The diary avoids redundant local saves during sync.'],

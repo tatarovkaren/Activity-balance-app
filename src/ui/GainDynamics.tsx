@@ -41,7 +41,7 @@ export function GainDynamics({ anchor, profile, days, details, scope = 'diary' }
     : data.waist.direction === 'down' ? (ru ? 'Обхват талии уменьшился.' : 'Waist circumference decreased.')
     : (ru ? 'Явного изменения талии не видно.' : 'No clear change in waist circumference.');
   return <View testID={scope === 'curator' ? 'curatorGainDynamics' : 'gainDynamics'}>
-    <InfoCard title={name} label={ru ? 'Как рассчитана динамика набора' : 'How weight gain trends are calculated'} infoID={scope + 'GainInfo'}
+    <InfoCard popup={scope === 'curator'} title={name} label={ru ? 'Как рассчитана динамика набора' : 'How weight gain trends are calculated'} infoID={scope + 'GainInfo'}
       style={{ marginTop: 8 }} help={<>
         <T muted size={12}>{ru
           ? 'Сравниваем типичные значения (медианы) двух последовательных периодов по 14 дней на цели «Набор». При редких замерах можем сравнить два более длинных периода. Для каждого нужны хотя бы два дня с весом и обхватами, чтобы оценить состав.'

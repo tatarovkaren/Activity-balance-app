@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, Pressable, View } from 'react-native';
+import { AppState, Keyboard, Pressable, View } from 'react-native';
 import { todayISO, type ISODate } from '../core/dates';
 import { load, save } from '../data/storage';
 import { useStore } from '../data/store';
@@ -14,7 +14,7 @@ import { useTheme } from './theme';
 import { MessageBubble, MessageComposer } from './MessageComposer';
 import { conversationTimeline } from '../core/messageComposer';
 import { CoachStreamArchive, CoachStreamButton, CoachStreamDemoScope } from './CoachStream';
-import { coachStreamEnabled } from '../data/coachStream';
+import { activeStreamPair, coachStreamEnabled } from '../data/coachStream';
 import { useMessageDrafts } from './useMessageDrafts';
 import { AnchoredDataDialog, measureDialogAnchor } from './AnchoredDataDialog';
 
@@ -24,6 +24,7 @@ const Ctx = createContext<{
   replies: readonly DayComment[];
   inbox?: ReturnType<typeof coachReplyInbox>;
   target?: ISODate;
+  fallbackLinkedAt?: string;
   selectTarget: (date: ISODate) => void;
   clearTarget: () => void;
   markRead: (ids: string[]) => boolean;
@@ -41,6 +42,30 @@ export function CoachReplyScope({ children }: { children: React.ReactNode }) {
   const [seen, setSeen] = useState<Set<string>>();
   const seenRef = useRef<Set<string> | undefined>(undefined);
   const [target, setTarget] = useState<ISODate>();
+  const owner = session.mode === 'cloud' && session.role === 'client' && coachStreamEnabled(false)
+    ? session.userId : undefined;
+  const missingLink = !data.curator;
+  const [checkedLink, setCheckedLink] = useState<{ owner: string; linkedAt?: string }>();
+  // A cached/onboarded diary can already be visible while its latest pull fails
+  // or has not finished. The conversation must not depend on that pull.
+  useEffect(() => {
+    if (!owner || !missingLink) return;
+    let mounted = true, pending = false;
+    const check = async () => {
+      if (pending) return;
+      pending = true;
+      try {
+        const pair = await activeStreamPair(owner, 'client');
+        if (mounted) setCheckedLink({ owner, linkedAt: pair?.linkedAt });
+      } catch { /* A transient failure is not confirmation that coaching ended. */ }
+      finally { pending = false; }
+    };
+    void check();
+    const resume = AppState.addEventListener('change', state => { if (state === 'active') void check(); });
+    const timer = setInterval(() => { if (AppState.currentState === 'active') void check(); }, 60_000);
+    return () => { mounted = false; resume.remove(); clearInterval(timer); };
+  }, [owner, missingLink, target]);
+  const fallbackLinkedAt = checkedLink?.owner === owner ? checkedLink?.linkedAt : undefined;
   const clearTarget = useCallback(() => setTarget(undefined), []);
   const today = todayISO();
   const demo = useMemo(() => demoCoachComments(today, lang === 'ru'), [today, lang]);
@@ -70,7 +95,7 @@ export function CoachReplyScope({ children }: { children: React.ReactNode }) {
     void save(key, [...next]);
     return true;
   }, [key]);
-  return <Ctx.Provider value={{ replies, inbox, target, selectTarget: setTarget, clearTarget, markRead, canReply, demoMode: session.mode === 'demo', drafts, setDraft, draftUnavailable }}>
+  return <Ctx.Provider value={{ replies, inbox, target, fallbackLinkedAt, selectTarget: setTarget, clearTarget, markRead, canReply, demoMode: session.mode === 'demo', drafts, setDraft, draftUnavailable }}>
     <CoachStreamDemoScope>{children}</CoachStreamDemoScope>
   </Ctx.Provider>;
 }
@@ -89,9 +114,10 @@ export function CoachReplyBanner({compact=false,onReport}: {compact?:boolean; on
   const demo = session.mode === 'demo';
   if ((demo || session.mode === 'cloud') && coachStreamEnabled(demo)) {
     const count = ctx?.inbox?.unread.reduce((total, item) => total + item.count, 0);
-    const key = demo ? 'demo' : data.curator?.code + ':' + data.curator?.linkedAtExact;
+    const linkedAt = data.curator?.linkedAtExact ?? ctx?.fallbackLinkedAt;
+    const key = demo ? 'demo' : linkedAt ?? data.curator?.code;
     const canOpenReport = (date: ISODate) => demo || !!data.days[date];
-    if (!demo && !data.curator) return <CoachStreamArchive role="client" demo={false} onReport={onReport} canOpenReport={canOpenReport} />;
+    if (!demo && !data.curator && !ctx?.fallbackLinkedAt) return <CoachStreamArchive role="client" demo={false} onReport={onReport} canOpenReport={canOpenReport} />;
     return <View style={compact ? { flexBasis: 0, flexGrow: 1, minWidth: 0 } : undefined}>
       <CoachStreamButton key={key} role="client" name={data.curator?.name} demo={demo} compact={compact}
         notice={ctx?.target} onNotice={ctx?.clearTarget} count={count} onRead={ctx?.markRead} onReport={onReport}
