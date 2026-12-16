@@ -1,3 +1,4 @@
+import { buttonColors } from './palette';
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Platform, Pressable, TextInput, Vibration, View, useWindowDimensions, type GestureResponderEvent, type ViewStyle } from 'react-native';
 import { COMMENT_REPLY_MAX } from '../core/coachConversation';
@@ -153,7 +154,7 @@ export function MessageComposer({ text, onText, onSend, placeholder, sendLabel, 
         accessibilityLabel={emoji ? C.emojiNames[index] : value} disabled={busy}
         onPress={() => { insert(value); setPicker(false); }}
         style={{ minWidth: 42, minHeight: 42, borderRadius: 11, paddingHorizontal: 7,
-          backgroundColor: t.input, alignItems: 'center', justifyContent: 'center' }}>
+          borderWidth: 1, ...buttonColors(t.dark), alignItems: 'center', justifyContent: 'center' }}>
         <T size={emoji ? 19 : 12}>{value}</T>
       </Pressable>)}
     </View>;
@@ -167,7 +168,7 @@ export function MessageComposer({ text, onText, onSend, placeholder, sendLabel, 
       <Pressable accessibilityRole="button" accessibilityLabel={C.emoji} accessibilityState={{ expanded: picker }}
         testID="messageEmojiToggle" onPress={() => setPicker(v => !v)} disabled={busy}
         style={{ minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12,
-          backgroundColor: picker ? t.violet + '28' : t.input, borderWidth: 1, borderColor: t.line }}>
+          ...buttonColors(t.dark, picker), borderWidth: 1 }}>
         <T size={18}>🙂</T>
       </Pressable>
       <TextInput ref={input} value={text} multiline editable={!busy} testID={inputID} accessibilityLabel={placeholder}

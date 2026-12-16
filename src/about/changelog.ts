@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.80.0',
+    ru: ['В Light, Advanced и демо у кнопок теперь полупрозрачный сиреневый фон. Выбранные варианты выделены ярче.', 'В «Ответах куратора» проведите влево по комментарию с кнопкой «Ответить», чтобы открыть ответ с цитатой.'],
+    en: ['Buttons now have a translucent lilac background in Light, Advanced and demo mode. Selected options have a stronger tint.', 'In Coach replies, swipe left on a comment with a Reply button to quote it.'],
+  },
+  {
     v: '0.79.0',
     ru: ['В переписке проведите влево по сообщению с кнопкой «Ответить», чтобы открыть ответ с цитатой. На поддерживаемых устройствах свайп сопровождается короткой вибрацией.', 'В Advanced на вкладке «День» кнопка i у «Питание · КБЖУ» открывает всплывающее пояснение, не сдвигая экран.'],
     en: ['In Messages, swipe left on a message with a Reply button to open a quoted reply. On supported devices, a short vibration confirms the swipe.', 'In Advanced mode on Day, the i button next to Nutrition · Macros opens a pop-up without shifting the page.'],

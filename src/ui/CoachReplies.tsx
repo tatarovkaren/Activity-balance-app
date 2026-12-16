@@ -9,7 +9,7 @@ import { DEMO_REPLY_KEY, demoCoachComments, type ClientCommentReply } from '../c
 import { useAppBackAction } from './AppBack';
 import { useI18n } from '../i18n';
 import { Btn, Note, Row, T } from './kit';
-import { coachSwitchColors } from './palette';
+import { diaryCoachActionStyle } from './diaryCoachAction';
 import { useTheme } from './theme';
 import { MessageBubble, MessageComposer } from './MessageComposer';
 import { conversationTimeline } from '../core/messageComposer';
@@ -132,7 +132,6 @@ function LegacyCoachReplyBanner({compact=false}: {compact?:boolean}) {
   const ctx = useContext(Ctx);
   const { f, tx } = useI18n();
   const copy = tx.day.replyInbox;
-  const t = useTheme();
   const [opened, setOpened] = useState<OpenReplies>();
   const banner = useRef<React.ElementRef<typeof View>>(null);
   const launching = useRef(false);
@@ -160,9 +159,12 @@ function LegacyCoachReplyBanner({compact=false}: {compact?:boolean}) {
   const header = count === 1 ? copy.single(f.dmy(groups[0].date)) : copy.title;
 
   return <>
-    {dates.length > 0 ? <View ref={banner} collapsable={false} style={{ borderWidth: 1, borderRadius: compact ? 12 : 15, ...(compact ? {flexBasis:0,flexGrow:1,minWidth:0,marginTop:4} : {marginBottom:12}), ...coachSwitchColors(t.dark) }}>
-      <Pressable testID="coachReplyBanner" accessibilityRole="button"
+    {dates.length > 0 ? <View ref={banner} collapsable={false}
+      style={compact ? { flexBasis: 0, flexGrow: 1, minWidth: 0, marginTop: 4 } : { marginBottom: 12 }}>
+      <Btn small testID="coachReplyBanner"
+        title={(compact ? copy.title : header) + (count > 0 ? ' · ' + f.int(count) : '')}
         accessibilityLabel={count > 0 ? header + ', ' + copy.unread(f.int(count)) : header}
+        style={compact ? diaryCoachActionStyle : { minHeight: 44 }}
         onPress={() => {
           if (!dates.length || opened || launching.current || hasNoticeDate) return;
           launching.current = true;
@@ -170,15 +172,7 @@ function LegacyCoachReplyBanner({compact=false}: {compact?:boolean}) {
             launching.current = false;
             setOpened(current => current ?? { dates, date: dates[0], anchor });
           });
-        }}
-        style={{ flex:compact ? 1 : undefined, minHeight:compact ? 36 : 48, flexDirection:'row', alignItems:'center', paddingHorizontal:compact ? 6 : 10, paddingVertical:compact ? 4 : 8, gap:compact ? 4 : 8 }}>
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><T size={compact ? 13 : 17} color={t.text}>💬</T></View>
-        <T bold size={compact ? 12 : 14} style={{ flex: 1, minWidth: 0 }}>{compact ? copy.title : header}</T>
-        {count > 0 ? <View style={{ borderRadius: 16, backgroundColor: t.dark ? '#CAB2E9' : '#604681', minWidth: 23, paddingHorizontal: 6, alignItems: 'center' }}>
-          <T bold size={12} color={t.dark ? '#15101E' : '#FFFFFF'} testID="coachReplyCount">{f.int(count)}</T>
-        </View> : null}
-        {!compact ? <T size={17}>›</T> : null}
-      </Pressable>
+        }} />
     </View> : null}
     {opened ? <CoachReplyDialog opened={opened} measureBanner={measureBanner}
       onPick={date => setOpened({ ...opened, date })} onClose={() => setOpened(undefined)} /> : null}
@@ -309,7 +303,8 @@ function CoachReplyDialog({ opened, measureBanner, onPick, onClose }: {
     </>}>
     {timeline.map(item => item.kind === 'coach'
       ? <MessageBubble key={'coach-' + item.value.id} name={item.value.curatorName} text={item.value.text}
-        time={item.value.createdAt} own={false} textID="coachReplyDialogBody" timeID="coachReplyDialogTime">
+        time={item.value.createdAt} own={false} textID="coachReplyDialogBody" timeID="coachReplyDialogTime"
+        onSwipeReply={canReply && !busy ? () => pickParent(item.value.id, true) : undefined}>
         {canReply ? <Btn small kind="link" title={C.reply} testID="clientReplyOpen" disabled={busy}
           onPress={() => pickParent(item.value.id, true)} /> : null}
       </MessageBubble>

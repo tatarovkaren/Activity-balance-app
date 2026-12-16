@@ -1,3 +1,4 @@
+import { buttonColors } from './palette';
 // Календарь для перехода к любому дню дневника. Будущие дни (после today) недоступны,
 // дни с записями помечены точкой. Даты — строки ГГГГ-ММ-ДД по местному времени (без toISOString).
 
@@ -34,8 +35,7 @@ export function CalendarButton({ onPress }: { onPress: () => void }) {
     style={({ pressed }) => ({
       borderWidth: 1,
       borderRadius: 12,
-      borderColor: t.line,
-      backgroundColor: t.input,
+      ...buttonColors(t.dark),
       paddingVertical: 7,
       paddingHorizontal: 11,
       alignItems: 'center',
@@ -116,8 +116,7 @@ function OpenDatePicker({
         height: 36,
         borderRadius: 10,
         borderWidth: 1,
-        borderColor: t.line,
-        backgroundColor: t.input,
+        ...buttonColors(t.dark),
         alignItems: 'center',
         justifyContent: 'center',
         opacity: disabled ? 0.35 : pressed ? 0.7 : 1,

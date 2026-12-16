@@ -1,3 +1,4 @@
+import { buttonColors } from './palette';
 import { motion } from './motion';
 import React, { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextStyle, type ViewStyle } from 'react-native';
@@ -357,12 +358,12 @@ export function Btn({
       style={({ pressed }) => [
         s.btn,
         small && { paddingVertical: 7, paddingHorizontal: 12 },
-        kind === 'solid' ? { backgroundColor: c, borderColor: c } : { borderColor: t.line, backgroundColor: t.input },
+        buttonColors(t.dark),
         { opacity: disabled ? 0.4 : pressed ? 0.75 : 1 },
         style,
       ]}
     >
-      <Text style={{ color: textColor ?? (kind === 'solid' ? t.onAccent : t.text), fontWeight: '600', fontSize: fs(small ? 13 : 15), textAlign: 'center' }}>
+      <Text style={{ color: textColor ?? (color === t.red ? t.red : t.text), fontWeight: '600', fontSize: fs(small ? 13 : 15), textAlign: 'center' }}>
         {title}
       </Text>
     </Pressable>
@@ -398,7 +399,7 @@ export function Seg<V extends string>({
             onPress={() => onChange(o.v)}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
-            style={[s.chip, fit && { flexShrink: 1, maxWidth: '100%' }, { borderColor: on ? c : t.line, backgroundColor: on ? c + '22' : 'transparent' }]}
+            style={[s.chip, fit && { flexShrink: 1, maxWidth: '100%' }, buttonColors(t.dark, on)]}
           >
             <Text style={{ color: on ? c : t.text, fontSize: fs(13), fontWeight: on ? '700' : '400' }}>{o.label}</Text>
           </Pressable>

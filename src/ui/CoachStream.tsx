@@ -1,3 +1,4 @@
+import { diaryCoachActionStyle } from './diaryCoachAction';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Platform, Pressable, View } from 'react-native';
 import { demoCoachComments, DEMO_REPLY_KEY, type ClientCommentReply } from '../core/coachConversation';
@@ -117,7 +118,7 @@ export function CoachStreamButton({ role, peer, name, demo, compact, report, not
   return <View ref={anchor} collapsable={false} style={compact ? { flexBasis: 0, flexGrow: 1, minWidth: 0, marginTop: 4 } : { alignSelf: 'flex-start' }}>
     <Row gap={4} style={{ flexWrap: 'wrap' }}>
       <Btn small title={C.title + (count ? ' · ' + f.int(count) : '')} testID={'coachStreamOpen-' + role}
-        style={compact ? { flex: 1, minHeight: 36 } : { minHeight: 44 }} onPress={() => { void open(); }} />
+        style={compact ? diaryCoachActionStyle : { minHeight: 44 }} onPress={() => { void open(); }} />
       {report && role === 'coach' ? <Btn small title={C.fromReport} testID="coachStreamFromReport"
         style={{ minHeight: 44 }} onPress={() => { void open(report); }} /> : null}
     </Row>

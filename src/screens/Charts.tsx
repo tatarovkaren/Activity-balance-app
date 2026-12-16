@@ -1,3 +1,4 @@
+import { buttonColors } from '../ui/palette';
 import { planningCopy } from '../i18n/planning';
 import { includesCategory } from '../core/reinclude';
 import { ForecastBand } from '../ui/ForecastBand';
@@ -236,8 +237,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
               return <Pressable key={v} accessibilityRole="button" aria-pressed={scale === v}
                 onPress={() => setScale(v)} accessibilityLabel={C.scale[v]} testID={'dayTrendPeriod-' + v}
                 style={{height:28,paddingHorizontal:tightPeriods ? 3 : 5,flexShrink:1,minWidth:0,justifyContent:'center',alignItems:'center',
-                  backgroundColor:scale === v ? t.amber+'30' : t.input, borderRadius:6,
-                  borderWidth:1,borderColor:scale === v ? t.amber : t.line}}>
+                  ...buttonColors(t.dark, scale === v), borderRadius:6, borderWidth:1}}>
                 <T size={tightPeriods ? 10 : 11} numberOfLines={1} bold={scale === v} color={scale === v ? t.amber : t.text}>{short}</T>
               </Pressable>;
             })}

@@ -35,7 +35,7 @@ import { historyLine, planLine, settingErrorText } from '../ui/targets';
 import { Btn, Card, Gap, Note, NumField, Row, Seg, T, TextField, Fields } from '../ui/kit';
 import { useTextScale, useTheme } from '../ui/theme';
 import { curatorLayout, curatorPaneHeight } from '../ui/curator-layout';
-import { coachSwitchColors } from '../ui/palette';
+import { buttonColors } from '../ui/palette';
 import { goalShort, reasonText, qualityLabel, reliabilityDetails } from '../ui/format';
 import { errorText, useI18n, type I18n } from '../i18n';
 import { CalendarIcon, DatePicker } from '../ui/DatePicker';
@@ -363,7 +363,7 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
         </T>
         <Row style={{ marginTop: 8, marginBottom: 12, flexWrap: 'nowrap', alignItems: 'stretch', maxWidth: wide ? 620 : undefined }}>
           <Btn small title={C.myDiary} onPress={onOpenDiary} testID="curatorMyDiary"
-            style={{ minHeight: 44, flex: 1, minWidth: 0, ...coachSwitchColors(t.dark) }} />
+            style={{ minHeight: 44, flex: 1, minWidth: 0, ...buttonColors(t.dark) }} />
           <Btn small title={A.invite} onPress={() => setShowInvite(v => !v)} expanded={showInvite}
             testID="curatorInviteToggle" style={{ minHeight: 44, flex: 1, minWidth: 0 }} />
         </Row>
@@ -439,7 +439,7 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
               testID={'curatorOpenClient-' + c.id} onPress={() => openClient(c.id)}
               style={({ pressed }) => ({
                 minHeight: 48, marginBottom: 8, padding: 10, borderWidth: 1, borderRadius: 12,
-                borderColor: on ? t.amber : t.line, backgroundColor: on ? t.amber + '14' : t.card,
+                ...buttonColors(t.dark, on),
                 opacity: pressed ? .7 : 1,
               })}>
               <T bold size={15}>{c.name}</T>
@@ -650,7 +650,7 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
 
   const dateButton = {
     minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10,
-    borderColor: t.line, borderWidth: 1, backgroundColor: t.input,
+    ...buttonColors(t.dark), borderWidth: 1,
   } as const;
   const header = (
     <>

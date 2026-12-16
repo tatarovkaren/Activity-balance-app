@@ -1,3 +1,4 @@
+import { buttonColors } from '../ui/palette';
 import { useDayReportAction } from '../ui/DayReportAction';
 import { WellbeingScale } from '../ui/WellbeingScale';
 import { UnusualDayField } from '../ui/UnusualDayField';
@@ -154,7 +155,7 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
               <Pressable accessibilityRole="button" accessibilityLabel={section.title + ', ' + section.value}
                 onPress={() => { void open(section.id); }} testID={'chill-' + section.id}
                 style={({pressed}) => ({ flex:1,minHeight:59, padding:8, justifyContent:'center', opacity:pressed ? 0.8 : 1,
-                  borderWidth:1, borderColor:t.line, backgroundColor:t.input, borderRadius:12 })}>
+                  borderWidth:1, ...buttonColors(t.dark), borderRadius:12 })}>
                 <T bold size={13}>{section.title}</T>
                 <T muted={section.value === empty} size={12}>{section.value}</T>
               </Pressable>

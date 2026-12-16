@@ -77,8 +77,9 @@ export function colorblind(p: Palette): Palette {
     : { ...p, green: '#1F6FB8', red: '#C75F00', warn: '#857200', progress: '#6B7A89', cb: true };
 }
 
-/** Shared accent for the two shortcuts between the diary and coach dashboard. */
-export function coachSwitchColors(dark: boolean) {
-  return dark ? { backgroundColor: '#332743', borderColor: '#967BB4' }
-    : { backgroundColor: '#EEE6FA', borderColor: '#9374AF' };
+/** Translucent lilac across diary, dialogs and coach controls. */
+export function buttonColors(dark: boolean, selected = false) {
+  return dark
+    ? { backgroundColor: selected ? '#B082EF66' : '#B082EF38', borderColor: selected ? '#E2CDFF' : '#967BB4' }
+    : { backgroundColor: selected ? '#A071DC55' : '#A071DC26', borderColor: selected ? '#5D348C' : '#9374AF' };
 }
