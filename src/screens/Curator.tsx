@@ -40,7 +40,7 @@ import { goalShort, reasonText, qualityLabel, reliabilityDetails } from '../ui/f
 import { errorText, useI18n, type I18n } from '../i18n';
 import { CalendarIcon, DatePicker } from '../ui/DatePicker';
 import { MotionDisclosure, MotionScreen, motion } from '../ui/motion';
-import { DisclosureTrigger, InfoDisclosure } from '../ui/DayDisclosure';
+import { DisclosureTrigger, PopupInfo } from '../ui/DayDisclosure';
 import { GainDynamics } from '../ui/GainDynamics';
 import { DiaryCharts } from './Charts';
 import { CuratorAdvice } from './Advice';
@@ -681,6 +681,7 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
   );
   const M = tx.messages;
   const conversation = conversationTimeline(comments, childEntries);
+  const lastThreadMessage = conversation.at(-1);
   const quoteReply = (message: string) => {
     const preview = Array.from(message.replace(/\s+/g, ' ').trim()).slice(0, 160).join('');
     const next = editMessage(comment, '↪ ' + preview + '\n', { start: 0, end: 0 });
@@ -753,13 +754,13 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
                 {c.r?.quality ? <T size={12} muted>{C.cols[4]}: {qualityLabel(L, c.r.quality)}</T> : null}
                 <T size={13} bold={planView?.kind === 'report' || (planView?.kind === 'sharedPlan' && planView.plan.kind === 'ok')} testID="curatorProgressPlan">{planSummary}</T>
                 {c.profile.goals?.length ? <T muted size={12}>{C.goalHistory([...c.profile.goals].reverse().slice(0, 6).map(g => historyLine(L, g)).join('; '))}</T> : null}
-                <InfoDisclosure label={A.analysisInfo} testID="curatorAnalysisInfo">
+                {(c.r?.quality || c.r?.E != null || c.r?.exclList.length) ? <PopupInfo label={A.analysisInfo} testID="curatorAnalysisInfo">
                   {c.r?.quality ? <T muted size={12}>{C.cols[4]}: {qualityLabel(L, c.r.quality)}. {reliabilityDetails(L, c.r)}</T> : null}
                   {c.r?.E != null ? <T muted size={12}>{C.cols[3]}: {f.int(c.r.E)} {tx.common.kcal}{c.r.alpha === 0 ? C.formula : ''}</T> : null}
                   {c.r?.exclList.length ? <T muted size={12}>{C.excluded(c.r.exclList.map(x => `${f.dm(x.d)} ${reasonText(L, x.why)}${x.auto ? C.autoMark : ''}`).join(', '))}</T> : null}
-                </InfoDisclosure>
+                </PopupInfo> : null}
                 <GainDynamics anchor={today} profile={c.profile} days={c.days} details scope="curator" />
-                <DiaryCharts sel={today} profile={c.profile} days={c.days} keep={NO_OVERRIDES} advanced compact />
+                <DiaryCharts sel={today} profile={c.profile} days={c.days} keep={NO_OVERRIDES} advanced compact scope="curator" />
               </View>
             ) : null}
           </Card>
@@ -768,7 +769,8 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
       {!stream && roomy && !twoColumns && e ? <Card>{commentsPanel}</Card> : null}
       {!stream && !roomy && threadDialog?.date === d && threadComposer ? (
         <AnchoredDataDialog anchor={threadDialog.anchor} measureAnchor={() => measureDialogAnchor(threadAnchor.current)}
-          testID="curatorConversationDialog" contentKey={d} closing={threadDialog.closing} requestClose={closeThread}
+          testID="curatorConversationDialog" contentKey={d}
+          scrollToEndOn={lastThreadMessage && lastThreadMessage.kind + ':' + lastThreadMessage.value.id} closing={threadDialog.closing} requestClose={closeThread}
           onClosed={() => setThreadDialog(undefined)} dismissOnBackdrop footer={threadComposer}
           header={<>
             <Row gap={8} style={{ alignItems: 'center' }}>

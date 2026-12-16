@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Dimensions, Easing, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Dimensions, Easing, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useAppBackAction } from './AppBack';
 import { useTheme } from './theme';
 import { belowDialogBounds, relativeDialogMotion, validDialogBox, type DialogBox as Box, type DialogMotion as Motion } from './anchoredMotion';
@@ -55,6 +55,7 @@ export function AnchoredDataDialog({
   header?: React.ReactNode;
   footer?: React.ReactNode;
   contentKey?: string;
+  /** With a latest-message key, open at the bottom and only follow while near it. */
   scrollToEndOn?: string;
   dismissOnBackdrop?: boolean;
   dismissContentHint?: string;
@@ -64,13 +65,28 @@ export function AnchoredDataDialog({
   const t = useTheme();
   const card = useRef<ViewRef>(null);
   const scroll = useRef<React.ElementRef<typeof ScrollView>>(null);
-  const scrolled = useRef<string | undefined>(undefined);
-  const scrollToLatest = () => {
-    if (scrollToEndOn && scrolled.current !== scrollToEndOn) {
-      scrolled.current = scrollToEndOn;
-      scroll.current?.scrollToEnd({ animated: false });
-    }
+  const followEnd = useRef(true);
+  const scrollFrame = useRef<number | undefined>(undefined);
+  const scheduleScrollToLatest = useCallback(() => {
+    if (!followEnd.current || scrollFrame.current !== undefined) return;
+    scrollFrame.current = requestAnimationFrame(() => {
+      scrollFrame.current = undefined;
+      if (followEnd.current) scroll.current?.scrollToEnd({ animated: false });
+    });
+  }, []);
+  useLayoutEffect(() => { followEnd.current = true; }, [contentKey]);
+  useLayoutEffect(() => {
+    if (scrollToEndOn !== undefined && !closing) scheduleScrollToLatest();
+    return () => {
+      if (scrollFrame.current !== undefined) cancelAnimationFrame(scrollFrame.current);
+      scrollFrame.current = undefined;
+    };
+  }, [closing, contentKey, scheduleScrollToLatest, scrollToEndOn]);
+  const trackScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
+    followEnd.current = contentSize.height - layoutMeasurement.height - contentOffset.y <= 36;
   };
+  const followMessages = scrollToEndOn !== undefined && !closing;
   const hasFooter = footer != null;
   const [viewport, setViewport] = useState<Box | null>(null);
   useEffect(() => {
@@ -213,7 +229,11 @@ export function AnchoredDataDialog({
             ] : undefined,
           }}>
           {header ? <View style={{ paddingHorizontal: 14, paddingTop: 14, paddingBottom: 8 }}>{header}</View> : null}
-          <ScrollView ref={scroll} onContentSizeChange={scrollToEndOn ? scrollToLatest : undefined} key={contentKey} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, flexShrink: 1 }}
+          <ScrollView ref={scroll} key={contentKey} testID={followMessages ? testID + 'Scroll' : undefined}
+            onContentSizeChange={followMessages ? scheduleScrollToLatest : undefined}
+            onLayout={followMessages ? scheduleScrollToLatest : undefined}
+            onScroll={followMessages ? trackScroll : undefined} scrollEventThrottle={followMessages ? 16 : undefined}
+            keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, flexShrink: 1 }}
             contentContainerStyle={dismissContentHint ? undefined
               : header ? { paddingHorizontal: 14, paddingBottom: 14, gap: 10 } : { padding: 18 }}>
             {dismissContentHint ? <Pressable accessibilityRole="button" accessibilityHint={dismissContentHint}

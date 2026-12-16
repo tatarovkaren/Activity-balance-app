@@ -12,7 +12,7 @@ import { reasonText, workoutDetails, workoutName } from '../ui/format';
 import { Divider, Gap, Note, T, Row } from '../ui/kit';
 import { useTextScale, useTheme } from '../ui/theme';
 import { DiaryReliability } from '../ui/DiaryReliability';
-import { InfoDisclosure } from '../ui/DayDisclosure';
+import { PopupInfo } from '../ui/DayDisclosure';
 
 export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry, days, profile, todayPlan, todayTrend, availableWidth, section = 'all' }: {
   date: ISODate;
@@ -87,7 +87,7 @@ export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry
         <T size={13} muted>{R.intake} <T bold>{display(intake, true)}</T></T>
         <T size={13} muted>{tx.report.spent} <T bold>{display(spent, true)}</T></T>
       </Row>
-      <InfoDisclosure label={A.balanceInfo} testID="curatorBalanceInfo"><T size={13}>{A.balanceMethod}</T></InfoDisclosure>
+      <PopupInfo label={A.balanceInfo} testID="curatorBalanceInfo"><T size={13}>{A.balanceMethod}</T></PopupInfo>
     </View>
   );
   const targetTile = (

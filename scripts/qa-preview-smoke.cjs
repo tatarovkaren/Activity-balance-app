@@ -6,6 +6,19 @@ const http = require('node:http');
 const { chromium } = require('playwright');
 const dist = path.resolve(__dirname, '../dist');
 const mime = {'.html':'text/html','.js':'application/javascript','.json':'application/json','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.ttf':'font/ttf','.woff2':'font/woff2'};
+// Do not click or scroll the newest bubble before checking the initial position.
+async function checkConversationAtEnd(scroll) {
+  await scroll.evaluate(el=>new Promise((resolve,reject)=>{
+    const deadline=performance.now()+3000;
+    const check=()=>{
+      const end=el.scrollHeight-el.clientHeight;
+      if(end>60 && Math.abs(end-el.scrollTop)<=2) resolve();
+      else if(performance.now()>deadline) reject(new Error('Overflowing conversation did not open at the newest message: '+JSON.stringify({end,top:el.scrollTop})));
+      else requestAnimationFrame(check);
+    };
+    check();
+  }));
+}
 async function main() {
   const server = http.createServer((req,res) => {
     const pathname = decodeURIComponent(new URL(req.url,'http://localhost').pathname);
@@ -314,7 +327,7 @@ async function main() {
         await id('wiki').waitFor();
         await id('wikiBack').click();
       } finally { await context.close(); }
-      const coach = await browser.newContext({viewport:{width:lang==='ru'?390:1280,height:820},locale:lang==='ru'?'ru-RU':'en-GB'});
+      const coach = await browser.newContext({viewport:{width:lang==='ru'?390:1280,height:600},locale:lang==='ru'?'ru-RU':'en-GB'});
       try {
         await coach.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
         const p=await coach.newPage(), id=k=>p.getByTestId(k);
@@ -333,7 +346,7 @@ async function main() {
         await id('coachStreamSend').click();
         await id('coachStreamText').filter({hasText:'Demo linked coach'}).waitFor();
         assert.equal(await id('coachStreamReportLink').count(),prior+1);
-        await id('coachStreamInput').fill('Demo plain coach');
+        await id('coachStreamInput').fill('Demo plain coach ' + 'A longer synthetic message to give the conversation real overflow. '.repeat(26));
         await id('coachStreamSend').click();
         await id('coachStreamText').filter({hasText:'Demo plain coach'}).waitFor();
         assert.equal(await id('coachStreamReportLink').count(),prior+1);
@@ -342,6 +355,16 @@ async function main() {
         await id('coachStreamOpen-coach').click();
         await id('coachStreamText').filter({hasText:'Demo linked coach'}).waitFor();
         await id('coachStreamText').filter({hasText:'Demo plain coach'}).waitFor();
+        const streamScroll=id('coachStreamDialog-coachScroll');
+        await checkConversationAtEnd(streamScroll);
+        await streamScroll.evaluate(el=>{ el.scrollTop=0; });
+        // Give the scroll handler a frame before appending a message at the far end.
+        await p.waitForTimeout(100);
+        await id('coachStreamInput').fill('Demo additional coach message');
+        await id('coachStreamSend').click();
+        await id('coachStreamText').filter({hasText:'Demo additional coach message'}).waitFor();
+        await p.waitForTimeout(100);
+        assert((await streamScroll.evaluate(el=>el.scrollTop))<=2,'a new message jumped away from earlier messages');
         await id('coachStreamClose').click();
         await dialog.waitFor({state:'hidden'});
         if (await id('curatorBackToClients').isVisible()) await id('curatorBackToClients').click();
@@ -707,6 +730,30 @@ async function main() {
         const errors=[];
         page.on('pageerror',error=>errors.push(error.message));
         const id=s=>page.getByTestId(s);
+        const checkPopup=async (key, text, dismiss='button')=>{
+          const button=id(key);
+          const dialog=id(key+'Dialog');
+          await button.scrollIntoViewIfNeeded();
+          const scroll=()=>button.evaluate(el=>{
+            const offsets=[];
+            for(let node=el.parentElement;node;node=node.parentElement) {
+              if(node.scrollHeight>node.clientHeight+1) offsets.push(node.scrollTop);
+            }
+            return offsets;
+          });
+          const before=await scroll();
+          await button.click();
+          await dialog.waitFor();
+          await dialog.getByText(text).first().waitFor();
+          assert.deepEqual(await scroll(),before,key+' moved or reflowed the underlying page');
+          if(dismiss==='escape') await page.keyboard.press('Escape');
+          else if(dismiss==='backdrop') await id('anchoredDialogBackdrop').click({position:{x:2,y:2}});
+          else await id(key+'Close').click();
+          await dialog.waitFor({state:'hidden'});
+          assert.deepEqual(await scroll(),before,key+' changed scroll on close');
+          assert.equal(await button.getAttribute('aria-expanded'),'false');
+        };
+
         await page.goto(origin+'/?qaCuratorClients=50');
         await id('startCurator').waitFor();
         for(const consent of ['terms','privacy','consent']) await id('consent-'+consent).click();
@@ -764,6 +811,8 @@ async function main() {
         assert.equal(await id('curatorActiveReportDate').innerText(),reportDate,'resize lost selected report');
         if(viewport.width===1280) {
           await page.setViewportSize({width:390,height:680});
+          await id('curatorDetailPhone').waitFor();
+          await checkPopup('curatorBalanceInfo',lang==='ru'?/съедено минус расчётный расход/:/intake minus estimated expenditure/);
           await id('curatorOpenConversation').click();
           const dialog=id('curatorConversationDialog');
           await dialog.waitFor();
@@ -778,7 +827,16 @@ async function main() {
         await page.setViewportSize(viewport);
         await id('curatorDetailTwoColumns').waitFor();
         assert.equal(await id('curatorCommentInput').inputValue(),'QA local draft','resize lost unsent comment');
-        await id('curatorAnalysisInfo').click();
+        if(viewport.width===1280) {
+          await checkPopup('curatorBalanceInfo',lang==='ru'?/съедено минус расчётный расход/:/intake minus estimated expenditure/);
+          await checkPopup('curatorAnalysisInfo',lang==='ru'?/Расход, надёжность и исключённые дни/:/Expenditure, reliability and excluded days/,'escape');
+          await id('chartsAllToggle').click();
+          for(const metric of ['weight','energy','trajectory','fat','volumes']) {
+            const key='curatorChartHelp-'+metric;
+            if (await id(key).count()) await checkPopup(key,lang==='ru'?/Закрыть/:/Close/,metric==='weight'?'backdrop':'button');
+          }
+          await id('chartsAllToggle').click();
+        }
         // Verify actual scroll containers, not a synthetic DOM-only list.
         const left=id('curatorDashboard'), right=id('curatorDetailScroll');
         const metrics=el=>({top:el.scrollTop,height:el.clientHeight,full:el.scrollHeight});
@@ -799,6 +857,7 @@ async function main() {
           await id('curatorGainDetails').waitFor();
           assert.match(await id('curatorGainDetails').innerText(),lang==='ru'?/Жировая масса:\s*≈/:/Fat mass:\s*≈/);
           await id('curatorGainDetails').locator('svg').first().waitFor();
+          await checkPopup('curatorGainInfo',lang==='ru'?/это не показатель прироста мышц/:/not a measure of muscle gain/);
           await id('curatorDashboard').evaluate(el=>{el.scrollTop=el.scrollHeight;});
         }
         const last=page.locator('[data-testid^="curatorOpenClient-"]').last();
