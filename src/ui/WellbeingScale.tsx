@@ -1,3 +1,4 @@
+import { buttonColors } from './palette';
 import { Pressable } from 'react-native';
 import { Row, T } from './kit';
 import { useTheme } from './theme';
@@ -25,9 +26,9 @@ export function WellbeingScale({ label, value, onChange, testID }: {
               accessibilityLabel={label + ': ' + n}
               accessibilityState={{ selected: on }}
               onPress={() => onChange(on ? undefined : n)}
-              style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: on ? t.violet : t.line, backgroundColor: on ? t.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}
+              style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 1, ...buttonColors(t.dark, on), alignItems: 'center', justifyContent: 'center' }}
             >
-              <T size={13} color={on ? t.onAccent : t.text}>{n}</T>
+              <T size={13} bold={on} color={t.text}>{n}</T>
             </Pressable>
           );
         })}

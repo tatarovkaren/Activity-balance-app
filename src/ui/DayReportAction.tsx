@@ -9,7 +9,6 @@ import { useI18n } from '../i18n';
 import { AnchoredDataDialog, measureDialogAnchor } from './AnchoredDataDialog';
 import { Btn, Note, Row, T } from './kit';
 import { useTheme } from './theme';
-import { DIARY_MODE_FILL } from './palette';
 
 export function useDayReportAction(date: ISODate, plan: DayPlan) {
   const { data, session, setDay, reportState, sync, localSaveFailed } = useStore();
@@ -29,7 +28,7 @@ export function useDayReportAction(date: ISODate, plan: DayPlan) {
   const isRu = lang === 'ru';
   const sent = progress === 'server';
   // Keep the visible label in one line; expose the status to screen readers.
-  const reportLabelColor = sent ? '#B4FFCC' : '#FFDDE3';
+  const reportLabelColor = t.dark ? (sent ? '#B4FFCC' : '#FFDDE3') : (sent ? '#12623B' : '#95213B');
   const sentLabel = sent ? (isRu ? 'Отправлен' : 'Sent') : (isRu ? 'Не отправлен' : 'Not sent');
   const statusText = progress && ({
     local: isRu ? 'Демо-отчёт сохранён на этом устройстве' : 'Demo report saved on this device',
@@ -62,7 +61,7 @@ export function useDayReportAction(date: ISODate, plan: DayPlan) {
   };
   const button = (testID: string) => (
     <View ref={trigger} collapsable={false} style={{ flex: 1, minWidth: 0 }}>
-      <Btn small kind="solid" color={DIARY_MODE_FILL} textColor={reportLabelColor} title={tx.chill.curatorReport}
+      <Btn small textColor={reportLabelColor} title={tx.chill.curatorReport}
         accessibilityLabel={tx.day.report.send + '. ' + sentLabel}
         testID={testID} onPress={() => void open()} style={{ flex: 1, minHeight: 44, paddingHorizontal: 4, paddingVertical: 4 }}
         disabled={!!state?.pending && progress !== 'failed'} />
