@@ -279,14 +279,17 @@ function CoachStreamDialog({ role, peer, name, demo, archive, anchor, initialRep
     {!demo && active === null ? <T muted>{C.unavailable}</T> : null}
     {!readFailed && (demo || active || archiveLoaded) && !timeline.length ? <T muted>{C.noHistory}</T> : null}
     {(timeline.length > limit || more) ? <Btn small title={C.older} onPress={() => setLimit(x => x + 40)} /> : null}
-    {visibleMessages.map(m => <MessageBubble key={m.key} own={m.from === role} text={m.text}
-      time={m.at} timeID="coachStreamTime" textID="coachStreamText">
-      {m.report ? onReport && (!canOpenReport || canOpenReport(m.report)) ? <Btn small kind="link"
-        title={M.reportFor(f.dmy(m.report))} testID="coachStreamReportLink" onPress={() => { dateToOpen.current = m.report; close(); }} />
-        : <T muted size={12}>{M.reportFor(f.dmy(m.report))}</T> : null}
-      {!archive && m.report && m.from !== role && (role === 'client' ? m.legacyComment && (demo ||
-        (coachCommentReplyAvailable() && active && Date.parse(m.at) >= Date.parse(active.linkedAt) && m.report >= active.diaryFrom)) : canOpenReport?.(m.report)) ?
-        <Btn small kind="link" title={M.reply} testID="coachStreamReply" disabled={busy} onPress={() => changeContext(m)} /> : null}
-    </MessageBubble>)}
+    {visibleMessages.map(m => {
+      const canReply = !archive && m.report && m.from !== role && (role === 'client' ? m.legacyComment && (demo ||
+        (coachCommentReplyAvailable() && active && Date.parse(m.at) >= Date.parse(active.linkedAt) && m.report >= active.diaryFrom)) : canOpenReport?.(m.report));
+      const reply = () => { if (!closing && !busy) changeContext(m); };
+      return <MessageBubble key={m.key} own={m.from === role} text={m.text} time={m.at}
+        timeID="coachStreamTime" textID="coachStreamText" onSwipeReply={canReply && !busy ? reply : undefined}>
+        {m.report ? onReport && (!canOpenReport || canOpenReport(m.report)) ? <Btn small kind="link"
+          title={M.reportFor(f.dmy(m.report))} testID="coachStreamReportLink" onPress={() => { dateToOpen.current = m.report; close(); }} />
+          : <T muted size={12}>{M.reportFor(f.dmy(m.report))}</T> : null}
+        {canReply ? <Btn small kind="link" title={M.reply} testID="coachStreamReply" disabled={busy} onPress={reply} /> : null}
+      </MessageBubble>;
+    })}
   </AnchoredDataDialog>;
 }

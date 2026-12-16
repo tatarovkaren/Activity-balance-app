@@ -19,6 +19,20 @@ async function checkConversationAtEnd(scroll) {
     check();
   }));
 }
+// Real Chromium touch input, not a synthetic React event.
+async function dragMessage(context, page, bubble, dx, dy) {
+  await bubble.scrollIntoViewIfNeeded();
+  const rect=await bubble.boundingBox();
+  assert(rect && rect.width>70,'reply target is not wide enough for the gesture');
+  const x=Math.round(rect.x+Math.min(rect.width-12,100)), y=Math.round(rect.y+Math.min(rect.height/2,16));
+  const cdp=await context.newCDPSession(page);
+  try {
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+    for(let i=1;i<=4;i++) await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:Math.round(x+dx*i/4),y:Math.round(y+dy*i/4)}]});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  } finally { await cdp.detach(); }
+}
+
 async function main() {
   const server = http.createServer((req,res) => {
     const pathname = decodeURIComponent(new URL(req.url,'http://localhost').pathname);
@@ -270,7 +284,7 @@ async function main() {
 
     // Shared chat preview, independent of the legacy report-conversation regression checks.
     for (const lang of ['ru','en']) {
-      const context = await browser.newContext({ viewport:{width:390,height:730}, locale:lang==='ru'?'ru-RU':'en-GB',timezoneId:'Europe/Moscow' });
+      const context = await browser.newContext({ viewport:{width:390,height:730}, hasTouch:true, locale:lang==='ru'?'ru-RU':'en-GB',timezoneId:'Europe/Moscow' });
       try {
         await context.route('**/*', r => r.request().url().startsWith(origin+'/') ? r.continue() : r.abort());
         const p=await context.newPage(), id=k=>p.getByTestId(k);
@@ -297,8 +311,21 @@ async function main() {
           await id('coachStreamSend').click();
           await id('coachStreamText').filter({hasText:'Demo plain client '+mode}).waitFor();
           assert.equal(await linked.count(),before,'plain chat fabricated a report link');
-          await id('coachStreamReply').last().click();
+          const target=id('messageSwipeReply').last();
+          const beforeSwipe=await id('coachStreamText').count();
+          await dragMessage(context,p,target,-4,-70);
+          assert.equal(await id('messageQuote').count(),0,'vertical scroll started a reply');
+          if (mode===1) {
+            await id('coachStreamReply').last().click();
+            await id('messageQuote').waitFor();
+            await p.keyboard.press('Escape');
+            await id('messageQuote').waitFor({state:'hidden'});
+            await id('coachStreamDialog-client').waitFor();
+          }
+          await dragMessage(context,p,target,-78,2);
           await id('messageQuote').waitFor();
+          assert.equal(await id('coachStreamText').count(),beforeSwipe,'reply gesture sent a message');
+          assert.equal(await input.inputValue(),'','reply gesture filled the draft unexpectedly');
           await input.fill('Demo report response '+mode);
           await id('coachStreamSend').click();
           await id('coachStreamText').filter({hasText:'Demo report response '+mode}).waitFor();
@@ -311,6 +338,7 @@ async function main() {
           assert.equal(await id('coachStreamText').count(),3,'archived dialogue is incomplete');
           assert.equal(await id('coachStreamInput').count(),0,'archived client can compose');
           assert.equal(await id('coachStreamReply').count(),0,'archived client can reply');
+          assert.equal(await id('messageSwipeReply').count(),0,'archive exposes swipe reply');
           assert(await id('coachStreamReportLink').count() > 0,'client lost a link to their own report date');
           await id('coachStreamClose').click();
           await id('coachStreamDialog-client').waitFor({state:'hidden'});
@@ -327,9 +355,18 @@ async function main() {
         await id('wiki').waitFor();
         await id('wikiBack').click();
       } finally { await context.close(); }
-      const coach = await browser.newContext({viewport:{width:lang==='ru'?390:1280,height:600},locale:lang==='ru'?'ru-RU':'en-GB'});
+      const coach = await browser.newContext({viewport:{width:lang==='ru'?390:1280,height:600},hasTouch:true,timezoneId:'Europe/Moscow',locale:lang==='ru'?'ru-RU':'en-GB'});
       try {
         await coach.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
+        await coach.addInitScript(()=>{
+          // Seed one received client reply to yesterday's demo comment.
+          const day=new Date();
+          day.setDate(day.getDate()-1);
+          const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow'}).format(day);
+          localStorage.setItem('balans_demo_client_comment_replies',JSON.stringify([
+            {id:'qa-swipe-client',commentId:'demo-'+date,text:'QA client reply for gesture',createdAt:date+'T18:00:00Z'},
+          ]));
+        });
         const p=await coach.newPage(), id=k=>p.getByTestId(k);
         await p.goto(origin+'/?messages=stream');
         await id('startCurator').waitFor();
@@ -357,6 +394,13 @@ async function main() {
         await id('coachStreamText').filter({hasText:'Demo plain coach'}).waitFor();
         const streamScroll=id('coachStreamDialog-coachScroll');
         await checkConversationAtEnd(streamScroll);
+        const received=id('messageSwipeReply').filter({hasText:'QA client reply for gesture'});
+        await received.waitFor();
+        const priorMessages=await id('coachStreamText').count();
+        await dragMessage(coach,p,received,-78,2);
+        await id('messageQuote').getByText(/QA client reply for gesture/).waitFor();
+        assert.equal(await id('coachStreamText').count(),priorMessages);
+        await id('messageQuote').getByRole('button').click();
         await streamScroll.evaluate(el=>{ el.scrollTop=0; });
         // Give the scroll handler a frame before appending a message at the far end.
         await p.waitForTimeout(100);

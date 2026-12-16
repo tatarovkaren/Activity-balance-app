@@ -1,22 +1,55 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Platform, Pressable, TextInput, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import { COMMENT_REPLY_MAX } from '../core/coachConversation';
 import { editMessage, MESSAGE_EMOJI } from '../core/messageComposer';
+import { canStartReplySwipe, completesReplySwipe, replySwipeAxis, type SwipeAxis } from '../core/replySwipe';
 import { useI18n } from '../i18n';
 import { Btn, Note, T } from './kit';
 import { MessageSentTime } from './MessageSentTime';
 import { useFs, useTheme } from './theme';
 
-export function MessageBubble({ text, name, time, own, timeID, textID, children }: {
-  text: string; name?: string; time: string; own: boolean; timeID: string; textID?: string; children?: React.ReactNode;
+function ReplySwipeSurface({ children, onReply }: React.PropsWithChildren<{ onReply: () => void }>) {
+  const { width } = useWindowDimensions();
+  const gesture = useRef<{ id: number; x: number; y: number; axis: SwipeAxis } | null>(null);
+  const cancel = () => { gesture.current = null; };
+  const start = ({ nativeEvent }: GestureResponderEvent) => {
+    cancel();
+    const touch = nativeEvent.touches[0];
+    if (nativeEvent.touches.length === 1 && touch && canStartReplySwipe(touch.pageX, width)) {
+      gesture.current = { id: touch.identifier, x: touch.pageX, y: touch.pageY, axis: 'waiting' };
+    }
+  };
+  const move = ({ nativeEvent }: GestureResponderEvent) => {
+    const origin = gesture.current;
+    if (!origin) return;
+    const touch = nativeEvent.touches[0];
+    if (nativeEvent.touches.length !== 1 || !touch || touch.identifier !== origin.id) return cancel();
+    if (origin.axis === 'waiting') origin.axis = replySwipeAxis(origin, { x: touch.pageX, y: touch.pageY });
+  };
+  const end = ({ nativeEvent }: GestureResponderEvent) => {
+    const origin = gesture.current;
+    cancel();
+    const touch = nativeEvent.changedTouches[0];
+    if (!origin || nativeEvent.touches.length || !touch || touch.identifier !== origin.id) return;
+    if (completesReplySwipe(origin, { x: touch.pageX, y: touch.pageY }, origin.axis)) onReply();
+  };
+  return <View testID="messageSwipeReply" onTouchStart={start} onTouchMove={move} onTouchEnd={end} onTouchCancel={cancel}
+    style={Platform.OS === 'web' ? { touchAction: 'pan-y pinch-zoom' } as object : undefined}>
+    {children}
+  </View>;
+}
+
+export function MessageBubble({ text, name, time, own, timeID, textID, onSwipeReply, children }: {
+  text: string; name?: string; time: string; own: boolean; timeID: string; textID?: string; onSwipeReply?: () => void; children?: React.ReactNode;
 }) {
   const t = useTheme();
+  const message = <T size={14} testID={textID}>{text}</T>;
   return <View style={{ minWidth: 0, maxWidth: '96%', alignSelf: own ? 'flex-end' : 'flex-start',
     borderRadius: 14, borderBottomRightRadius: own ? 5 : 14, borderBottomLeftRadius: own ? 14 : 5,
     paddingHorizontal: 11, paddingVertical: 8, gap: 3, backgroundColor: own ? t.violet + '22' : t.card,
     borderWidth: 1, borderColor: own ? t.violet + '52' : t.line }}>
     {name ? <T size={12} bold color={own ? t.violet : t.muted}>{name}</T> : null}
-    <T size={14} testID={textID}>{text}</T>
+    {onSwipeReply ? <ReplySwipeSurface onReply={onSwipeReply}>{message}</ReplySwipeSurface> : message}
     <MessageSentTime createdAt={time} testID={timeID} />
     {children}
   </View>;
