@@ -44,7 +44,7 @@ async function dragMessage(context, page, bubble, dx, dy, belowText=false, inspe
     }
     if(inspectMotion) {
       assert.equal(await shift(),-56,'card did not stop at the reply threshold');
-      assert.equal(await page.evaluate(()=>window.qaReplyBuzz.length),initialBuzz+1,'threshold must request exactly one vibration');
+      assert.deepEqual(await page.evaluate(start=>window.qaReplyBuzz.slice(start),initialBuzz),[30],'threshold must request one 30 ms vibration');
     }
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     if(inspectMotion) {
@@ -272,8 +272,16 @@ async function main() {
           await id('tab-day').click();
         }
         console.info('QA_CHART_HEADER '+lang+': both modes show the date beside the heading and reset the point');
+        await id('dayNutritionInfo').scrollIntoViewIfNeeded();
+        const scroll=id('shellScroll');
+        const beforeHelp=await scroll.evaluate(el=>({top:el.scrollTop,height:el.scrollHeight}));
         await id('dayNutritionInfo').click();
-        await p.getByText(/23:59/).first().waitFor();
+        const nutritionHelp=id('dayNutritionInfoDialog');
+        await nutritionHelp.getByText(/23:59/).waitFor();
+        assert.deepEqual(await scroll.evaluate(el=>({top:el.scrollTop,height:el.scrollHeight})),beforeHelp,'nutrition help reflowed the diary');
+        await id('dayNutritionInfoClose').click();
+        await nutritionHelp.waitFor({state:'hidden'});
+        assert.deepEqual(await scroll.evaluate(el=>({top:el.scrollTop,height:el.scrollHeight})),beforeHelp,'closing nutrition help moved the diary');
         const closed = id('dailyReportCard').getByText(lang === 'ru' ? /Итог подведён/ : /Day scored/);
         assert.equal(await closed.count(),0,'day scored before cutoff');
         const untilCutoff = await p.evaluate(() => new Date('2026-12-12T20:59:00Z').getTime() - Date.now());

@@ -8,10 +8,12 @@ import { Btn, Note, T } from './kit';
 import { MessageSentTime } from './MessageSentTime';
 import { useFs, useTheme } from './theme';
 
+const REPLY_PULSE_MS = 30;
+
 function replySwipeFeedback() {
   try {
-    if (Platform.OS === 'android') Vibration.vibrate(12);
-    else if (Platform.OS === 'web' && typeof navigator.vibrate === 'function') navigator.vibrate(12);
+    if (Platform.OS === 'android') Vibration.vibrate(REPLY_PULSE_MS);
+    else if (Platform.OS === 'web' && typeof navigator.vibrate === 'function') navigator.vibrate(REPLY_PULSE_MS);
   } catch { /* Haptics are optional; never interrupt the reply. */ }
 }
 
