@@ -35,3 +35,13 @@ jobs:
         run: NODE_PATH=/tmp/ab-qa/node_modules node scripts/qa-preview-smoke.cjs
       - name: Coach stream database permissions
         run: NODE_PATH=/tmp/ab-qa/node_modules node scripts/qa-coach-stream-db.cjs
+      - name: Client can open chat even when diary loading fails
+        env:
+          EXPO_NO_DOTENV: '1'
+          EXPO_PUBLIC_SUPABASE_URL: https://ab-qa.supabase.co
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: synthetic
+          EXPO_PUBLIC_COACH_STREAM_ENABLED: '1'
+          NODE_PATH: /tmp/ab-qa/node_modules
+        run: |
+          npm run build:web
+          node scripts/qa-coach-chat-entry.cjs

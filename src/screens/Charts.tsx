@@ -32,7 +32,7 @@ export function ChartsScreen({ sel }: { sel: ISODate }) {
     advanced={adv} compact={adv} chartTab free={plan === 'free'} />;
 }
 
-export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact = false, bodyTrend = false, bodyTrendFooter, weightEmptyHint, free = false, chartTab = false }: {
+export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact = false, bodyTrend = false, bodyTrendFooter, weightEmptyHint, free = false, chartTab = false, scope = 'diary' }: {
   sel: ISODate;
   profile: Profile;
   days: DayMap;
@@ -41,6 +41,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   /** Applies only to the client Advanced tab; curator retains the existing dashboard. */
   compact?: boolean;
   chartTab?: boolean;
+  scope?: 'diary' | 'curator';
   /** Weight and body-fat charts embedded on the Advanced Day screen. */
   bodyTrend?: boolean;
   bodyTrendFooter?: React.ReactNode;
@@ -154,6 +155,8 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       </Pressable> : undefined,
     };
   };
+  const popupHelp = chartTab || scope === 'curator';
+  const infoId = (metric: Metric) => scope === 'curator' ? 'curatorChartHelp-' + metric : 'chartHelp';
   const info = (hasData: boolean, body?: string) => (compact || chartTab) && hasData ? <>
     <T bold size={13}>{B.interactive}</T>
     <T muted size={13}>{B.interactionTip}{chartTab ? ' ' + B.headerResetHint : ''}</T>
@@ -248,7 +251,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       ) : null}
 
       {shown('weight') ? (
-      <InfoCard popup={chartTab} {...panel('weight')} title={C.weightTitle} accent={t.blue} label={B.scrubInfo} infoID="chartHelp" help={<>
+      <InfoCard popup={popupHelp} {...panel('weight')} title={C.weightTitle} accent={t.blue} label={B.scrubInfo} infoID={infoId('weight')} help={<>
         {info(!!series.weights.length, B.weightMethod) ?? <T size={13}>{B.weightMethod}</T>}
         <T size={13}>{planningCopy[lang].forecast.help}</T>
       </>}>
@@ -281,7 +284,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       ) : null}
 
       {shown('energy') ? (
-      <InfoCard popup={chartTab} {...panel('energy')} title={C.kcalTitle} accent={t.amber} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.intake.length)}>
+      <InfoCard popup={popupHelp} {...panel('energy')} title={C.kcalTitle} accent={t.amber} label={B.scrubInfo} infoID={infoId('energy')} help={info(!!series.intake.length)}>
         {series.intake.length ? (
           <Chart {...details('energy')} height={chartTab ? 168 : undefined}
             compact={compact} unit={tx.common.kcal}
@@ -305,7 +308,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       ) : null}
 
       {adv && shown('trajectory') ? (
-      <InfoCard popup={chartTab} {...panel('trajectory')} title={C.deficitTitle} accent={t.green} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.expected.length, C.deficitNote)}>
+      <InfoCard popup={popupHelp} {...panel('trajectory')} title={C.deficitTitle} accent={t.green} label={B.scrubInfo} infoID={infoId('trajectory')} help={info(!!series.expected.length, C.deficitNote)}>
         {series.expected.length ? (
           <>
             <Chart {...details('trajectory')} height={chartTab ? 168 : undefined}
@@ -331,7 +334,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       ) : null}
 
       {shown('fat') ? (
-      <InfoCard popup={chartTab} {...panel('fat')} title={C.fatTitle} accent={t.teal} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.fat.length, C.fatGapHint)}>
+      <InfoCard popup={popupHelp} {...panel('fat')} title={C.fatTitle} accent={t.teal} label={B.scrubInfo} infoID={infoId('fat')} help={info(!!series.fat.length, C.fatGapHint)}>
         {series.fat.length ? (
           <Chart {...details('fat')}
             height={chartTab ? 134 : 140}
@@ -346,7 +349,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       ) : null}
 
       {shown('volumes') ? (
-      <InfoCard popup={chartTab} {...panel('volumes')} title={C.volumesTitle} accent={t.violet} label={B.scrubInfo} infoID="chartHelp" help={info(!!series.volumes.length, C.volumesNote)}>
+      <InfoCard popup={popupHelp} {...panel('volumes')} title={C.volumesTitle} accent={t.violet} label={B.scrubInfo} infoID={infoId('volumes')} help={info(!!series.volumes.length, C.volumesNote)}>
         {series.volumes.length ? (
           <>
             {compact ? (

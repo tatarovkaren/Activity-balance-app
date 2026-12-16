@@ -48,7 +48,35 @@ export function InfoDisclosure({ label, children, testID }: {
   );
 }
 
-/** Places a single accessible help button beside the heading, with wrapped help inside the card. */
+/** Opens the same anchored dialog used for the diary and expenditure help. */
+export function PopupInfo({ label, title = label, children, testID }: {
+  label: string; title?: string; children: React.ReactNode; testID?: string;
+}) {
+  const { lang } = useI18n();
+  const trigger = useRef<ElementRef<typeof View>>(null);
+  const launching = useRef(false);
+  const [dialog, setDialog] = useState<{ anchor: DialogBox | null; closing: boolean }>();
+  const measure = () => measureDialogAnchor(trigger.current);
+  const press = async () => {
+    if (dialog || launching.current) return;
+    launching.current = true;
+    try { setDialog({ anchor: await measure(), closing: false }); }
+    finally { launching.current = false; }
+  };
+  const close = () => setDialog(previous => previous && { ...previous, closing: true });
+  return <>
+    <DisclosureTrigger title="i" label={label} open={!!dialog && !dialog.closing}
+      onPress={() => void press()} triggerRef={trigger} testID={testID} info />
+    {dialog ? <AnchoredDataDialog anchor={dialog.anchor} measureAnchor={measure} closing={dialog.closing}
+      requestClose={close} onClosed={() => setDialog(undefined)} testID={testID && testID + 'Dialog'}
+      header={<T bold size={17}>{title}</T>} dismissOnBackdrop>
+      <View style={{ gap: 6 }}>{children}</View>
+      <Btn title={lang === 'ru' ? 'Закрыть' : 'Close'} small onPress={close} testID={testID && testID + 'Close'} />
+    </AnchoredDataDialog> : null}
+  </>;
+}
+
+/** Places one help button beside the heading, with inline or popup help. */
 export function InfoCard({ help, label, infoID, popup = false, children, ...props }: React.ComponentProps<typeof Card> & {
   help?: React.ReactNode;
   label: string;
@@ -57,21 +85,10 @@ export function InfoCard({ help, label, infoID, popup = false, children, ...prop
 }) {
   const [open, setOpen] = useState(false);
   const t = useTheme();
-  const { lang } = useI18n();
-  const trigger = useRef<ElementRef<typeof View>>(null);
-  const launching = useRef(false);
-  const [dialog, setDialog] = useState<{ anchor: DialogBox | null; closing: boolean }>();
-  const measure = () => measureDialogAnchor(trigger.current);
-  const press = async () => {
-    if (!popup) { setOpen(v => !v); return; }
-    if (dialog || launching.current) return;
-    launching.current = true;
-    try { setDialog({ anchor: await measure(), closing: false }); }
-    finally { launching.current = false; }
-  };
-  const close = () => setDialog(previous => previous && { ...previous, closing: true });
-  return <Card {...props} titleAction={help == null ? undefined : (
-    <DisclosureTrigger title="i" label={label} open={popup ? !!dialog && !dialog.closing : open} onPress={() => void press()} triggerRef={trigger} testID={infoID} info />
+  return <Card {...props} titleAction={help == null ? undefined : popup ? (
+    <PopupInfo label={label} title={props.title} testID={infoID}>{help}</PopupInfo>
+  ) : (
+    <DisclosureTrigger title="i" label={label} open={open} onPress={() => setOpen(v => !v)} testID={infoID} info />
   )}>
     {help != null && !popup ? <MotionDisclosure open={open}>
       <View style={{ borderLeftWidth: 2, borderColor: t.line, paddingLeft: 10, marginBottom: 8, minWidth: 0 }}>
@@ -79,11 +96,5 @@ export function InfoCard({ help, label, infoID, popup = false, children, ...prop
       </View>
     </MotionDisclosure> : null}
     {children}
-    {dialog ? <AnchoredDataDialog anchor={dialog.anchor} measureAnchor={measure} closing={dialog.closing}
-      requestClose={close} onClosed={() => setDialog(undefined)} testID={infoID && infoID + 'Dialog'}
-      header={<T bold size={17}>{props.title}</T>} dismissOnBackdrop>
-      <View style={{ gap: 6 }}>{help}</View>
-      <Btn title={lang === 'ru' ? 'Закрыть' : 'Close'} small onPress={close} testID={infoID && infoID + 'Close'} />
-    </AnchoredDataDialog> : null}
   </Card>;
 }
