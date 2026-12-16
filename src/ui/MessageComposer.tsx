@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, TextInput, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
+import { Platform, Pressable, TextInput, View, useWindowDimensions, type GestureResponderEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { COMMENT_REPLY_MAX } from '../core/coachConversation';
 import { editMessage, MESSAGE_EMOJI } from '../core/messageComposer';
 import { canStartReplySwipe, completesReplySwipe, replySwipeAxis, type SwipeAxis } from '../core/replySwipe';
@@ -8,7 +8,7 @@ import { Btn, Note, T } from './kit';
 import { MessageSentTime } from './MessageSentTime';
 import { useFs, useTheme } from './theme';
 
-function ReplySwipeSurface({ children, onReply }: React.PropsWithChildren<{ onReply: () => void }>) {
+function ReplySwipeSurface({ children, onReply, style }: React.PropsWithChildren<{ onReply: () => void; style: StyleProp<ViewStyle> }>) {
   const { width } = useWindowDimensions();
   const gesture = useRef<{ id: number; x: number; y: number; axis: SwipeAxis } | null>(null);
   const cancel = () => { gesture.current = null; };
@@ -34,7 +34,7 @@ function ReplySwipeSurface({ children, onReply }: React.PropsWithChildren<{ onRe
     if (completesReplySwipe(origin, { x: touch.pageX, y: touch.pageY }, origin.axis)) onReply();
   };
   return <View testID="messageSwipeReply" onTouchStart={start} onTouchMove={move} onTouchEnd={end} onTouchCancel={cancel}
-    style={Platform.OS === 'web' ? { touchAction: 'pan-y pinch-zoom' } as object : undefined}>
+    style={[style, Platform.OS === 'web' ? { touchAction: 'pan-y pinch-zoom' } as object : undefined]}>
     {children}
   </View>;
 }
@@ -43,16 +43,21 @@ export function MessageBubble({ text, name, time, own, timeID, textID, onSwipeRe
   text: string; name?: string; time: string; own: boolean; timeID: string; textID?: string; onSwipeReply?: () => void; children?: React.ReactNode;
 }) {
   const t = useTheme();
-  const message = <T size={14} testID={textID}>{text}</T>;
-  return <View style={{ minWidth: 0, maxWidth: '96%', alignSelf: own ? 'flex-end' : 'flex-start',
+  const style: ViewStyle = {
+    minWidth: 0, maxWidth: '96%', alignSelf: own ? 'flex-end' : 'flex-start',
     borderRadius: 14, borderBottomRightRadius: own ? 5 : 14, borderBottomLeftRadius: own ? 14 : 5,
     paddingHorizontal: 11, paddingVertical: 8, gap: 3, backgroundColor: own ? t.violet + '22' : t.card,
-    borderWidth: 1, borderColor: own ? t.violet + '52' : t.line }}>
+    borderWidth: 1, borderColor: own ? t.violet + '52' : t.line,
+  };
+  const content = <>
     {name ? <T size={12} bold color={own ? t.violet : t.muted}>{name}</T> : null}
-    {onSwipeReply ? <ReplySwipeSurface onReply={onSwipeReply}>{message}</ReplySwipeSurface> : message}
+    <T size={14} testID={textID}>{text}</T>
     <MessageSentTime createdAt={time} testID={timeID} />
     {children}
-  </View>;
+  </>;
+  return onSwipeReply
+    ? <ReplySwipeSurface onReply={onSwipeReply} style={style}>{content}</ReplySwipeSurface>
+    : <View style={style}>{content}</View>;
 }
 
 export function MessageComposer({ text, onText, onSend, placeholder, sendLabel, inputID, sendID, coach, quote,

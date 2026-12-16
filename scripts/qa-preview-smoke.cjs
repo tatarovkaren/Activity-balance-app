@@ -20,11 +20,14 @@ async function checkConversationAtEnd(scroll) {
   }));
 }
 // Real Chromium touch input, not a synthetic React event.
-async function dragMessage(context, page, bubble, dx, dy) {
+async function dragMessage(context, page, bubble, dx, dy, belowText=false) {
   await bubble.scrollIntoViewIfNeeded();
   const rect=await bubble.boundingBox();
   assert(rect && rect.width>70,'reply target is not wide enough for the gesture');
-  const x=Math.round(rect.x+Math.min(rect.width-12,100)), y=Math.round(rect.y+Math.min(rect.height/2,16));
+  const text=belowText ? await bubble.getByTestId('coachStreamText').boundingBox() : null;
+  if (belowText) assert(text && text.y+text.height+4 < rect.y+rect.height,'no area below the message text');
+  const x=Math.round(rect.x+Math.min(rect.width-12,100));
+  const y=Math.round(text ? text.y+text.height+4 : rect.y+Math.min(rect.height/2,16));
   const cdp=await context.newCDPSession(page);
   try {
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
@@ -322,7 +325,7 @@ async function main() {
             await id('messageQuote').waitFor({state:'hidden'});
             await id('coachStreamDialog-client').waitFor();
           }
-          await dragMessage(context,p,target,-78,2);
+          await dragMessage(context,p,target,-78,2,true);
           await id('messageQuote').waitFor();
           assert.equal(await id('coachStreamText').count(),beforeSwipe,'reply gesture sent a message');
           assert.equal(await input.inputValue(),'','reply gesture filled the draft unexpectedly');
@@ -397,7 +400,7 @@ async function main() {
         const received=id('messageSwipeReply').filter({hasText:'QA client reply for gesture'});
         await received.waitFor();
         const priorMessages=await id('coachStreamText').count();
-        await dragMessage(coach,p,received,-78,2);
+        await dragMessage(coach,p,received,-78,2,true);
         await id('messageQuote').getByText(/QA client reply for gesture/).waitFor();
         assert.equal(await id('coachStreamText').count(),priorMessages);
         await id('messageQuote').getByRole('button').click();
