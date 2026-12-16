@@ -7,9 +7,8 @@ import { hasActiveCuratorClients } from '../data/cloud';
 import { SELF_ID, useStore } from '../data/store';
 import { useI18n } from '../i18n';
 import { Btn, Row } from './kit';
-import { useTheme } from './theme';
 import { openWorkspaceFrom } from './motion';
-import { coachSwitchColors } from './palette';
+import { diaryCoachActionStyle } from './diaryCoachAction';
 
 type ShortcutResult = { owner: string; hasClients: boolean; unread?: number | 'unavailable' };
 const ShortcutContext = createContext<ShortcutResult | undefined>(undefined);
@@ -64,8 +63,7 @@ export function DayCuratorShortcutProvider({ enabled, children }: { enabled: boo
 
 export function DayCuratorShortcut({compact=false}: {compact?:boolean}) {
   const { session, data, setRole } = useStore();
-  const { tx } = useI18n();
-  const t = useTheme();
+  const { tx, f } = useI18n();
   const owner = session.mode === 'cloud' && session.role === 'client' ? session.userId : undefined;
   const result = useContext(ShortcutContext);
   const account = data.curatorAccount;
@@ -77,16 +75,15 @@ export function DayCuratorShortcut({compact=false}: {compact?:boolean}) {
   if (!hasClients || session.role !== 'client') return null;
 
   const unread = owner ? result?.unread : 0;
-  const badge = unread === 'unavailable' ? '—' : unread ?? '…';
-  const title = tx.profile.curatorShortcut;
+  const title = tx.profile.curatorShortcut + (typeof unread === 'number' && unread > 0 ? ' · ' + f.int(unread) : '');
   if (compact) return <View style={{flexBasis:0,flexGrow:1,minWidth:0,marginTop:4}}>
-    <Btn small title={`${title} (${badge})`} onPress={() => openWorkspaceFrom('dayCuratorShortcut', () => setRole('curator'))}
-      testID="dayCuratorShortcut" style={{flex:1,minHeight:38,paddingVertical:4,paddingHorizontal:6,...coachSwitchColors(t.dark)}} />
+    <Btn small title={title} onPress={() => openWorkspaceFrom('dayCuratorShortcut', () => setRole('curator'))}
+      testID="dayCuratorShortcut" style={diaryCoachActionStyle} />
   </View>;
   return (
     <Row style={{ marginBottom: 12 }}>
-      <Btn small title={`${title} (${badge})`} onPress={() => openWorkspaceFrom('dayCuratorShortcut', () => setRole('curator'))} testID="dayCuratorShortcut"
-        style={{ minHeight: 44, flexShrink: 1, maxWidth: '100%', ...coachSwitchColors(t.dark) }} />
+      <Btn small title={title} onPress={() => openWorkspaceFrom('dayCuratorShortcut', () => setRole('curator'))} testID="dayCuratorShortcut"
+        style={{ minHeight: 44, flexShrink: 1, maxWidth: '100%' }} />
     </Row>
   );
 }
