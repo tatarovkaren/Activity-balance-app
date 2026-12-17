@@ -40,9 +40,9 @@ export function DiaryDayHeader({mode, date, onPick}: {
   const nav = (delta: number) => <Pressable accessibilityRole="button"
     accessibilityLabel={lang === 'ru' ? delta < 0 ? 'Предыдущий день' : 'Следующий день' : delta < 0 ? 'Previous day' : 'Next day'}
     testID={mode === 'chill' ? delta < 0 ? 'chillPrevDay' : 'chillNextDay' : delta < 0 ? 'prevDay' : 'nextDay'}
-    disabled={delta > 0 && date >= today} onPress={() => onPick(shiftDate(date, delta))}
+    onPress={() => onPick(shiftDate(date, delta))}
     hitSlop={{top: 4, bottom: 4}}
-    style={{minWidth: 30, height: 32, borderWidth: 1, borderRadius: 10, ...buttonColors(t.dark), opacity: delta > 0 && date >= today ? 0.4 : 1, justifyContent:'center', alignItems:'center'}}>
+    style={{minWidth: 30, height: 32, borderWidth: 1, borderRadius: 10, ...buttonColors(t.dark), justifyContent:'center', alignItems:'center'}}>
     <T size={24} style={{lineHeight: 28}}>{delta < 0 ? '‹' : '›'}</T>
   </Pressable>;
   const dateText = <T bold size={tight ? 14 : 18} color={date === today ? t.amber : t.text}
@@ -61,7 +61,7 @@ export function DiaryDayHeader({mode, date, onPick}: {
         onPress={() => onPick(today)} style={({ pressed }) => ({
           minHeight: 34, justifyContent: 'center', alignItems: 'center', flexShrink: 0,
           borderWidth: 1, borderRadius: 10, paddingHorizontal: tight ? 4 : 8,
-          ...(date < today ? buttonColors(t.dark) : { borderColor: 'transparent' }),
+          ...(date !== today ? buttonColors(t.dark) : { borderColor: 'transparent' }),
           opacity: pressed ? 0.75 : 1,
         })}>
         {dateText}
@@ -72,13 +72,20 @@ export function DiaryDayHeader({mode, date, onPick}: {
       {nav(-1)}{nav(1)}
       <View ref={cal} collapsable={false}><CalendarButton onPress={() => { void open(); }} /></View>
     </Row>
+    {date > today ? <View testID="futureDayBanner" style={{marginTop: 6, padding: 8, borderRadius: 8,
+      backgroundColor: buttonColors(t.dark).backgroundColor}}>
+      <T bold size={13}>{lang === 'ru' ? 'Черновик · Дата ещё не наступила' : 'Draft · Future date'}</T>
+      <T size={12}>{lang === 'ru'
+        ? 'Можно заполнять дневник. Отправить отчёт куратору можно с выбранного дня.'
+        : 'You can log entries now and send the report to your coach from the selected day.'}</T>
+    </View> : null}
     <View testID="diaryCoachActions" style={{flexDirection:'row', gap:6, alignItems:'stretch'}}>
       <DayCuratorShortcut compact />
       <CoachReplyBanner compact onReport={onPick} />
     </View>
     {dialog ? <AnchoredDataDialog anchor={dialog.anchor} measureAnchor={measure} closing={dialog.closing}
       requestClose={close} onClosed={() => setDialog(undefined)} testID="diaryCalendarDialog" dismissOnBackdrop>
-      <DatePicker embedded visible value={dialog.date} max={today} marked={d => diaryDayMarked(days[d])}
+      <DatePicker embedded allowFuture visible value={dialog.date} max={today} marked={d => diaryDayMarked(days[d])}
         scores={{profile, days, keep}} onPick={onPick} onClose={close} />
     </AnchoredDataDialog> : null}
   </View>;

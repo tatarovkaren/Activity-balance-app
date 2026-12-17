@@ -617,6 +617,14 @@ async function main() {
           await id('openCalendar').click();
           await id('calCoverageLegend').waitFor();
           await id('calClose').click();
+          if (viewport.id === 'phone') {
+            await id('diaryCalendarDialog').waitFor({state:'hidden'});
+            await id(mode === 0 ? 'chillNextDay' : 'nextDay').click();
+            await id('futureDayBanner').waitFor();
+            assert(await id(mode === 0 ? 'chillSendReport' : 'sendReport').isDisabled());
+            await id('diaryDateButton').click();
+            await id('futureDayBanner').waitFor({state:'hidden'});
+          }
           // The viewport changes on the same page, as when a passport foldable opens/closes.
           // Preserve the selected date and target, without relaunching or resetting the diary.
           if(viewport.id.startsWith('passport-')) {
