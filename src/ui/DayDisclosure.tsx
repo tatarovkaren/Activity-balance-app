@@ -1,3 +1,4 @@
+import { buttonColors } from './palette';
 import React, { useRef, useState, type ElementRef } from 'react';
 import { Pressable, View } from 'react-native';
 import { Btn, Card, T } from './kit';
@@ -6,6 +7,14 @@ import { useI18n } from '../i18n';
 import { AnchoredDataDialog, measureDialogAnchor } from './AnchoredDataDialog';
 import type { DialogBox } from './anchoredMotion';
 import { useTheme } from './theme';
+
+export function InfoBadge() {
+  const t = useTheme();
+  return <View style={{ width: 28, height: 23, borderRadius: 6, borderWidth: 1,
+    ...buttonColors(t.dark), alignItems: 'center', justifyContent: 'center' }}>
+    <T bold size={13}>i</T>
+  </View>;
+}
 
 /** Accessible row toggle: its content stays adjacent instead of moving focus to a modal. */
 export function DisclosureTrigger({ title, label, open, onPress, testID, info = false, triggerRef }: {
@@ -26,9 +35,7 @@ export function DisclosureTrigger({ title, label, open, onPress, testID, info = 
         paddingHorizontal: info ? 0 : 8, justifyContent: 'center', alignItems: info ? 'center' : 'flex-start',
         opacity: pressed ? 0.7 : 1,
       })}>
-      <T bold size={info ? 13 : 14} color={t.amber} style={info ? {
-        borderWidth: 1, borderColor: t.line, borderRadius: 12, minWidth: 24, textAlign: 'center',
-      } : undefined}>{info ? 'i' : (open ? '▾ ' : '▸ ') + title}</T>
+      {info ? <InfoBadge /> : <T bold size={14} color={t.amber}>{(open ? '▾ ' : '▸ ') + title}</T>}
     </Pressable>
   );
 }

@@ -1,3 +1,4 @@
+import { goalText, goalShort } from '../ui/format';
 import { buttonColors } from '../ui/palette';
 import { planningCopy } from '../i18n/planning';
 import { includesCategory } from '../core/reinclude';
@@ -17,7 +18,7 @@ import { Chart } from '../ui/Chart';
 import { useI18n } from '../i18n';
 import { useAdvanced } from '../ui/mode';
 import { MotionDisclosure } from '../ui/motion';
-import { DisclosureTrigger, InfoCard } from '../ui/DayDisclosure';
+import { DisclosureTrigger, InfoCard, PopupInfo } from '../ui/DayDisclosure';
 
 type Scale = 'week' | 'month' | '3m' | 'all' | 'custom';
 
@@ -33,7 +34,7 @@ export function ChartsScreen({ sel }: { sel: ISODate }) {
     advanced={adv} compact={adv} chartTab free={plan === 'free'} />;
 }
 
-export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact = false, bodyTrend = false, bodyTrendFooter, weightEmptyHint, free = false, chartTab = false, scope = 'diary' }: {
+export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact = false, bodyTrend = false, weightEmptyHint, free = false, chartTab = false, scope = 'diary' }: {
   sel: ISODate;
   profile: Profile;
   days: DayMap;
@@ -45,12 +46,12 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   scope?: 'diary' | 'curator';
   /** Weight and body-fat charts embedded on the Advanced Day screen. */
   bodyTrend?: boolean;
-  bodyTrendFooter?: React.ReactNode;
   weightEmptyHint?: string;
   free?: boolean;
 }) {
   const t = useTheme();
-  const { tx, f, lang } = useI18n();
+  const L = useI18n();
+  const { tx, f, lang } = L;
   const C = tx.charts;
   const B = C.compact;
   const [scale, setScale] = useState<Scale>('month');
@@ -163,7 +164,10 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
     <T muted size={13}>{B.interactionTip}{chartTab ? ' ' + B.headerResetHint : ''}</T>
     {body ? <T muted size={13}>{body}</T> : null}
   </> : undefined;
-  const forecast = !bodyTrend ? goalForecast(d.adaptive, sel, profile.goalWeightKg, days[sel]?.weight || d.weight) : null;
+  const forecast = goalForecast(d.adaptive, sel, profile.goalWeightKg, days[sel]?.weight || d.weight);
+  const showGoal = bodyTrend && forecast.kind !== 'noGoal';
+  const ru = lang === 'ru';
+  const trendTitle = ru ? 'Изменение веса и процента жира' : 'Weight and body fat changes';
   return (
     <View testID={bodyTrend ? 'dayWeightTrendCharts' : compact ? 'advancedCharts' : undefined}>
       {!bodyTrend ? <T size={22} bold>{C.title}</T> : null}
@@ -193,11 +197,15 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       <Gap h={bodyTrend ? 0 : chartTab ? 7 : 12} />
 
       {bodyTrend ? (
-        <Card style={{marginTop:5}}>
-          <View testID="bodyTrendHeader" style={{flexDirection:'row',alignItems:'flex-start',gap:5,marginBottom:5}}>
-            <T bold size={14} testID="bodyTrendHeading" style={{flex:1,minWidth:0}}>
-              {lang === 'ru' ? 'Изменение веса и процента жира' : 'Weight and body fat changes'}
-            </T>
+        <Card style={{marginTop: 2, paddingVertical: 6}}>
+          <View testID="bodyTrendHeader" style={{flexDirection:'row', alignItems:'center', gap:3}}>
+            <T bold size={14} testID="bodyTrendHeading" style={{flexShrink:1, minWidth:0}}>{trendTitle}</T>
+            <PopupInfo label={B.scrubInfo} title={trendTitle} testID="bodyTrendInfo">
+              {!enoughFat ? <T size={13} testID="dayTrendFatEmpty">{B.needFatTrend}</T> : null}
+              <T size={13}>{B.interactionTip} {B.headerResetHint}</T>
+              {showGoal ? <T size={13}>{goalText(L, forecast)}</T> : null}
+            </PopupInfo>
+            <View style={{flex:1}} />
             <View style={{minWidth:tightPeriods ? 36 : 54, alignItems:'stretch', flexShrink:0, paddingTop:1}}>
               {bodyDate ? <Pressable testID="dayTrendClearPoint" accessibilityRole="button"
                 accessibilityLabel={f.dmy(bodyDate) + ', ' + B.clearCursor}
@@ -226,9 +234,19 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
               ],
             }}
           /> : null}
-          {!enoughFat ? <T muted size={12} testID="dayTrendFatEmpty">{B.needFatTrend}</T> : null}
-          <View style={{flexDirection:'row', flexWrap:'nowrap', alignItems:'center', gap:tightPeriods ? 2 : 4, justifyContent:'flex-end', marginTop:6}}
-            testID="dayTrendPeriods">
+          <View style={{flexDirection:'row', alignItems:'center', gap:4}}>
+            {showGoal ? <View style={{flex:1, minWidth:0}} testID="dayTrendGoal">
+              <T bold size={12}>{ru ? 'Цель' : 'Goal'} {f.num(forecast.goal, 1)} {tx.common.kg}</T>
+              {forecast.kind === 'date' ? <>
+                <T muted size={11}>{ru ? 'Осталось' : 'To go'} {f.num(Math.abs(forecast.left), 2)} {tx.common.kg}</T>
+                <T muted size={11}>{forecast.range
+                  ? '≈ ' + f.dm(forecast.range.from) + ' – ' + f.dm(forecast.range.to)
+                  : '≈ ' + f.dmy(forecast.date)}</T>
+              </> : <T muted size={11}>{forecast.kind === 'noWeight' || forecast.kind === 'tooLong'
+                ? (ru ? 'Прогноза пока нет' : 'No forecast yet') : goalShort(L, forecast)}</T>}
+            </View> : null}
+            <View style={{flex:1, minWidth:0, flexDirection:'row', flexWrap:'wrap', alignItems:'center',
+              gap:3, justifyContent:'flex-end'}} testID="dayTrendPeriods">
             {(['week','month','3m','all','custom'] as Scale[]).map(v => {
               const short = v === 'week' ? (lang === 'ru' ? '7 дн' : '7d')
                 : v === 'month' ? (lang === 'ru' ? '30 дн' : '30d')
@@ -236,17 +254,17 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
                     : v === 'all' ? (lang === 'ru' ? 'Всё' : 'All') : (lang === 'ru' ? 'Даты' : 'Dates');
               return <Pressable key={v} accessibilityRole="button" aria-pressed={scale === v}
                 onPress={() => setScale(v)} accessibilityLabel={C.scale[v]} testID={'dayTrendPeriod-' + v}
-                style={{height:28,paddingHorizontal:tightPeriods ? 3 : 5,flexShrink:1,minWidth:0,justifyContent:'center',alignItems:'center',
+                style={{height:28,paddingHorizontal:tightPeriods ? 3 : 5,justifyContent:'center',alignItems:'center',
                   ...buttonColors(t.dark, scale === v), borderRadius:6, borderWidth:1}}>
                 <T size={tightPeriods ? 10 : 11} numberOfLines={1} bold={scale === v} color={scale === v ? t.amber : t.text}>{short}</T>
               </Pressable>;
             })}
+            </View>
           </View>
           {scale === 'custom' ? <Fields>
             <DateField value={cFrom} onChange={setCFrom} placeholder={C.from(f.dateInputPlaceholder)} />
             <DateField value={cTo} onChange={setCTo} placeholder={C.to(f.dateInputPlaceholder)} />
           </Fields> : null}
-          {bodyTrendFooter}
         </Card>
       ) : null}
 

@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.80.1',
+    ru: ['На графике веса и жира цель и прогноз теперь слева, выбор периода справа. Пояснения открываются по кнопке «i» у заголовка.', 'Кнопки «i» получили единый сиреневый фон. Стрелки выбора дня выровнены по высоте календаря.'],
+    en: ['The weight and body fat chart shows your goal and forecast on the left and periods on the right. Tap the i button by the title for details.', 'Info buttons now share a lilac background. Day arrows match the calendar button height.'],
+  },
+  {
     v: '0.80.0',
     ru: ['В Light, Advanced и демо у кнопок теперь полупрозрачный сиреневый фон. Выбранные варианты выделены ярче.', 'В «Ответах куратора» проведите влево по комментарию с кнопкой «Ответить», чтобы открыть ответ с цитатой.'],
     en: ['Buttons now have a translucent lilac background in Light, Advanced and demo mode. Selected options have a stronger tint.', 'In Coach replies, swipe left on a comment with a Reply button to quote it.'],
