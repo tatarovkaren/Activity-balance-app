@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { brandedChartSvg } from './chartExport';
+import { nearestDate, valuesAt } from './chartsvg';
 import { colorblind, DARK, LIGHT } from './palette';
 
 const heading = { brand: 'Activity Balance', title: 'Вес <тренд>', period: '01.12.2026 – 05.12.2026' };
@@ -50,4 +51,19 @@ it('preserves body fat gap bridges and real dots in exports', () => {
   expect(svg).toContain('stroke-dasharray="4 3" opacity=".7"');
   expect(svg.match(/r="2.2"/g)).toHaveLength(2);
   expect(svg).not.toContain('r="4.5"');
+});
+
+it('exports the thin amber period median without adding a selectable measurement', () => {
+  const start = { d: spec.from, v: 0 };
+  const end = { d: spec.to, v: 9001 };
+  const chart = { ...spec, series: [
+    {label:'Steps', color:LIGHT.blue, dots:true, gapDays:1, points:[start, end]},
+    {label:'Median: 4500.5', color:LIGHT.amber, periodReference:true, points:[{d:spec.from,v:4500.5}], width:1},
+  ], nonnegativeScale: true };
+  const svg = brandedChartSvg(chart, LIGHT, heading);
+  expect(svg).toMatch(new RegExp('<line[^>]+stroke="' + DARK.amber + '" stroke-width="1"'));
+  expect(svg).toContain('Median: 4500.5');
+  expect(valuesAt(chart, spec.from).map(p=>p.v)).toEqual([0]);
+  expect(valuesAt(chart, '2026-12-03')).toEqual([]);
+  expect(nearestDate({ ...chart, width: 320, height: 160, series: chart.series.slice(1) }, 40)).toBeNull();
 });

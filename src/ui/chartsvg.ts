@@ -11,6 +11,8 @@ export interface Series {
   dash?: boolean;
   dots?: boolean;
   width?: number;
+  /** Period reference, not an observation, so it is not selectable by date. */
+  periodReference?: boolean;
   axis?: 'left' | 'right';
   /** Столбики вместо линии. */
   bars?: boolean;
@@ -37,6 +39,10 @@ export interface ChartSpec {
   separateAxes?: boolean;
   yStep?: number;
   zeroLine?: boolean;
+  /** For naturally nonnegative counts, keep the left axis anchored at zero. */
+  nonnegativeScale?: boolean;
+  /** Optional exact decimal precision used by point labels and axes. */
+  valueDigits?: number;
   /** Export only: do not let edge bars overlap axes outside the plotting frame. */
   trimEdgeBars?: boolean;
   legend?: boolean;
@@ -66,7 +72,14 @@ function niceRange(vals: number[], step?: number): [number, number] {
   return [lo - pad, hi + pad];
 }
 
-const fmtY = (v: number, f: ChartSpec['fmt']) => (Math.abs(v) >= 100 ? f.num(v, 0) : f.num(v, 1));
+function nonnegativeCountRange(values: number[]): [number, number] {
+  const minimumStep = Math.max(1, Math.max(0, ...values) / 3);
+  const magnitude = 10 ** Math.floor(Math.log10(minimumStep));
+  const step = ([1, 2, 5, 10].find(n => n * magnitude >= minimumStep) ?? 10) * magnitude;
+  return [0, 3 * step];
+}
+
+const fmtY = (v: number, f: ChartSpec['fmt'], digits?: number) => f.num(v, digits ?? (Math.abs(v) >= 100 ? 0 : 1));
 
 type FrameSpec = Pick<ChartSpec, 'width' | 'height' | 'from' | 'to' | 'series' | 'legend' | 'marks' | 'markColor' | 'markLabel' | 'fontScale' | 'yUnit' | 'yRightUnit'>;
 
@@ -105,8 +118,8 @@ function frame(spec: FrameSpec) {
 }
 
 /** Число для подписи ползунка: крупные — целыми, вес и % — с десятыми, малые изменения — с сотыми. */
-export const fmtValue = (v: number, f: Pick<Fmt, 'num'>) =>
-  f.num(v, Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2);
+export const fmtValue = (v: number, f: Pick<Fmt, 'num'>, digits?: number) =>
+  f.num(v, digits ?? (Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2));
 
 /** Ближайший к точке касания день, в который есть хотя бы одно значение. */
 export function nearestDate(
@@ -116,7 +129,7 @@ export function nearestDate(
   const { x } = frame(spec);
   let best: ISODate | null = null;
   let bestDist = Infinity;
-  for (const s of spec.series)
+  for (const s of spec.series.filter(s => !s.periodReference))
     for (const p of s.points) {
       const dist = Math.abs(x(p.d) - px);
       if (dist < bestDist || (dist === bestDist && best != null && p.d < best)) {
@@ -132,6 +145,7 @@ export function nearestDate(
  * Замеры (точки) и столбики берутся только точно: выдумывать взвешивание нельзя.
  */
 export function seriesAt(s: Series, d: ISODate): number | null {
+  if (s.periodReference) return null;
   const exact = s.points.find((q) => q.d === d);
   if (exact) return exact.v;
   if (s.bars || s.dots || s.bridgeGaps || s.points.length < 2) return null;
@@ -162,7 +176,9 @@ export function chartSvg(spec: ChartSpec, t: Palette): string {
   const leftVals = spec.series.filter((s) => s.axis !== 'right').flatMap((s) => s.points.map((p) => p.v));
   const rightVals = spec.series.filter((s) => s.axis === 'right').flatMap((s) => s.points.map((p) => p.v));
   if (spec.zeroLine) leftVals.push(0);
-  const [lo, hi] = leftVals.length ? niceRange(leftVals, spec.yStep) : [0, 1];
+  const [lo, hi] = spec.nonnegativeScale
+    ? nonnegativeCountRange(leftVals)
+    : leftVals.length ? niceRange(leftVals, spec.yStep) : [0, 1];
   const [rlo, rhi] = rightVals.length ? niceRange(rightVals) : [0, 1];
   const stacked = !!spec.separateAxes && hasRight && leftVals.length > 0;
   const plotBottom = H - pB;
@@ -185,7 +201,7 @@ export function chartSvg(spec: ChartSpec, t: Palette): string {
     const v = lo + (i * (hi - lo)) / ticks;
     const gy = yL(v).toFixed(1);
     g += gridLine(gy);
-    g += `<text x="${pL - 5}" y="${+gy + fz(3)}" fill="${leftColor}" font-size="${fz(9)}" text-anchor="end" ${FONT}>${fmtY(v, spec.fmt)}</text>`;
+    g += `<text x="${pL - 5}" y="${+gy + fz(3)}" fill="${leftColor}" font-size="${fz(9)}" text-anchor="end" ${FONT}>${fmtY(v, spec.fmt, spec.valueDigits)}</text>`;
     if (hasRight) {
       const rv = rlo + (i * (rhi - rlo)) / ticks;
       const ry = stacked ? yR(rv).toFixed(1) : gy;
@@ -208,7 +224,12 @@ export function chartSvg(spec: ChartSpec, t: Palette): string {
       g += `<rect x="${bar.start.toFixed(1)}" y="${H - pB - 4}" width="${bar.width.toFixed(1)}" height="4" fill="${spec.markColor || t.red}" opacity=".75"/>`;
   }
   for (const s of spec.series) {
-    if (!s.points.length) continue;
+    if (!s.periodReference || !s.points.length) continue;
+    const sy = (s.axis === 'right' ? yR : yL)(s.points[0].v).toFixed(1);
+    g += `<line x1="${pL}" y1="${sy}" x2="${W - pR}" y2="${sy}" stroke="${s.color}" stroke-width="${s.width ?? 1}" />`;
+  }
+  for (const s of spec.series) {
+    if (s.periodReference || !s.points.length) continue;
     const y = s.axis === 'right' ? yR : yL;
     const pts = [...s.points].sort((a, b) => (a.d < b.d ? -1 : 1));
     if (s.bars) {
@@ -247,7 +268,7 @@ export function chartSvg(spec: ChartSpec, t: Palette): string {
       if (cy != null) g += `<circle cx="${cx}" cy="${cy.toFixed(1)}" r="4.5" fill="${t.card}" stroke="${s.color}" stroke-width="2.2"/>`;
       if (spec.inlineCursor) {
         const unit = lower ? '%' : spec.yUnit ?? '';
-        const text = v == null ? '—' : fmtValue(v,spec.fmt) + ' ' + unit;
+        const text = v == null ? '—' : fmtValue(v,spec.fmt,spec.valueDigits) + ' ' + unit;
         const size = fz(10);
         const lx = Math.max(pL + size * 1.8, Math.min(W - pR - size * 1.8, Number(cx)));
         const ly = cy == null ? (lower ? H - pB - 2 : pT + 6)

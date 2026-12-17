@@ -9,6 +9,21 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.80.6',
+    ru: ['На вкладке «Графики» кнопки периода и показателей больше не соприкасаются.'],
+    en: ['On Charts, there is now a gap between the period and metric buttons.'],
+  },
+  {
+    v: '0.80.5',
+    ru: ['На «Дне» и в «Графиках» дата выбранной точки теперь выглядит как сиреневая кнопка. Нажатие убирает курсор, не меняя период.'],
+    en: ['On Day and Charts, the selected point date now appears as a lilac button. Tap it to clear the cursor without changing the date range.'],
+  },
+  {
+    v: '0.80.4',
+    ru: ['В Light и Advanced на вкладке «Графики» появился график шагов по дням. Янтарная линия показывает медиану за выбранный период; её видно и в PNG/PDF.', 'На вкладке «День» стрелки выбора даты выровнены с иконкой календаря.'],
+    en: ['In Light and Advanced, Charts now shows daily steps. The amber line shows the median for the selected period and is included in PNG/PDF exports.', 'On Day, the date arrows align with the calendar icon.'],
+  },
+  {
     v: '0.80.3',
     ru: ['В Light и Advanced можно заполнять дневник заранее. Рядом с календарём появится отметка «Черновик». Отправить отчёт куратору можно с выбранного дня.', 'Чтобы вернуться к сегодняшнему дню, нажмите на сиреневую кнопку с датой.'],
     en: ['In Light and Advanced, you can fill in future days. A Draft label appears beside the calendar. You can send the report to your coach once that day arrives.', 'Tap the lilac date button to return to today.'],

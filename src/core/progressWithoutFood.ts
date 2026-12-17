@@ -17,9 +17,9 @@ function median(values: number[]) {
   return sorted.length % 2 ? sorted[i] : (sorted[i - 1] + sorted[i]) / 2;
 }
 
-function measuredChange(points: Point[]) {
+function measuredChange(points: Point[], from: ISODate) {
   const latest = points.at(-1);
-  const first = points[0];
+  const first = points.find(p => p.d >= from);
   return {
     latest,
     change: latest && first && first.d !== latest.d ? { from: first.d, to: latest.d, value: latest.v - first.v } : null,
@@ -29,7 +29,7 @@ function measuredChange(points: Point[]) {
 /** Descriptive only. No expenditure, calorie target, or forecast inferred from these data. */
 export function progressWithoutFood(days: DayMap, keep: KeepMap, profile: Pick<Profile, 'sex' | 'heightCm'>, asOf: ISODate) {
   const from = shiftDate(asOf, -27);
-  const dates = Object.keys(days).filter(d => isISODate(d) && d >= from && d <= asOf).sort();
+  const dates = Object.keys(days).filter(d => isISODate(d) && d <= asOf).sort();
   const weight: Point[] = [], waist: Point[] = [], fat: Point[] = [];
   const rawWeight: Point[] = [];
   for (const d of dates) {
@@ -37,7 +37,7 @@ export function progressWithoutFood(days: DayMap, keep: KeepMap, profile: Pick<P
     if (valid(e.weight)) {
       rawWeight.push({ d, v: e.weight });
       // This existing marker concerns food only; it must not exclude the recorded weight.
-      if (!e.anomaly || e.anomaly === 'incomplete' || includesCategory(keep, d, 'weight', false)) weight.push({ d, v: e.weight });
+      if (d >= from && (!e.anomaly || e.anomaly === 'incomplete' || includesCategory(keep, d, 'weight', false))) weight.push({ d, v: e.weight });
     }
     if (valid(e.waist)) waist.push({ d, v: e.waist });
     const estimated = navyBodyFat(profile.sex, e, profile.heightCm);
@@ -54,5 +54,5 @@ export function progressWithoutFood(days: DayMap, keep: KeepMap, profile: Pick<P
     }));
     if (slopes.length) trend = { kgPerWeek: median(slopes) * 7, from: weight[0].d, to: latest.d, count: weight.length };
   }
-  return { from, asOf, lastWeight: rawWeight.at(-1), trend, waist: measuredChange(waist), estimatedFat: measuredChange(fat) };
+  return { from, asOf, lastWeight: rawWeight.at(-1), trend, waist: measuredChange(waist, from), estimatedFat: measuredChange(fat, from) };
 }

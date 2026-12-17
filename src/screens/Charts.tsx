@@ -1,7 +1,8 @@
-import { tracksFood } from '../core/progressWithoutFood';
+import { progressWithoutFood, tracksFood } from '../core/progressWithoutFood';
 import { goalText, goalShort } from '../ui/format';
 import { buttonColors } from '../ui/palette';
 import { planningCopy } from '../i18n/planning';
+import { medianRecordedSteps, recordedStepPoints } from '../core/step-chart';
 import { includesCategory } from '../core/reinclude';
 import { ForecastBand } from '../ui/ForecastBand';
 import React, { useMemo, useState } from 'react';
@@ -14,7 +15,7 @@ import { normDate } from '../core/importers';
 import { useStore } from '../data/store';
 import { useDerived } from '../data/derived';
 import { Gap, Seg, T, DateField, Fields, Btn, Row, Card } from '../ui/kit';
-import { useTheme } from '../ui/theme';
+import { useFs, useTheme } from '../ui/theme';
 import { Chart } from '../ui/Chart';
 import { useI18n } from '../i18n';
 import { useAdvanced } from '../ui/mode';
@@ -23,10 +24,38 @@ import { DisclosureTrigger, InfoCard, PopupInfo } from '../ui/DayDisclosure';
 
 type Scale = 'week' | 'month' | '3m' | 'all' | 'custom';
 
-const METRICS = ['weight', 'energy', 'trajectory', 'fat', 'volumes'] as const;
+const METRICS = ['weight', 'energy', 'steps', 'trajectory', 'fat', 'volumes'] as const;
 type Metric = typeof METRICS[number];
 
 const VOLUME_KEYS = ['chest', 'waist', 'hips', 'biceps', 'neck'] as const;
+
+// Keep the header slot in place when the cursor is cleared.
+function ChartPointButton({ date, tight, onClear, testID, dateTestID }: {
+  date: ISODate | null;
+  tight: boolean;
+  onClear: () => void;
+  testID: string;
+  dateTestID?: string;
+}) {
+  const t = useTheme();
+  const fs = useFs();
+  const { tx, f } = useI18n();
+  const size = tight ? 11 : 13;
+  const height = Math.max(26, Math.round(fs(size) * 1.4) + 6);
+  return (
+    <View style={{ width: tight ? 52 : 62, minHeight: height, alignItems: 'flex-end', justifyContent: 'center', flexShrink: 0 }}>
+      {date ? <Pressable testID={testID} accessibilityRole="button"
+        accessibilityLabel={f.dmy(date) + ', ' + tx.charts.compact.clearCursor}
+        hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }} onPress={onClear}
+        style={({ pressed }) => ({
+          minHeight: height, minWidth: 44, borderRadius: 8, borderWidth: 1, paddingHorizontal: 5,
+          alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.75 : 1, ...buttonColors(t.dark),
+        })}>
+        <T testID={dateTestID} bold size={size} numberOfLines={1}>{f.dm(date)}</T>
+      </Pressable> : null}
+    </View>
+  );
+}
 
 export function ChartsScreen({ sel }: { sel: ISODate }) {
   const { data, plan } = useStore();
@@ -62,7 +91,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   const tightPeriods = width < 360;
   const [metric, setMetric] = useState<Metric>('weight');
   const foodTracking = scope === 'curator' || tracksFood(profile);
-  const visibleMetrics: readonly Metric[] = foodTracking ? METRICS : METRICS.filter(m => m !== 'energy' && m !== 'trajectory');
+  const visibleMetrics: readonly Metric[] = METRICS.filter(m => (chartTab || m !== 'steps') && (foodTracking || (m !== 'energy' && m !== 'trajectory')));
   const visibleMetric = visibleMetrics.includes(metric) ? metric : 'weight';
   const [allCharts, setAllCharts] = useState(false);
   const [volume, setVolume] = useState<(typeof VOLUME_KEYS)[number] | 'all'>('all');
@@ -122,10 +151,11 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       const v0 = pts[0]?.v;
       return { k, points: pts.length >= 2 ? pts.map((p) => ({ d: p.d, v: p.v - v0 })) : [] };
     }).filter((s) => s.points.length);
-    return { ...body, volumes, intake, total, expected, actual, factE };
-  }, [from, to, days, profile, d, bodyTrend, keep]);
+    const steps = chartTab ? recordedStepPoints(range, days) : [];
+    return { ...body, volumes, intake, total, expected, actual, factE, steps, stepsMedian: medianRecordedSteps(steps) };
+  }, [from, to, days, profile, d, bodyTrend, keep, chartTab]);
 
-  const titleByMetric = { weight: C.weightTitle, energy: C.kcalTitle, trajectory: C.deficitTitle, fat: C.fatTitle, volumes: C.volumesTitle };
+  const titleByMetric = { weight: C.weightTitle, energy: C.kcalTitle, steps: C.stepsMetric, trajectory: C.deficitTitle, fat: C.fatTitle, volumes: C.volumesTitle };
   const enoughWeight = series.weights.length >= 2;
   const enoughFat = series.fat.length >= 2;
   const bodyDate = bodyTrend && bodyCursor?.day === sel && bodyCursor.date >= from && bodyCursor.date <= to
@@ -153,12 +183,8 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
     return {
       compactHeader: true,
       style: { paddingVertical: 9, marginBottom: 8 },
-      right: date ? <Pressable testID={'chartClearPoint-' + m}
-        accessibilityRole="button" accessibilityLabel={f.dmy(date) + ', ' + B.clearCursor}
-        hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }} onPress={() => selectPoint(m, null)}
-        style={({ pressed }) => ({ flexShrink: 0, alignItems: 'flex-end', opacity: pressed ? 0.65 : 1 })}>
-        <T muted size={tightPeriods ? 11 : 13} numberOfLines={1}>{f.dm(date)}</T>
-      </Pressable> : undefined,
+      right: <ChartPointButton date={date} tight={tightPeriods}
+        onClear={() => selectPoint(m, null)} testID={'chartClearPoint-' + m} />,
     };
   };
   const popupHelp = chartTab || scope === 'curator';
@@ -170,6 +196,11 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   </> : undefined;
   const forecast = goalForecast(d.adaptive, sel, foodTracking ? profile.goalWeightKg : undefined, days[sel]?.weight || d.weight);
   const showGoal = bodyTrend && forecast.kind !== 'noGoal';
+  const weightProgress = useMemo(() => bodyTrend && !foodTracking
+    ? progressWithoutFood(days, keep, profile, sel) : null, [bodyTrend, foodTracking, days, keep, profile, sel]);
+  const configuredGoal = profile.goalWeightKg;
+  const weightGoal = !profile.supervisedOnboarding && configuredGoal != null && Number.isFinite(configuredGoal) && configuredGoal > 0
+    ? configuredGoal : null;
   const ru = lang === 'ru';
   const trendTitle = ru ? 'Изменение веса и процента жира' : 'Weight and body fat changes';
   return (
@@ -190,8 +221,10 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
         </Fields>
       ) : null}
       {compact && !bodyTrend ? <>
-        <Seg<Metric> value={allCharts ? undefined : visibleMetric} options={visibleMetrics.map(v => ({ v, label: titleByMetric[v] }))}
-          onChange={value => { setMetric(value); setAllCharts(false); }} fit testID="chartsMetricSelect" />
+        <View style={chartTab ? { marginTop: 6 } : undefined}>
+          <Seg<Metric> value={allCharts ? undefined : visibleMetric} options={visibleMetrics.map(v => ({ v, label: titleByMetric[v] }))}
+            onChange={value => { setMetric(value); setAllCharts(false); }} fit testID="chartsMetricSelect" />
+        </View>
         <Row gap={8} style={{ marginTop: 4 }}>
           <Btn small kind="link" title={allCharts ? B.single : B.showAll} onPress={() => setAllCharts(!allCharts)} testID="chartsAllToggle" />
           <T muted size={12} testID="chartsDateRange">{f.dmy(from)} · {f.dmy(to)}</T>
@@ -208,16 +241,13 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
               {!enoughFat ? <T size={13} testID="dayTrendFatEmpty">{B.needFatTrend}</T> : null}
               <T size={13}>{B.interactionTip} {B.headerResetHint}</T>
               {showGoal ? <T size={13}>{goalText(L, forecast)}</T> : null}
+              {weightProgress ? <T size={13}>{ru
+                ? 'Под графиком показан тренд по замерам за 28 дней. Разница с целью считается от последнего замера. Дату достижения не прогнозируем.'
+                : 'Below the chart, the trend uses 28 days of weigh-ins. The gap to your goal uses your latest weigh-in. No goal date is predicted.'}</T> : null}
             </PopupInfo>
             <View style={{flex:1}} />
-            <View style={{minWidth:tightPeriods ? 36 : 54, alignItems:'stretch', flexShrink:0, paddingTop:1}}>
-              {bodyDate ? <Pressable testID="dayTrendClearPoint" accessibilityRole="button"
-                accessibilityLabel={f.dmy(bodyDate) + ', ' + B.clearCursor}
-                hitSlop={{top:8,bottom:8,left:6,right:4}} onPress={() => setBodyCursor(undefined)}
-                style={({pressed}) => ({alignItems:'flex-end',opacity:pressed ? 0.65 : 1})}>
-                <T testID="dayTrendPointDate" size={tightPeriods ? 11 : 13} muted numberOfLines={1}>{f.dm(bodyDate)}</T>
-              </Pressable> : null}
-            </View>
+            <ChartPointButton date={bodyDate} tight={tightPeriods} onClear={() => setBodyCursor(undefined)}
+              testID="dayTrendClearPoint" dateTestID="dayTrendPointDate" />
           </View>
           {!enoughWeight ? <T muted size={12} testID="dayTrendWeightEmpty">
             {B.needWeightTrend}{weightEmptyHint ? ' ' + weightEmptyHint : ''}
@@ -248,6 +278,12 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
                   : '≈ ' + f.dmy(forecast.date)}</T>
               </> : <T muted size={11}>{forecast.kind === 'noWeight' || forecast.kind === 'tooLong'
                 ? (ru ? 'Прогноза пока нет' : 'No forecast yet') : goalShort(L, forecast)}</T>}
+            </View> : weightProgress ? <View style={{flex:1, minWidth:0}} testID="dayWeightOnlyStats">
+              {weightGoal != null ? <T bold size={12}>{ru ? 'Цель' : 'Goal'} {f.num(weightGoal, 1)} {tx.common.kg}</T> : null}
+              {weightGoal != null && weightProgress.lastWeight ? <T muted size={11}>{ru ? 'Разница с целью' : 'Gap to goal'}: {f.signed(weightProgress.lastWeight.v - weightGoal, 2)} {tx.common.kg}</T> : null}
+              <T muted size={11}>{weightProgress.trend
+                ? (ru ? 'Тренд за 28 дней: ' : '28-day trend: ') + f.signed(weightProgress.trend.kgPerWeek, 2) + (ru ? ' кг/нед.' : ' kg/week')
+                : (ru ? 'Мало свежих замеров для тренда' : 'Not enough recent weigh-ins for a trend')}</T>
             </View> : null}
             <View style={{flex:1, minWidth:0, flexDirection:'row', flexWrap:'wrap', alignItems:'center',
               gap:3, justifyContent:'flex-end'}} testID="dayTrendPeriods">
@@ -275,7 +311,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       {shown('weight') ? (
       <InfoCard popup={popupHelp} {...panel('weight')} title={C.weightTitle} accent={t.blue} label={B.scrubInfo} infoID={infoId('weight')} help={<>
         {info(!!series.weights.length, B.weightMethod) ?? <T size={13}>{B.weightMethod}</T>}
-        <T size={13}>{planningCopy[lang].forecast.help}</T>
+        {foodTracking ? <T size={13}>{planningCopy[lang].forecast.help}</T> : null}
       </>}>
         {series.weights.length ? (
           <>
@@ -327,6 +363,29 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
           <T muted>{C.noKcal}</T>
         )}
       </InfoCard>
+      ) : null}
+
+      {chartTab && shown('steps') ? (
+      <View testID="dailyStepsChart">
+        <InfoCard popup {...panel('steps')} title={C.stepsTitle} accent={t.blue} label={B.scrubInfo}
+          infoID={infoId('steps')} help={info(true, C.stepsNote)}>
+          {series.steps.length ? (
+            <Chart {...details('steps')} height={150} compact={compact}
+              exportName={`${C.files.steps}-${from}-${to}`}
+              spec={{
+                title: C.stepsTitle, from, to, nonnegativeScale: true, valueDigits: 0,
+                series: [
+                  { label: C.stepsMetric, color: t.blue, dots: true, gapDays: 1, points: series.steps },
+                  ...(series.stepsMedian == null ? [] : [{
+                    label: C.stepsMedian + ': ' + f.num(series.stepsMedian, Number.isInteger(series.stepsMedian) ? 0 : 1),
+                    color: t.amber, width: 1, periodReference: true, points: [{ d: from, v: series.stepsMedian }],
+                  }]),
+                ],
+              }}
+            />
+          ) : <T muted>{C.noSteps}</T>}
+        </InfoCard>
+      </View>
       ) : null}
 
       {adv && shown('trajectory') ? (

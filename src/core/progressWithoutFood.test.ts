@@ -36,6 +36,16 @@ describe('progress without food', () => {
     expect(result.lastWeight).toBeUndefined();
     expect(result.waist.change).toBeNull();
   });
+  it('shows old actual measurements without a stale trend or future entries', () => {
+    const asOf = shiftDate(start, 28);
+    const days: DayMap = {[start]: {weight: 80, waist: 93, neck: 38}, [shiftDate(asOf, 1)]: {weight: 70, waist: 85, neck: 38}};
+    const result = progressWithoutFood(days, {}, p, asOf);
+    expect(result.lastWeight).toEqual({ d: start, v: 80 });
+    expect(result.trend).toBeNull();
+    expect(result.waist).toEqual({latest:{d:start,v:93},change:null});
+    expect(result.estimatedFat.latest?.d).toBe(start);
+    expect(result.estimatedFat.change).toBeNull();
+  });
   it('keeps weights marked incomplete for nutrition and respects weight exclusions for trend only', () => {
     const marked: DayMap = {...sample, [end]: {...sample[end], anomaly: 'incomplete'}, [start]: {...sample[start], anomaly: 'trip'}};
     const result = progressWithoutFood(marked, {}, p, end);

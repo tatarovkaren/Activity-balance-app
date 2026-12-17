@@ -107,7 +107,8 @@ export const helpEn = {
       "text": [
         "Choose a metric and date range on Charts. The range stays selected when you switch metrics. Tap a chart to see its values and the selected date beside the title. Tap that date to clear the cursor without changing the date range.",
         "On the Body fat % chart, a dashed line connects points more than 7 days apart without filling in missing values. Choose PNG or PDF to save a branded chart with the Activity Balance logo. Save the PDF from the print menu. On Day, weight and estimated body fat appear as separate lines when there is enough data. The selected weight-chart period and the goal forecast in Expenditure can use different periods and methods. When the forecast provides a date range, a band appears below the weight chart.",
-        "Enter body measurements for the date you took them. Previous measurements shown as hints do not create new entries."
+        "Enter body measurements for the date you took them. Previous measurements shown as hints do not create new entries.",
+        "Open Charts and choose a date range. Choose Steps. Tap the chart to see the step count for a day."
       ]
     },
     {
@@ -291,6 +292,10 @@ export const helpEn = {
     {
       "q": "Is this medical advice?",
       "a": "No. The app tracks entries and calculates estimates. Its numbers do not replace advice from a clinician."
+    },
+    {
+      "q": "How can I see my steps for a week or month?",
+      "a": "Open Charts and choose a date range. Choose Steps. Tap the chart to see the step count for a day. The chart shows steps logged in the diary. Days without an entry are skipped. A logged zero appears as a point at zero. The thin amber line shows the median for the selected period. It includes only days with a logged step count, including zero. It is not a step goal."
     }
   ],
   "moreTitle": "Still need help?",

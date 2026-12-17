@@ -34,6 +34,12 @@ async function run() {
         await id('onbNext').click();
         await id('onboardingGoalChoice').getByRole('button').first().click();
         await id('onbDone').click();
+        await id('tab-profile').click();
+        if (!await id('uiMode').isVisible()) await id('profileSection-appearance').click();
+        await id('uiMode').getByRole('button').nth(1).click();
+        await id('tab-day').click();
+        await id('steps').fill('1234');
+        await id('steps').press('Tab');
         for (const advanced of [false,true]) {
           const weight = id(advanced ? 'weight' : 'chill-weight');
           const nutrition = id(advanced ? 'advancedNutritionMenu' : 'chill-food');
@@ -58,9 +64,16 @@ async function run() {
           assert.equal(await id('diaryQualityInfo').count(),0);
           assert.equal(advanced ? await weight.inputValue() : await weight.textContent(), prev);
           await workout.waitFor();
+          await id('dayWeightOnlyStats').waitFor();
+          assert.equal(await id('dayTrendGoal').count(), 0);
           await id('tab-charts').click();
           await id('chartsMetricSelect').waitFor();
-          assert.equal(await id('chartsMetricSelect').getByRole('button').count(), 3);
+          assert.equal(await id('chartsMetricSelect').getByRole('button').count(), 4);
+          const [period, metric] = await Promise.all([id('chartsPeriodSelect').boundingBox(), id('chartsMetricSelect').boundingBox()]);
+          assert(period && metric && metric.y - (period.y + period.height) >= 5);
+          await id('chartsMetricSelect').getByRole('button', {name:lang === 'ru' ? 'Шаги' : 'Steps',exact:true}).click();
+          const stepChart = id('dailyStepsChart');
+          await stepChart.getByTestId('interactiveChart').getByText(lang === 'ru' ? /Медиана:\s*1234/ : /Median:\s*1234/).waitFor();
           await id('tab-profile').click();
           await ensureProfileSection('trackingMode', 'goals');
           await id('trackingMode').getByRole('button').first().click();

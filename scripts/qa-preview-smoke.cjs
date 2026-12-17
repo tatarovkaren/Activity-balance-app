@@ -227,7 +227,7 @@ async function main() {
     }
 
     for (const lang of ['ru','en']) {
-      const context = await browser.newContext({ locale: lang === 'ru' ? 'ru-RU' : 'en-GB', timezoneId: 'Europe/Moscow' });
+      const context = await browser.newContext({ locale: lang === 'ru' ? 'ru-RU' : 'en-GB', viewport: {width: lang === 'ru' ? 277 : 390, height: 900}, timezoneId: 'Europe/Moscow' });
       try {
         await context.route('**/*', r => r.request().url().startsWith(origin+'/') ? r.continue() : r.abort());
         const p = await context.newPage(), id = k => p.getByTestId(k);
@@ -239,24 +239,71 @@ async function main() {
         await id('onbNext').click();
         await id('onboardingGoalChoice').getByRole('button').first().click();
         await id('onbDone').click();
+        // This demo starts with a weigh-in only. Save an explicit zero in the
+        // real diary form; both chart modes must show it rather than an empty state.
+        await id('tab-profile').click();
+        if (!await id('uiMode').isVisible()) await id('profileSection-appearance').click();
+        await id('uiMode').getByRole('button').nth(1).click();
+        await id('tab-day').click();
+        await id('steps').fill('0');
+        await id('steps').press('Tab');
+        // Add a second real demo weigh-in so the Day chart can show and clear a point.
+        await id('prevDay').click();
+        await id('weight').fill('72');
+        await id('weight').press('Tab');
+        await id('nextDay').click();
         for (const mode of [0,1]) {
           await id('tab-profile').click();
           if (!await id('uiMode').isVisible()) await id('profileSection-appearance').click();
           await id('uiMode').getByRole('button').nth(mode).click();
           await id('tab-day').click();
           await id(mode === 0 ? 'chillDownloadReport' : 'downloadReport').waitFor();
+          const calendar = id('openCalendar').locator('svg');
+          const calendarInk = await calendar.locator('rect').evaluate(r => r.getBoundingClientRect().bottom + .75);
+          for (const arrow of [mode === 0 ? 'chillPrevDay' : 'prevDay', mode === 0 ? 'chillNextDay' : 'nextDay']) {
+            const icon = id(arrow).locator('svg');
+            const inkBottom = await icon.locator('path').evaluate(p => p.getBoundingClientRect().bottom);
+            assert(Math.abs(inkBottom-calendarInk) <= 1, 'day arrow ink bottom differs from calendar');
+            const buttonBox = await id(arrow).boundingBox();
+            assert.equal(buttonBox.height,32);
+          }
           assert.equal(await id('closeDay').count(),0);
           assert.equal(await id('reopenDay').count(),0);
+          const dayBodyPlot = id('dayWeightTrendCharts').getByTestId('interactiveChart');
+          await dayBodyPlot.scrollIntoViewIfNeeded();
+          const dayBodyBox = await dayBodyPlot.boundingBox();
+          const dayHeader = id('bodyTrendHeader');
+          const originalHeaderHeight = await dayHeader.evaluate(el => el.getBoundingClientRect().height);
+          const picker = id('dayTrendClearPoint');
+          assert.equal(await picker.count(), 0);
+          await dayBodyPlot.click({ position: { x: Math.floor(dayBodyBox.width * 0.6), y: 70 } });
+          await picker.waitFor();
+          const bg = node => node.evaluate(el => getComputedStyle(el).backgroundColor);
+          assert.equal(await bg(picker), await bg(id('openCalendar')), 'Day chart date does not match the lilac buttons');
+          assert.equal(await picker.getAttribute('role'), 'button');
+          assert.equal(await dayHeader.evaluate(el => el.getBoundingClientRect().height), originalHeaderHeight, 'Day chart header jumps on date selection');
+          const activePeriod = day => day.locator('[aria-pressed=true]').innerText();
+          const dayRange = await activePeriod(id('dayTrendPeriods'));
+          await picker.click();
+          await picker.waitFor({state:'hidden'});
+          assert.equal(await activePeriod(id('dayTrendPeriods')), dayRange);
           await id('tab-charts').click();
           const plot = id('interactiveChart').first();
           await plot.waitFor();
           const box = await plot.boundingBox();
           assert(box && box.height === 168, 'weight chart is not compact');
           const range = await id('chartsPeriodSelect').innerText();
+          if (mode === 1) {
+            const periods = await id('chartsPeriodSelect').boundingBox();
+            const metrics = await id('chartsMetricSelect').boundingBox();
+            assert(periods && metrics && metrics.y - (periods.y + periods.height) >= 5,
+              'chart period and metric buttons need a visible vertical gap');
+          }
           const dateButton = id('chartClearPoint-weight');
           assert.equal(await dateButton.count(),0,'cursor selected before chart interaction');
           await plot.click({ position: { x: Math.floor(box.width * 0.55), y: 70 } });
           await dateButton.waitFor();
+          assert.equal(await bg(dateButton), await bg(id('chartsPeriodSelect').getByRole('button').first()), 'chart date does not match the lilac buttons');
           const dateBox = await dateButton.boundingBox();
           const chartTitle = await p.getByText(lang === 'ru' ? 'ВЕС И ТРЕНД, КГ' : 'WEIGHT AND TREND, KG', {exact:true}).boundingBox();
           assert(dateBox && chartTitle && dateBox.x >= chartTitle.x + chartTitle.width, 'selected date not to the right of the heading');
@@ -269,9 +316,39 @@ async function main() {
           await dateButton.click();
           await dateButton.waitFor({state:'hidden'});
           assert.equal(await id('chartsPeriodSelect').innerText(),range,'cursor reset changed the period');
+          await id('chartsMetricSelect').getByRole('button', { name: lang === 'ru' ? 'Шаги' : 'Steps', exact: true }).click();
+          const steps = id('dailyStepsChart');
+          const stepPlot = steps.getByTestId('interactiveChart');
+          await stepPlot.scrollIntoViewIfNeeded();
+          const median = lang === 'ru' ? /Медиана: \d/ : /Median: \d/;
+          await stepPlot.getByText(median).waitFor();
+          const stepBox = await stepPlot.boundingBox();
+          assert(stepBox && stepBox.height === 150);
+          await stepPlot.click({ position: { x: Math.floor(stepBox.width - 10), y: 60 } });
+          const stepDate = id('chartClearPoint-steps');
+          await stepDate.waitFor();
+          const value = steps.getByTestId('chartCursorValues').getByText('0', {exact:true});
+          await value.waitFor({timeout:3000});
+          await stepDate.click();
+          await stepDate.waitFor({state:'hidden'});
+          assert.equal(await id('chartsPeriodSelect').innerText(),range);
+          await steps.getByTestId('chartHelp').click();
+          await p.getByText(lang === 'ru' ? /дни без записи пропускаются/i : /days without an entry are skipped/i).waitFor();
+          await id('chartHelpClose').click();
+          await id('chartHelpDialog').waitFor({state:'hidden'});
+          const [png] = await Promise.all([p.waitForEvent('download'), steps.getByTestId('chartExportPng').click()]);
+          assert.match(png.suggestedFilename(), /^(shagi|steps)-.*\.png$/);
+          const [print] = await Promise.all([p.waitForEvent('popup'), steps.getByTestId('chartExportPdf').click()]);
+          try {
+            const sheet = print.locator('body > svg');
+            await sheet.waitFor();
+            assert.match(await sheet.textContent(), lang === 'ru' ? /Шаги по дням/ : /Daily steps/);
+            assert.match(await sheet.textContent(), median);
+            assert.equal(await sheet.locator('svg[aria-hidden="true"]').count(), 1);
+          } finally { await print.close(); }
           await id('tab-day').click();
         }
-        console.info('QA_CHART_HEADER '+lang+': both modes show the date beside the heading and reset the point');
+        console.info('QA_CHART_HEADER '+lang+': both modes show the date, reset the point, and export daily steps');
         await id('dayNutritionInfo').scrollIntoViewIfNeeded();
         const scroll=id('shellScroll');
         const beforeHelp=await scroll.evaluate(el=>({top:el.scrollTop,height:el.scrollHeight}));
