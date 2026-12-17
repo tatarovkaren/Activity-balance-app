@@ -1,6 +1,7 @@
 import { goalText, goalShort } from '../ui/format';
 import { buttonColors } from '../ui/palette';
 import { planningCopy } from '../i18n/planning';
+import { medianRecordedSteps, recordedStepPoints } from '../core/step-chart';
 import { includesCategory } from '../core/reinclude';
 import { ForecastBand } from '../ui/ForecastBand';
 import React, { useMemo, useState } from 'react';
@@ -22,7 +23,7 @@ import { DisclosureTrigger, InfoCard, PopupInfo } from '../ui/DayDisclosure';
 
 type Scale = 'week' | 'month' | '3m' | 'all' | 'custom';
 
-const METRICS = ['weight', 'energy', 'trajectory', 'fat', 'volumes'] as const;
+const METRICS = ['weight', 'energy', 'steps', 'trajectory', 'fat', 'volumes'] as const;
 type Metric = typeof METRICS[number];
 
 const VOLUME_KEYS = ['chest', 'waist', 'hips', 'biceps', 'neck'] as const;
@@ -118,10 +119,11 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       const v0 = pts[0]?.v;
       return { k, points: pts.length >= 2 ? pts.map((p) => ({ d: p.d, v: p.v - v0 })) : [] };
     }).filter((s) => s.points.length);
-    return { ...body, volumes, intake, total, expected, actual, factE };
-  }, [from, to, days, profile, d, bodyTrend, keep]);
+    const steps = chartTab ? recordedStepPoints(range, days) : [];
+    return { ...body, volumes, intake, total, expected, actual, factE, steps, stepsMedian: medianRecordedSteps(steps) };
+  }, [from, to, days, profile, d, bodyTrend, keep, chartTab]);
 
-  const titleByMetric = { weight: C.weightTitle, energy: C.kcalTitle, trajectory: C.deficitTitle, fat: C.fatTitle, volumes: C.volumesTitle };
+  const titleByMetric = { weight: C.weightTitle, energy: C.kcalTitle, steps: C.stepsMetric, trajectory: C.deficitTitle, fat: C.fatTitle, volumes: C.volumesTitle };
   const enoughWeight = series.weights.length >= 2;
   const enoughFat = series.fat.length >= 2;
   const bodyDate = bodyTrend && bodyCursor?.day === sel && bodyCursor.date >= from && bodyCursor.date <= to
@@ -186,7 +188,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
         </Fields>
       ) : null}
       {compact && !bodyTrend ? <>
-        <Seg<Metric> value={allCharts ? undefined : metric} options={METRICS.map(v => ({ v, label: titleByMetric[v] }))}
+        <Seg<Metric> value={allCharts ? undefined : metric} options={METRICS.filter(v => v !== 'steps' || chartTab).map(v => ({ v, label: titleByMetric[v] }))}
           onChange={value => { setMetric(value); setAllCharts(false); }} fit testID="chartsMetricSelect" />
         <Row gap={8} style={{ marginTop: 4 }}>
           <Btn small kind="link" title={allCharts ? B.single : B.showAll} onPress={() => setAllCharts(!allCharts)} testID="chartsAllToggle" />
@@ -323,6 +325,29 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
           <T muted>{C.noKcal}</T>
         )}
       </InfoCard>
+      ) : null}
+
+      {chartTab && shown('steps') ? (
+      <View testID="dailyStepsChart">
+        <InfoCard popup {...panel('steps')} title={C.stepsTitle} accent={t.blue} label={B.scrubInfo}
+          infoID={infoId('steps')} help={info(true, C.stepsNote)}>
+          {series.steps.length ? (
+            <Chart {...details('steps')} height={150} compact={compact}
+              exportName={`${C.files.steps}-${from}-${to}`}
+              spec={{
+                title: C.stepsTitle, from, to, nonnegativeScale: true, valueDigits: 0,
+                series: [
+                  { label: C.stepsMetric, color: t.blue, dots: true, gapDays: 1, points: series.steps },
+                  ...(series.stepsMedian == null ? [] : [{
+                    label: C.stepsMedian + ': ' + f.num(series.stepsMedian, Number.isInteger(series.stepsMedian) ? 0 : 1),
+                    color: t.amber, width: 1, periodReference: true, points: [{ d: from, v: series.stepsMedian }],
+                  }]),
+                ],
+              }}
+            />
+          ) : <T muted>{C.noSteps}</T>}
+        </InfoCard>
+      </View>
       ) : null}
 
       {adv && shown('trajectory') ? (
