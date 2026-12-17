@@ -1,3 +1,5 @@
+import { WeightOnlyProgress } from '../ui/WeightOnlyProgress';
+import { tracksFood } from '../core/progressWithoutFood';
 import { DiaryDayHeader } from '../ui/DiaryDayHeader';
 import { DayStepsField, DayVitalField } from '../ui/DayVitalField';
 import { useDayReportAction } from '../ui/DayReportAction';
@@ -68,6 +70,7 @@ export function DayScreen({
   const kg = f.num;
   const { data, plan: storePlan, session, setDay, clearDay, removeMeal } = useStore();
   const { profile, days, keep } = data;
+  const foodTracking = tracksFood(profile);
   const e = days[sel] || {};
   const d = useDerived(profile, days, keep, sel);
   const plan = useMemo(() => dayPlan(profile, days, keep, sel), [profile, days, keep, sel]);
@@ -158,7 +161,7 @@ export function DayScreen({
 
   const reportImageInput = () => ({
     date: sel, name: profile.name || D.report.clientFallback, profile, e, energy: en, adaptive: d.adaptive,
-    prevWeight: prevW, plan, score, days, colorblind: profile.palette === 'colorblind',
+    prevWeight: prevW, plan, score, days, withoutFood: !foodTracking, colorblind: profile.palette === 'colorblind',
   });
 
   const reportButtons = (
@@ -226,10 +229,10 @@ export function DayScreen({
       </>}
       {!adv ? <CoachReplyBanner onReport={setSel} /> : null}
       {!adv ? <DayCuratorShortcut /> : null}
-      {!adv ? <View ref={topAnchor} collapsable={false} style={{ alignSelf: 'flex-start', marginBottom: 8 }}>
+      {!adv && foodTracking ? <View ref={topAnchor} collapsable={false} style={{ alignSelf: 'flex-start', marginBottom: 8 }}>
         <DayAddFood onPress={() => { void openFoodMenu('top'); }} />
       </View> : null}
-      {foodDialog ? <DayFoodDialog {...foodDialog} date={sel} setDate={setSel} openFood={openFood} openPhoto={openPhoto} openFatSecret={openFatSecret} /> : null}
+      {foodTracking && foodDialog ? <DayFoodDialog {...foodDialog} date={sel} setDate={setSel} openFood={openFood} openPhoto={openPhoto} openFatSecret={openFatSecret} /> : null}
       {!adv ? <DatePicker visible={calOpen} value={sel} max={today} marked={date => diaryDayMarked(days[date])} scores={{ profile, days, keep }} onPick={setSel} onClose={() => setCalOpen(false)} /> : null}
 
       {due ? (
@@ -245,9 +248,9 @@ export function DayScreen({
         </View>
       ) : null}
 
-      <ProposalCards />
-      {adv ? <DiaryProgress date={sel} days={days} entry={e} adaptive={d.adaptive} plan={plan} gainDetails /> : null}
-      {!adv && sel === today ? <AdviceCard /> : null}
+      {foodTracking ? <><ProposalCards />
+      {adv ? <DiaryProgress date={sel} days={days} entry={e} adaptive={d.adaptive} plan={plan} gainDetails /> : null}</> : <WeightOnlyProgress date={sel} />}
+      {foodTracking && !adv && sel === today ? <AdviceCard /> : null}
 
       <View testID="dayVitalCards" onLayout={adv ? (e) => setVitalsWidth(e.nativeEvent.layout.width) : undefined}
         style={{ flexDirection: 'row', gap: adv ? 8 : 12, flexWrap: adv ? 'nowrap' : 'wrap' }}>
@@ -278,7 +281,7 @@ export function DayScreen({
         advanced compact bodyTrend weightEmptyHint={weighHint} free={storePlan === 'free'} /> : null}
 
       {/* КБЖУ */}
-      <View>
+      {foodTracking ? <View>
       <InfoCard popup key={sel} title={D.food.title} accent={t.amber} right={score ? <DayLabel s={score} testID="dayLabel" /> : null}
         label={compact.foodInfo} infoID="dayNutritionInfo" help={adv ? <>
           <T size={13}>{compact.rules}</T>
@@ -361,7 +364,7 @@ export function DayScreen({
           </>
         ) : null}
       </InfoCard>
-      </View>
+      </View> : null}
 
       {/* Тренировка */}
       <Card title={D.workout.title} accent={t.red} right={<WeekCount w={week} />}>
@@ -370,7 +373,7 @@ export function DayScreen({
         <WorkoutFields key={adv ? sel : undefined} compact={adv} entry={e} onChange={(update) => setDay(sel, (day) => workoutSessionPatch(update(workoutSessions(day)), day))} advanced={adv} pace={d.pace} />
       </Card>
 
-      {adv && sel === today ? <AdviceCard /> : null}
+      {foodTracking && adv && sel === today ? <AdviceCard /> : null}
 
       {/* Замеры */}
       <Card title={D.body.title(tx.common.freq[profile.measureFreq])} accent={t.teal}>
@@ -462,7 +465,7 @@ export function DayScreen({
             <T muted size={12}>
               {!e.reportSentAt ? compact.notSent : ''}{closeStatus ? (e.reportSentAt ? '' : ' · ') + compact.closed : ''}
             </T>
-            {kcalShown == null ? <T muted size={12} testID="reportMissingNutrition">{compact.noFood}</T> : null}
+            {foodTracking && kcalShown == null ? <T muted size={12} testID="reportMissingNutrition">{compact.noFood}</T> : null}
             {reportButtons}
             {reportNotice}
           </Card>

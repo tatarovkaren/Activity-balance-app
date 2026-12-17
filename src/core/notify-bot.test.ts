@@ -157,3 +157,15 @@ describe('сборка функции', () => {
     expect(readFileSync('supabase/functions/notify/core.gen.ts', 'utf8')).toBe(buildCore());
   });
 });
+
+describe('without-food tracking summaries', () => {
+  it('preserves weight and activity while omitting food, expenditure and goal forecasts', () => {
+    const to = '2026-12-14';
+    const days: DayMap = { [to]: { weight: 76.2, steps: 8500, kcal: 2100, protein: 120, fat: 65, carbs: 250 } };
+    const s = weekSummary({ trackingMode: 'withoutFood', goalWeightKg: 74 }, days, {}, to);
+    expect(s).toMatchObject({ weight: { avg: 76.2 }, steps: { avg: 8500 }, food: null, fact: null, goal: { kind: 'noGoal' } });
+    expect(weekSummaryText(s, 'en', 'last7')).not.toMatch(/Food|expenditure|forecast/);
+    expect(weekSummaryText(s, 'ru', 'weekly')).not.toMatch(/Питание|Расход|прогноз/);
+    expect(weekSummary({ trackingMode: 'withFood' }, days, {}, to).food?.kcal).toBe(2100);
+  });
+});

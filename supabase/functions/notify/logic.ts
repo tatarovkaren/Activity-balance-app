@@ -41,7 +41,7 @@ function validTz(tz: unknown): tz is string {
 }
 
 /** Настройки из профиля с подстановкой значений по умолчанию (как в приложении). */
-export function normPrefs(raw: unknown, profileLang?: unknown): Prefs {
+export function normPrefs(raw: unknown, profileLang?: unknown, trackingMode?: unknown): Prefs {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>;
   const on = (x: any, d: boolean) => (typeof x?.on === 'boolean' ? x.on : d);
   const time = (x: any, d: string) => (parseTime(x?.time) != null ? String(x.time).trim().padStart(5, '0') : d);
@@ -50,7 +50,7 @@ export function normPrefs(raw: unknown, profileLang?: unknown): Prefs {
   const weighTime = time(r.weigh, '08:00');
   return {
     weigh: { on: on(r.weigh, true), time: weighTime, weekendTime: time({ time: r.weigh?.weekendTime }, weighTime) },
-    diary: { on: on(r.diary, true), time: time(r.diary, '21:00') },
+    diary: { on: trackingMode !== 'withoutFood' && on(r.diary, true), time: time(r.diary, '21:00') },
     comment: { on: on(r.comment, true) },
     report: { on: on(r.report, true) },
     backup: { on: on(r.backup, true) },

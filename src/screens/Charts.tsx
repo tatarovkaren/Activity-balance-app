@@ -1,3 +1,4 @@
+import { tracksFood } from '../core/progressWithoutFood';
 import { goalText, goalShort } from '../ui/format';
 import { buttonColors } from '../ui/palette';
 import { planningCopy } from '../i18n/planning';
@@ -60,6 +61,9 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   const { width } = useWindowDimensions();
   const tightPeriods = width < 360;
   const [metric, setMetric] = useState<Metric>('weight');
+  const foodTracking = scope === 'curator' || tracksFood(profile);
+  const visibleMetrics: readonly Metric[] = foodTracking ? METRICS : METRICS.filter(m => m !== 'energy' && m !== 'trajectory');
+  const visibleMetric = visibleMetrics.includes(metric) ? metric : 'weight';
   const [allCharts, setAllCharts] = useState(false);
   const [volume, setVolume] = useState<(typeof VOLUME_KEYS)[number] | 'all'>('all');
   const [volumeMenu, setVolumeMenu] = useState(false);
@@ -128,7 +132,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
     && ((enoughWeight && series.weights.some(p => p.d === bodyCursor.date))
       || (enoughFat && series.fat.some(p => p.d === bodyCursor.date))) ? bodyCursor.date : null;
   const bothBodySeries = enoughWeight && enoughFat;
-  const shown = (m: Metric) => !bodyTrend && (!compact || allCharts || metric === m);
+  const shown = (m: Metric) => !bodyTrend && visibleMetrics.includes(m) && (!compact || allCharts || visibleMetric === m);
   const volumeSeries = compact && volume !== 'all' && series.volumes.some(v => v.k === volume)
     ? series.volumes.filter(v => v.k === volume) : series.volumes;
   const activeVolume = volumeSeries.length === 1 && volume !== 'all' ? volumeSeries[0].k : 'all';
@@ -164,7 +168,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
     <T muted size={13}>{B.interactionTip}{chartTab ? ' ' + B.headerResetHint : ''}</T>
     {body ? <T muted size={13}>{body}</T> : null}
   </> : undefined;
-  const forecast = goalForecast(d.adaptive, sel, profile.goalWeightKg, days[sel]?.weight || d.weight);
+  const forecast = goalForecast(d.adaptive, sel, foodTracking ? profile.goalWeightKg : undefined, days[sel]?.weight || d.weight);
   const showGoal = bodyTrend && forecast.kind !== 'noGoal';
   const ru = lang === 'ru';
   const trendTitle = ru ? 'Изменение веса и процента жира' : 'Weight and body fat changes';
@@ -186,7 +190,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
         </Fields>
       ) : null}
       {compact && !bodyTrend ? <>
-        <Seg<Metric> value={allCharts ? undefined : metric} options={METRICS.map(v => ({ v, label: titleByMetric[v] }))}
+        <Seg<Metric> value={allCharts ? undefined : visibleMetric} options={visibleMetrics.map(v => ({ v, label: titleByMetric[v] }))}
           onChange={value => { setMetric(value); setAllCharts(false); }} fit testID="chartsMetricSelect" />
         <Row gap={8} style={{ marginTop: 4 }}>
           <Btn small kind="link" title={allCharts ? B.single : B.showAll} onPress={() => setAllCharts(!allCharts)} testID="chartsAllToggle" />

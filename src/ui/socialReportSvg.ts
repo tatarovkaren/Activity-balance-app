@@ -25,7 +25,9 @@ export function socialReportSvg(L: I18n, p: ReportInput) {
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="${t.card}" stroke="${t.cardBorder}"/>`;
   const single = workouts[0];
   const items = [
-    { label: R.food, value: showNumber(kcal, tx.common.kcal), sub: goal ? F.goal(showNumber(goal.kcal, tx.common.kcal)) : '', accent: t.amber },
+    p.withoutFood
+      ? { label: R.wellbeing, value: e.wellbeing != null ? `${e.wellbeing}/10` : '—', sub: '', accent: t.amber }
+      : { label: R.food, value: showNumber(kcal, tx.common.kcal), sub: goal ? F.goal(showNumber(goal.kcal, tx.common.kcal)) : '', accent: t.amber },
     { label: R.steps, value: showNumber(e.steps), sub: p.profile.stepGoal > 0 ? F.goal(showNumber(p.profile.stepGoal)) : '', accent: t.teal },
     { label: R.weight, value: showNumber(e.weight, tx.common.kg, 2),
       sub: e.weight != null && p.prevWeight != null ? R.vsYesterday(f.signed(e.weight - p.prevWeight, 2) + ' ' + tx.common.kg) : '', accent: t.blue },
@@ -48,6 +50,7 @@ export function socialReportSvg(L: I18n, p: ReportInput) {
       g += text(x + 25, y + 83, sub, sub.length > 24 ? 11 : 13, { fill: t.muted });
     }
   }
+  if (!p.withoutFood) {
   g += card(26, 341, 488, 91);
   const macros = [[F.proteins, e.protein], [R.fat, e.fat], [R.carbs, e.carbs]] as const;
   macros.forEach(([label, value], i) => {
@@ -58,5 +61,6 @@ export function socialReportSvg(L: I18n, p: ReportInput) {
   });
   g += text(26, 482, R.wellbeing, 20, { bold: true });
   g += text(26 + (L.lang === 'ru' ? 169 : 124), 482, e.wellbeing != null ? `${e.wellbeing}/10` : '—', 22, { bold: true, fill: t.amber });
+  }
   return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${W}" viewBox="0 0 ${W} ${W}"><rect width="${W}" height="${W}" fill="${t.bg}"/><g font-family="${REPORT_FONT}">${g}</g></svg>`, w: W, h: W };
 }

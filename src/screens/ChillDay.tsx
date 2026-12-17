@@ -1,3 +1,5 @@
+import { WeightOnlyProgress } from '../ui/WeightOnlyProgress';
+import { tracksFood } from '../core/progressWithoutFood';
 import { buttonColors } from '../ui/palette';
 import { useDayReportAction } from '../ui/DayReportAction';
 import { WellbeingScale } from '../ui/WellbeingScale';
@@ -52,6 +54,7 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
   const e = data.days[sel] || {};
   const savedMismatch = kcalMismatch(e);
   const { profile, days, keep } = data;
+  const foodTracking = tracksFood(profile);
   const derived = useDerived(profile, days, keep, sel);
   const plan = useMemo(() => dayPlan(profile, days, keep, sel), [profile, days, keep, sel]);
   const [showMeasures, setShowMeasures] = useState(false);
@@ -82,7 +85,7 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
     date: sel, name: profile.name || tx.day.report.clientFallback, profile, e,
     energy: derived.today, adaptive: derived.adaptive, prevWeight: days[shiftDate(sel, -1)]?.weight,
     plan, score: plan.kind === 'ok' ? scoreDay(e, sel, plan.targets, profile, now) : null,
-    days, colorblind: profile.palette === 'colorblind',
+    days, withoutFood: !foodTracking, colorblind: profile.palette === 'colorblind',
   });
 
   const open = async (section: Section) => {
@@ -139,14 +142,14 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
   return (
     <View testID="chillDay">
       <DiaryDayHeader mode="chill" date={sel} onPick={setSel} />
-      <DiaryProgress date={sel} days={days} entry={e} adaptive={derived.adaptive} plan={plan} />
+      {foodTracking ? <DiaryProgress date={sel} days={days} entry={e} adaptive={derived.adaptive} plan={plan} /> : <WeightOnlyProgress date={sel} />}
       <DiaryCharts sel={sel} profile={profile} days={days} keep={keep} advanced compact bodyTrend free={storePlan === 'free'} />
-      {foodDialog ? <DayFoodDialog {...foodDialog} date={sel} setDate={setSel} openFood={openFood} openPhoto={openPhoto} openFatSecret={openFatSecret} /> : null}
+      {foodTracking && foodDialog ? <DayFoodDialog {...foodDialog} date={sel} setDate={setSel} openFood={openFood} openPhoto={openPhoto} openFatSecret={openFatSecret} /> : null}
       <Gap h={8} />
       <Card title={L.lang === 'ru' ? 'Дневной отчёт' : 'Daily report'}>
         {[sections.slice(0, 2), sections.slice(2)].map((pair, index) => (
           <Row key={index} gap={6} style={{ flexWrap:'nowrap', marginBottom: index === 0 ? 6 : 0, alignItems:'stretch' }}>
-            {pair.map(section => <View key={section.id} collapsable={false} style={{flex:1,minWidth:0}}
+            {pair.filter(section => foodTracking || section.id !== 'food').map(section => <View key={section.id} collapsable={false} style={{flex:1,minWidth:0}}
               ref={node => { if (section.id === 'food') nutritionAnchor(node); else anchors.current[section.id] = node; }}>
               <Pressable accessibilityRole="button" accessibilityLabel={section.title + ', ' + section.value}
                 onPress={() => { void open(section.id); }} testID={'chill-' + section.id}
@@ -164,8 +167,8 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
         <ReportImageAction key={sel} testID="chillDownloadReport" input={reportImageInput} />
       </Row>
       {report.status}
-      {sel === todayISO() ? <AdviceCard /> : null}
-      {savedMismatch ? (
+      {foodTracking && sel === todayISO() ? <AdviceCard /> : null}
+      {foodTracking && savedMismatch ? (
         <Card title={C.mismatchTitle} accent={t.amber}>
           <T color={t.amber} testID="chillKcalMismatch">{tx.day.food.mismatch(f.int(savedMismatch.kcal), f.int(savedMismatch.macro), (savedMismatch.diff > 0 ? '+' : '−') + f.int(Math.abs(savedMismatch.diff)))}</T>
           <Gap h={6} />

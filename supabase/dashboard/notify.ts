@@ -1430,7 +1430,7 @@ function validTz(tz: unknown): tz is string {
 }
 
 /** Настройки из профиля с подстановкой значений по умолчанию (как в приложении). */
-function normPrefs(raw: unknown, profileLang?: unknown): Prefs {
+function normPrefs(raw: unknown, profileLang?: unknown, trackingMode?: unknown): Prefs {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>;
   const on = (x: any, d: boolean) => (typeof x?.on === 'boolean' ? x.on : d);
   const time = (x: any, d: string) => (parseTime(x?.time) != null ? String(x.time).trim().padStart(5, '0') : d);
@@ -1439,7 +1439,7 @@ function normPrefs(raw: unknown, profileLang?: unknown): Prefs {
   const weighTime = time(r.weigh, '08:00');
   return {
     weigh: { on: on(r.weigh, true), time: weighTime, weekendTime: time({ time: r.weigh?.weekendTime }, weighTime) },
-    diary: { on: on(r.diary, true), time: time(r.diary, '21:00') },
+    diary: { on: trackingMode !== 'withoutFood' && on(r.diary, true), time: time(r.diary, '21:00') },
     comment: { on: on(r.comment, true) },
     report: { on: on(r.report, true) },
     backup: { on: on(r.backup, true) },
@@ -1860,6 +1860,7 @@ function wellbeingKeyboard(date: ISODate) {
 interface WeekSummary {
   from: ISODate;
   to: ISODate;
+  withoutFood?: boolean;
   weight: { avg: number; n: number; prevAvg?: number } | null;
   trendKgWeek: number | null;
   food: { kcal: number; p?: number; f?: number; c?: number; n: number } | null;
@@ -1889,14 +1890,16 @@ function weekSummary(profileRaw: Partial<Profile> | null | undefined, days: DayM
     return xs.length ? avg(xs) : undefined;
   };
   const st = pick(week, (e) => e.steps);
-  const r = adaptiveTDEE(to, { profile, days }, keep || {});
-  const goal = goalForecast(r, to, profile.goalWeightKg, days[to]?.weight || weightNear(days, to));
+  const withoutFood = profile.trackingMode === 'withoutFood';
+  const r = withoutFood ? null : adaptiveTDEE(to, { profile, days }, keep || {});
+  const goal = goalForecast(r, to, withoutFood ? undefined : profile.goalWeightKg, days[to]?.weight || weightNear(days, to));
   return {
     from,
     to,
+    ...(withoutFood ? { withoutFood } : {}),
     weight: ws.length ? { avg: avg(ws), n: ws.length, prevAvg: wp.length ? avg(wp) : undefined } : null,
     trendKgWeek: r && r.slope != null ? r.slope * 7 : null,
-    food: kc.length ? { kcal: avg(kc), p: macro('protein'), f: macro('fat'), c: macro('carbs'), n: kc.length } : null,
+    food: !withoutFood && kc.length ? { kcal: avg(kc), p: macro('protein'), f: macro('fat'), c: macro('carbs'), n: kc.length } : null,
     steps: st.length ? { avg: avg(st), n: st.length, goal: profile.stepGoal, goalDays: st.filter((x) => x >= profile.stepGoal).length } : null,
     fact: r && r.E != null ? { kcal: r.E, reliability: r.reliability } : null,
     goal,
@@ -1942,7 +1945,7 @@ function weekSummaryText(s: WeekSummary, lang: Lang, title: 'weekly' | 'last7'):
         ? `🍽 Питание: в среднем ${fmt(s.food.kcal, lang)} ккал${m} (дней с дневником: ${s.food.n} из 7)`
         : `🍽 Food: average ${fmt(s.food.kcal, lang)} kcal${m} (diary days: ${s.food.n} of 7)`,
     );
-  } else L.push(ru ? '🍽 Питание: дневник за неделю пустой' : '🍽 Food: the diary is empty this week');
+  } else if (!s.withoutFood) L.push(ru ? '🍽 Питание: дневник за неделю пустой' : '🍽 Food: the diary is empty this week');
 
   if (s.steps)
     L.push(
@@ -1973,7 +1976,7 @@ function weekSummaryText(s: WeekSummary, lang: Lang, title: 'weekly' | 'last7'):
   else if (g.kind === 'noTrend' || g.kind === 'noWeight')
     L.push(ru ? `🎯 Цель ${kg(g.goal, lang)} кг: для прогноза нужно больше взвешиваний` : `🎯 Goal ${kg(g.goal, lang)} kg: more weigh-ins needed for a forecast`);
 
-  if (s.anomalies)
+  if (!s.withoutFood && s.anomalies)
     L.push(
       ru
         ? `ℹ️ Необычных дней: ${s.anomalies} — они не входят в расчёт тренда и расхода`
@@ -2117,7 +2120,7 @@ async function profiles(ids: string[]): Promise<Map<string, Prefs>> {
   const m = new Map<string, Prefs>();
   if (!ids.length) return m;
   const { data } = await admin.from('profiles').select('id, data').in('id', ids);
-  for (const r of data || []) m.set(r.id, normPrefs(r.data?.notify, r.data?.lang));
+  for (const r of data || []) m.set(r.id, normPrefs(r.data?.notify, r.data?.lang, r.data?.trackingMode));
   for (const id of ids) if (!m.has(id)) m.set(id, normPrefs(null));
   return m;
 }

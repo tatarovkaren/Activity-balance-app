@@ -18,3 +18,8 @@ describe('UX-06: independent diary field coverage', () => {
     expect(diaryCoverage({ weight: -5, steps: NaN })).toMatchObject({ kind: 'none', count: 0 });
   });
 });
+
+it('counts only weight and steps in the without-food calendar', () => {
+  expect(diaryCoverage({ weight: 74, steps: 0, kcal: 2000 }, false)).toMatchObject({ kind: 'core', count: 2, calories: false });
+  expect(diaryCoverage({ kcal: 2000 }, false)).toMatchObject({ kind: 'none', count: 0 });
+});

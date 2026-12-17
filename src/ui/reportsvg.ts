@@ -35,6 +35,7 @@ export interface ReportInput {
   days?: DayMap;
   /** Цвета для дальтоников (Профиль → «Цвета»). */
   colorblind?: boolean;
+  withoutFood?: boolean;
 }
 
 export function toneColor(t: Palette, tone: ScoreTone): string {
@@ -119,8 +120,10 @@ export function reportSvg(L: I18n, p: ReportInput): { svg: string; w: number; h:
   const R = tx.report;
   const S = tx.day.score;
   const t = p.colorblind ? colorblind(DARK) : DARK;
-  const { e, energy, adaptive } = p;
-  const tg = p.plan?.kind === 'ok' ? p.plan.targets : null;
+  const { e } = p;
+  const energy = p.withoutFood ? null : p.energy;
+  const adaptive = p.withoutFood ? null : p.adaptive;
+  const tg = !p.withoutFood && p.plan?.kind === 'ok' ? p.plan.targets : null;
   const sc = tg ? p.score ?? null : null;
   const kc = energy?.intake;
   const card = t.card;
@@ -216,7 +219,7 @@ export function reportSvg(L: I18n, p: ReportInput): { svg: string; w: number; h:
   const unit = (s: string): Span => ({ s, size: 12.5, fill: t.muted });
 
   // ---- питание и шаги ----
-  section(R.foodSec, t.amber);
+  section(p.withoutFood ? (L.lang === 'ru' ? 'Активность' : 'Activity') : R.foodSec, t.amber);
   if (sc && tg) {
     const rows: [Kind, MetricScore, Span[]][] = [
       ['kcal', sc.kcal, [{ s: kc ? f.int(kc) : '—', size: 22, bold: true }, { s: ` / ${f.int(tg.kcal)} ${tx.common.kcal}`, size: 15, fill: t.muted }]],
@@ -287,11 +290,11 @@ export function reportSvg(L: I18n, p: ReportInput): { svg: string; w: number; h:
     ? { label: R.wellbeing, value: [big(String(e.wellbeing)), unit(' /10')], sub: '●'.repeat(e.wellbeing) + '○'.repeat(Math.max(0, 10 - e.wellbeing)) }
     : { label: R.wellbeing, value: [big('—')] };
   const food: Tile[] = [];
-  if (!sc) {
+  if (!sc && !p.withoutFood) {
     food.push({ label: R.kcal, value: [big(kc ? f.int(kc) : '—'), unit(' ' + tx.common.kcal)] });
     food.push(macro(R.protein, e.protein, undefined));
   }
-  food.push(macro(R.fat, e.fat, tg?.fat), macro(R.carbs, e.carbs, tg?.carbs));
+  if (!p.withoutFood) food.push(macro(R.fat, e.fat, tg?.fat), macro(R.carbs, e.carbs, tg?.carbs));
   if (!sc) food.push({ label: R.steps, value: [big(e.steps ? f.int(e.steps) : '—'), unit(' /' + f.int(p.profile.stepGoal))] });
   food.push(workout, wellbeing);
   tiles(food, 4);
@@ -308,7 +311,7 @@ export function reportSvg(L: I18n, p: ReportInput): { svg: string; w: number; h:
   }
 
   // ---- энергия и тело ----
-  section(R.energySec, t.blue);
+  section(p.withoutFood ? (L.lang === 'ru' ? 'Вес и замеры' : 'Weight and measurements') : R.energySec, t.blue);
   const body: Tile[] = [];
   if (energy) {
     const def = energy.total - (kc || 0);

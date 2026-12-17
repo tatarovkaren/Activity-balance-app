@@ -242,6 +242,7 @@ export function wellbeingKeyboard(date: ISODate) {
 export interface WeekSummary {
   from: ISODate;
   to: ISODate;
+  withoutFood?: boolean;
   weight: { avg: number; n: number; prevAvg?: number } | null;
   trendKgWeek: number | null;
   food: { kcal: number; p?: number; f?: number; c?: number; n: number } | null;
@@ -271,14 +272,16 @@ export function weekSummary(profileRaw: Partial<Profile> | null | undefined, day
     return xs.length ? avg(xs) : undefined;
   };
   const st = pick(week, (e) => e.steps);
-  const r = adaptiveTDEE(to, { profile, days }, keep || {});
-  const goal = goalForecast(r, to, profile.goalWeightKg, days[to]?.weight || weightNear(days, to));
+  const withoutFood = profile.trackingMode === 'withoutFood';
+  const r = withoutFood ? null : adaptiveTDEE(to, { profile, days }, keep || {});
+  const goal = goalForecast(r, to, withoutFood ? undefined : profile.goalWeightKg, days[to]?.weight || weightNear(days, to));
   return {
     from,
     to,
+    ...(withoutFood ? { withoutFood } : {}),
     weight: ws.length ? { avg: avg(ws), n: ws.length, prevAvg: wp.length ? avg(wp) : undefined } : null,
     trendKgWeek: r && r.slope != null ? r.slope * 7 : null,
-    food: kc.length ? { kcal: avg(kc), p: macro('protein'), f: macro('fat'), c: macro('carbs'), n: kc.length } : null,
+    food: !withoutFood && kc.length ? { kcal: avg(kc), p: macro('protein'), f: macro('fat'), c: macro('carbs'), n: kc.length } : null,
     steps: st.length ? { avg: avg(st), n: st.length, goal: profile.stepGoal, goalDays: st.filter((x) => x >= profile.stepGoal).length } : null,
     fact: r && r.E != null ? { kcal: r.E, reliability: r.reliability } : null,
     goal,
@@ -324,7 +327,7 @@ export function weekSummaryText(s: WeekSummary, lang: Lang, title: 'weekly' | 'l
         ? `🍽 Питание: в среднем ${fmt(s.food.kcal, lang)} ккал${m} (дней с дневником: ${s.food.n} из 7)`
         : `🍽 Food: average ${fmt(s.food.kcal, lang)} kcal${m} (diary days: ${s.food.n} of 7)`,
     );
-  } else L.push(ru ? '🍽 Питание: дневник за неделю пустой' : '🍽 Food: the diary is empty this week');
+  } else if (!s.withoutFood) L.push(ru ? '🍽 Питание: дневник за неделю пустой' : '🍽 Food: the diary is empty this week');
 
   if (s.steps)
     L.push(
@@ -355,7 +358,7 @@ export function weekSummaryText(s: WeekSummary, lang: Lang, title: 'weekly' | 'l
   else if (g.kind === 'noTrend' || g.kind === 'noWeight')
     L.push(ru ? `🎯 Цель ${kg(g.goal, lang)} кг: для прогноза нужно больше взвешиваний` : `🎯 Goal ${kg(g.goal, lang)} kg: more weigh-ins needed for a forecast`);
 
-  if (s.anomalies)
+  if (!s.withoutFood && s.anomalies)
     L.push(
       ru
         ? `ℹ️ Необычных дней: ${s.anomalies} — они не входят в расчёт тренда и расхода`

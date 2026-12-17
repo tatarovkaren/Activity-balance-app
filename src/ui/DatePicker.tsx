@@ -160,7 +160,8 @@ function OpenDatePicker({
               const today = d === max;
               const has = !disabled && marked(d);
               const ds = sc?.[d];
-              const coverage = scores && !future ? diaryCoverage(scores.days[d]) : null;
+              const withFood = scores?.profile.trackingMode !== 'withoutFood';
+              const coverage = scores && !future ? diaryCoverage(scores.days[d], withFood) : null;
               // итог дня: значок с цветом; день без калорий — серая точка, сегодня — ◷
               const icon = ds && (ds.verdict !== 'noData' || has) ? VERDICT_ICON[ds.verdict] : null;
               const iconColor = ds ? (ds.verdict === 'open' || ds.verdict === 'noData' ? t.muted : ds.verdict === 'ok' ? t.green : scoreColor(t, ds.tone)) : t.muted;
@@ -168,7 +169,7 @@ function OpenDatePicker({
                 <View key={i} style={{ width: `${100 / 7}%`, height: 42, alignItems: 'center', justifyContent: 'center' }}>
                   <Pressable
                     testID={`cal-${d}`}
-                    accessibilityLabel={d + (coverage ? (lang === 'ru' ? ', заполнено ' : ', logged ') + coverage.count + '/3' : '')}
+                    accessibilityLabel={d + (coverage ? (lang === 'ru' ? ', заполнено ' : ', logged ') + coverage.count + (withFood ? '/3' : '/2') : '')}
                     disabled={disabled}
                     onPress={() => pick(d)}
                     style={({ pressed }) => ({
@@ -202,7 +203,7 @@ function OpenDatePicker({
             })}
           </View>
 
-          {scores ? <Text testID="calCoverageLegend" style={{color:t.muted,fontSize:fs(11),marginTop:6}}>{lang === 'ru' ? '● 3 поля · ○ частично (вес, шаги, калории). Значок цели отдельно.' : '● 3 fields · ○ partial (weight, steps, calories). Goal symbol is separate.'}</Text> : null}
+          {scores ? <Text testID="calCoverageLegend" style={{color:t.muted,fontSize:fs(11),marginTop:6}}>{scores.profile.trackingMode === 'withoutFood' ? (lang === 'ru' ? '● Вес и шаги · ○ одно поле.' : '● Weight and steps · ○ one field.') : (lang === 'ru' ? '● 3 поля · ○ частично (вес, шаги, калории). Значок цели отдельно.' : '● 3 fields · ○ partial (weight, steps, calories). Goal symbol is separate.')}</Text> : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap:'wrap', gap:6, justifyContent: 'space-between', marginTop: 12 }}>
             {anyScore ? (
               <Text style={{ color: t.muted, fontSize: fs(11), flexShrink: 1, marginRight: 8 }}>{C.legendScore}</Text>

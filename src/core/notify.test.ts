@@ -150,3 +150,10 @@ describe('веб-пуш: шифрование и подпись', () => {
     expect(concat(new Uint8Array([1]), new Uint8Array([2]))).toEqual(new Uint8Array([1, 2]));
   });
 });
+
+it('pauses food diary reminders without overwriting preferences', () => {
+  const raw = { diary: { on: true, time: '21:15' }, weekly: { on: true } };
+  expect(normPrefs(raw, 'ru', 'withoutFood')).toMatchObject({ diary: { on: false, time: '21:15' }, weekly: { on: true } });
+  expect(normPrefs(raw, 'ru', 'withFood')).toMatchObject({ diary: { on: true, time: '21:15' } });
+  expect(raw.diary.on).toBe(true);
+});

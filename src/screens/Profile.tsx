@@ -1,3 +1,5 @@
+import { weightOnlyCopy } from '../ui/WeightOnlyProgress';
+import { tracksFood } from '../core/progressWithoutFood';
 import { MaintenanceCorridorSettings } from '../ui/MaintenanceCorridor';
 import React, { useEffect, useMemo, useState } from 'react';
 import { clampWorkoutGoal, WORKOUT_GOAL_DEFAULT } from '../core/workouts';
@@ -11,7 +13,7 @@ import {
   parseWeightHistory,
 } from '../core/importers';
 import { applyReport, isReportBackup, parseReportBackup } from '../core/import-report';
-import { DEFAULT_PROFILE, PALETTES, TEXT_SIZES, type PalettePref, UI_MODES, type MeasureFreq, type Profile, type Sex, type TextSize, type ThemePref, type UiMode } from '../core/types';
+import { DEFAULT_PROFILE, PALETTES, TEXT_SIZES, type PalettePref, UI_MODES, type MeasureFreq, type Profile, type Sex, type TextSize, type ThemePref, type TrackingMode, type UiMode } from '../core/types';
 import { useStore, type CuratorAccess } from '../data/store';
 import { cloudConfigured } from '../data/cloud';
 import { Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, TextField, DateField, Fields, parseNum } from '../ui/kit';
@@ -130,6 +132,9 @@ export function ProfileScreen({ openHand, openHelp, openWiki, openFatSecret }: {
   };
   const p = data.profile;
   const advanced = p.uiMode === 'advanced' || p.uiMode === 'chill';
+  const foodTracking = tracksFood(p);
+  const trackCopy = weightOnlyCopy(L.lang);
+  const showTrackingCandidate = process.env.EXPO_PUBLIC_WEIGHT_ONLY_PREVIEW === '1' && (session.mode === 'demo' || session.mode === 'local');
   const A = P.compact;
   const [section, setSection] = useState<Section>();
   const today = todayISO();
@@ -142,7 +147,7 @@ export function ProfileScreen({ openHand, openHelp, openWiki, openFatSecret }: {
     p.goalWeightKg != null ? A.weight(f.num(p.goalWeightKg, 1)) : A.noWeight,
     currentCalorieTarget == null ? null : A.calories(f.int(currentCalorieTarget)),
     currentProteinTarget == null ? null : A.protein(f.int(currentProteinTarget)),
-    currentCalorieTarget == null ? A.noTargets : null,
+    currentCalorieTarget == null ? (foodTracking ? A.noTargets : trackCopy.withoutFood) : null,
   ].filter(Boolean).join(' · ');
   const theme = p.theme === 'dark' ? P.themeDark : p.theme === 'light' ? P.themeLight : P.themeSystem;
   const language = L.lang === 'ru' ? 'Русский' : 'English';
@@ -267,15 +272,22 @@ export function ProfileScreen({ openHand, openHelp, openWiki, openFatSecret }: {
         <T muted size={12}>{P.measureFreq}</T>
         <Seg<MeasureFreq> value={p.measureFreq} onChange={(v) => set({ measureFreq: v })} options={MEASURE_FREQS.map((k) => ({ v: k, label: tx.common.freq[k] }))} />
         <Gap h={8} />
-        <T muted size={12}>{P.bmr}</T>
+        {foodTracking ? <><T muted size={12}>{P.bmr}</T>
         <Seg fit={advanced} value={p.bmrFormula} onChange={(v) => set({ bmrFormula: v })} options={[{ v: 'mifflin', label: P.mifflin }, { v: 'lean', label: P.lean }]} />
         <Gap h={8} />
         <T muted size={12}>{P.diary}</T>
-        <Seg fit={advanced} value={p.diaryWeights} onChange={(v) => set({ diaryWeights: v })} options={[{ v: 'raw', label: P.diaryRaw }, { v: 'cooked', label: P.diaryCooked }]} />
+        <Seg fit={advanced} value={p.diaryWeights} onChange={(v) => set({ diaryWeights: v })} options={[{ v: 'raw', label: P.diaryRaw }, { v: 'cooked', label: P.diaryCooked }]} /></> : null}
       </Card>
 
-      <ProposalCards />
-      <GoalCard />
+      {showTrackingCandidate ? <Card title={trackCopy.mode} accent={t.violet}>
+        <Seg<TrackingMode> value={foodTracking ? 'withFood' : 'withoutFood'}
+          onChange={v => set({ trackingMode: v })}
+          options={[{ v: 'withFood', label: trackCopy.withFood }, { v: 'withoutFood', label: trackCopy.withoutFood }]}
+          testID="trackingMode" />
+        <Gap h={6} />
+        <T muted size={12}>{trackCopy.note}</T>
+      </Card> : null}
+      {foodTracking ? <><ProposalCards /><GoalCard /></> : null}
       <MaintenanceCorridorSettings date={today} />
     </>
   );

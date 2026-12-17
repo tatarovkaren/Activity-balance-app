@@ -162,7 +162,7 @@ async function profiles(ids: string[]): Promise<Map<string, Prefs>> {
   const m = new Map<string, Prefs>();
   if (!ids.length) return m;
   const { data } = await admin.from('profiles').select('id, data').in('id', ids);
-  for (const r of data || []) m.set(r.id, normPrefs(r.data?.notify, r.data?.lang));
+  for (const r of data || []) m.set(r.id, normPrefs(r.data?.notify, r.data?.lang, r.data?.trackingMode));
   for (const id of ids) if (!m.has(id)) m.set(id, normPrefs(null));
   return m;
 }

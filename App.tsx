@@ -1,3 +1,4 @@
+import { tracksFood } from './src/core/progressWithoutFood';
 import { CURATOR_MAX_WIDTH } from './src/ui/curator-layout';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
@@ -166,6 +167,8 @@ function Shell({ fatSecretCallback, clearPendingFatSecret }: {
   const compactTabNav = !legal && !curator && !onboarding && session.mode !== 'none' &&
     ((data.profile.uiMode === 'advanced' && tab === 'day') ||
       data.profile.uiMode !== 'basic' && (tab === 'fact' || tab === 'charts'));
+  const foodTracking = tracksFood(data.profile);
+  const availableTabs = foodTracking ? TABS : TABS.filter(x => x.id !== 'fact');
   const hasFatSecret = session.mode === 'cloud' && fatSecretAvailable();
   const openFatSecret = (date?: ISODate, from: 'day' | 'food' | 'profile' = date ? 'day' : 'food') => {
     setFatSecretResult(undefined);
@@ -197,7 +200,7 @@ function Shell({ fatSecretCallback, clearPendingFatSecret }: {
 
   const shownTab = tab === 'food' || tab === 'foodPhoto' || (tab === 'fatsecret' && fatSecretReturn !== 'profile') ? 'day' :
     tab === 'hand' || tab === 'help' || tab === 'wiki' || tab === 'fatsecret' ? 'profile' : tab;
-  const activeTabIndex = Math.max(0, TABS.findIndex(item => item.id === shownTab));
+  const activeTabIndex = Math.max(0, availableTabs.findIndex(item => item.id === shownTab));
   const page = legal ? 'legal' : session.mode === 'none' ? 'login' : curator ? 'curator' : onboarding ? 'onboard' :
     tab === 'day' ? 'day:' + data.profile.uiMode : tab === 'food' && foodMeal ? 'food:entry' : tab;
   return (
@@ -272,7 +275,7 @@ function Shell({ fatSecretCallback, clearPendingFatSecret }: {
               connectionOnly={fatSecretReturn === 'profile'} onCallbackHandled={clearPendingFatSecret} onImported={showFatSecretResult}
               backLabel={fatSecretReturn === 'profile' ? tx.tabs.profile : undefined}
               onClose={() => { clearPendingFatSecret(); setTab(fatSecretReturn); }} /> : null}
-            {tab === 'fact' ? <FactScreen sel={sel} setSel={setSel} /> : null}
+            {foodTracking && tab === 'fact' ? <FactScreen sel={sel} setSel={setSel} /> : null}
             {tab === 'charts' ? <ChartsScreen sel={sel} /> : null}
             {tab === 'foodPhoto' ? (
               <PhotoScreen key={photoEntry.from === 'food' ? photoEntry.meal : 'day'} sel={sel} meal={photoEntry.from === 'food' ? photoEntry.meal : undefined} onBack={closePhoto} backLabel={photoBackLabel} />
@@ -295,9 +298,9 @@ function Shell({ fatSecretCallback, clearPendingFatSecret }: {
           { backgroundColor: t.card, borderTopWidth: 1, borderColor: t.line }]}>
           <View style={{ flexDirection: 'row', maxWidth: maxW, width: '100%', alignSelf: 'center' }}>
             {Platform.OS === 'web' ? <View {...motion('tab-indicator')} pointerEvents="none" aria-hidden
-              style={{ position: 'absolute', height: 3, top: 0, left: 0, width: '25%', backgroundColor: t.amber,
+              style={{ position: 'absolute', height: 3, top: 0, left: 0, width: `${100 / availableTabs.length}%`, backgroundColor: t.amber,
                 transform: [{ translateX: `${activeTabIndex * 100}%` }] }} /> : null}
-            {TABS.map((x) => {
+            {availableTabs.map((x) => {
               const on = shownTab === x.id;
               return (
                 <Pressable
