@@ -10,7 +10,7 @@ import type { ISODate } from '../core/dates';
 import { COMMENT_REPLY_MAX, type ClientCommentReply } from '../core/coachConversation';
 import { AppError } from '../core/errors';
 import { readDays, writeDays, type Changes } from './daySync';
-import type { DayMap, KeepMap, PhotoMeal, Profile } from '../core/types';
+import type { DayMap, KeepMap, PhotoMeal, Profile, TrackingMode } from '../core/types';
 import { mergePlanHistory, type GoalProposal, type PlanSnapshot } from '../core/targets';
 import { latinSurname, type CuratorPlan, type Referral, type ReferralOffer } from '../core/promo';
 
@@ -23,6 +23,10 @@ export function supabase(): SupabaseClient | null {
   if (!client) client = createClient(URL, KEY, { auth: { persistSession: true, detectSessionInUrl: Platform.OS === 'web' } });
   return client;
 }
+
+export const cloudTrackingPreview = () =>
+  process.env.EXPO_PUBLIC_WEIGHT_ONLY_CLOUD_PREVIEW === '1' &&
+  URL?.replace(/\/$/, '') === 'https://pnqeznuzxrzybanuhwnr.supabase.co' && !!KEY;
 
 export const cloudConfigured = () => !!(URL && KEY);
 // Keep off until the owner-only ledger migration has passed isolated database acceptance.
@@ -83,7 +87,18 @@ export interface CloudSnapshot {
   days: DayMap;
 }
 
+export type TrackingPreference = Pick<Profile, 'trackingMode' | 'trackingModeRevision'>;
+
+export function trackingPreference(profile: TrackingPreference | null | undefined): TrackingPreference {
+  const mode = profile?.trackingMode;
+  const rev = profile?.trackingModeRevision;
+  return mode === 'withFood' || mode === 'withoutFood'
+    ? { trackingMode: mode, trackingModeRevision: typeof rev === 'number' && Number.isInteger(rev) && rev >= 0 && rev <= 999999999 ? rev : 0 }
+    : { trackingMode: undefined, trackingModeRevision: undefined };
+}
+
 export interface CloudRepo {
+  setTrackingMode(mode: TrackingMode, expected: number): Promise<{ preference: TrackingPreference; changed: boolean }>;
   pull(): Promise<CloudSnapshot>;
   pushDays(days: Changes, bases: Changes): Promise<Changes>;
   pushProfile(p: Profile, keep: KeepMap): Promise<void>;
@@ -122,6 +137,20 @@ export function supabaseRepo(userId: string): CloudRepo {
       }
       return { profile, keep: prof.data?.anomaly_keep ? keep : undefined, days };
     },
+    async setTrackingMode(mode, expected) {
+      if (!cloudTrackingPreview()) throw new AppError('serverNotConnected');
+      const { data, error } = await sb.rpc('set_diary_tracking', {
+        p_mode: mode, p_expected_revision: expected,
+      }).maybeSingle<{ mode: string; revision: number }>();
+      if (error) throw error;
+      if (data) {
+        if (data.mode !== mode || data.revision !== expected + 1) throw new Error('invalid_tracking_ack');
+        return { preference: { trackingMode: mode, trackingModeRevision: data.revision }, changed: true };
+      }
+      const { data: current, error: readError } = await sb.from('profiles').select('data').eq('id', userId).single();
+      if (readError) throw readError;
+      return { preference: trackingPreference(current.data as TrackingPreference), changed: false };
+    },
     async pushDays(input, bases) {
       if (!workoutListsSupported && Object.values(input).some((day) => day?.additionalWorkouts?.length)) {
         const { data, error } = await sb.rpc('workout_lists_supported');
@@ -131,7 +160,8 @@ export function supabaseRepo(userId: string): CloudRepo {
       return writeDays(sb, userId, input, bases);
     },
     async pushProfile(p, keep) {
-      const {planHistory, maintenanceCorridor, ...shared}=p;
+      // Ordinary profile saves cannot change the tracking preference.
+      const {planHistory, maintenanceCorridor, trackingMode: _mode, trackingModeRevision: _modeRevision, ...shared}=p;
       if (cloudPlanHistoryEnabled() && planHistory?.length) {
         const rows=mergePlanHistory(planHistory);
         for(let i=0;i<rows.length;i+=100) {

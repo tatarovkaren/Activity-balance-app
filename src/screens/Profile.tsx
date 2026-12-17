@@ -15,7 +15,7 @@ import {
 import { applyReport, isReportBackup, parseReportBackup } from '../core/import-report';
 import { DEFAULT_PROFILE, PALETTES, TEXT_SIZES, type PalettePref, UI_MODES, type MeasureFreq, type Profile, type Sex, type TextSize, type ThemePref, type TrackingMode, type UiMode } from '../core/types';
 import { useStore, type CuratorAccess } from '../data/store';
-import { cloudConfigured } from '../data/cloud';
+import { cloudConfigured, cloudTrackingPreview } from '../data/cloud';
 import { Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, TextField, DateField, Fields, parseNum } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 import { pickTextFile } from '../ui/files';
@@ -134,7 +134,22 @@ export function ProfileScreen({ openHand, openHelp, openWiki, openFatSecret }: {
   const advanced = p.uiMode === 'advanced' || p.uiMode === 'chill';
   const foodTracking = tracksFood(p);
   const trackCopy = weightOnlyCopy(L.lang);
-  const showTrackingCandidate = process.env.EXPO_PUBLIC_WEIGHT_ONLY_PREVIEW === '1' && (session.mode === 'demo' || session.mode === 'local');
+  const demoTracking = process.env.EXPO_PUBLIC_WEIGHT_ONLY_PREVIEW === '1' && (session.mode === 'demo' || session.mode === 'local');
+  const showTrackingCandidate = demoTracking || (session.mode === 'cloud' && cloudTrackingPreview());
+  const [trackingBusy, setTrackingBusy] = useState(false);
+  const [trackingStatus, setTrackingStatus] = useState<'conflict' | 'error'>();
+  const changeTrackingMode = async (mode: TrackingMode) => {
+    if (trackingBusy || (foodTracking ? 'withFood' : 'withoutFood') === mode) return;
+    setTrackingBusy(true);
+    setTrackingStatus(undefined);
+    try {
+      if (await st.setTrackingMode(mode) === 'conflict') setTrackingStatus('conflict');
+    } catch {
+      setTrackingStatus('error');
+    } finally {
+      setTrackingBusy(false);
+    }
+  };
   const A = P.compact;
   const [section, setSection] = useState<Section>();
   const today = todayISO();
@@ -282,11 +297,14 @@ export function ProfileScreen({ openHand, openHelp, openWiki, openFatSecret }: {
 
       {showTrackingCandidate ? <Card title={trackCopy.mode} accent={t.violet}>
         <Seg<TrackingMode> value={foodTracking ? 'withFood' : 'withoutFood'}
-          onChange={v => set({ trackingMode: v })}
+          onChange={v => void changeTrackingMode(v)}
           options={[{ v: 'withFood', label: trackCopy.withFood }, { v: 'withoutFood', label: trackCopy.withoutFood }]}
           testID="trackingMode" />
         <Gap h={6} />
-        <T muted size={12}>{trackCopy.note}</T>
+        <T muted size={12}>{trackCopy.note}{demoTracking ? ' ' + trackCopy.demoForecast : ''}</T>
+        {trackingBusy || trackingStatus ? <T size={12} testID="trackingStatus">
+          {trackingBusy ? trackCopy.saving : trackingStatus === 'conflict' ? trackCopy.conflict : trackCopy.error}
+        </T> : null}
       </Card> : null}
       {foodTracking ? <><ProposalCards /><GoalCard /></> : null}
       <MaintenanceCorridorSettings date={today} />

@@ -141,6 +141,7 @@ export interface Profile {
   uiMode: UiMode;
   /** Independent of Light/Advanced; absent in existing profiles means with food. */
   trackingMode?: TrackingMode;
+  trackingModeRevision?: number;
   /** Компоновка для широкого экрана: независима от объёма отображаемой информации. */
   layoutMode?: LayoutMode;
   /** Анкета первого входа пройдена (пол, дата рождения, рост, вес). Нет — показываем анкету. */

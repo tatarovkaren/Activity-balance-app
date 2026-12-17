@@ -1,6 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Neither experiment may be enabled by a shared or production Vercel variable.
+export EXPO_PUBLIC_WEIGHT_ONLY_PREVIEW=0 EXPO_PUBLIC_WEIGHT_ONLY_CLOUD_PREVIEW=0
+if [[ "${VERCEL_ENV:-}" == preview && "${VERCEL_GIT_COMMIT_REF:-}" == work/weight-only-release-gates && "${AB_WEIGHT_ONLY_CLOUD_QA:-}" == 1 ]]; then
+  qa_url="${EXPO_PUBLIC_SUPABASE_URL:-}"
+  if [[ "${qa_url%/}" != https://pnqeznuzxrzybanuhwnr.supabase.co ]]; then
+    echo 'Weight-only cloud QA requires its isolated Supabase project.' >&2
+    exit 1
+  fi
+  export EXPO_PUBLIC_WEIGHT_ONLY_CLOUD_PREVIEW=1
+  export EXPO_NO_DOTENV=1 EXPO_PUBLIC_PHOTO_ENDPOINT= EXPO_PUBLIC_CURATOR_FORM_KEY=disabled
+fi
 if [[ "${VERCEL_ENV:-}" == preview && "${VERCEL_GIT_COMMIT_REF:-}" == work/weight-without-food-ui ]]; then
   export EXPO_NO_DOTENV=1 EXPO_PUBLIC_SUPABASE_URL= EXPO_PUBLIC_SUPABASE_ANON_KEY=
   export EXPO_PUBLIC_PHOTO_ENDPOINT= EXPO_PUBLIC_CURATOR_FORM_KEY=disabled

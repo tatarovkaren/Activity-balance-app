@@ -197,10 +197,11 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   </> : undefined;
   const forecast = goalForecast(d.adaptive, sel, foodTracking ? profile.goalWeightKg : undefined, days[sel]?.weight || d.weight);
   const showGoal = bodyTrend && forecast.kind !== 'noGoal';
-  const weightProgress = useMemo(() => bodyTrend && !foodTracking
-    ? progressWithoutFood(days, keep, profile, sel) : null, [bodyTrend, foodTracking, days, keep, profile, sel]);
-  const weightForecast = useMemo(() => bodyTrend && !foodTracking
-    ? goalWithoutFood(days, keep, profile, sel) : null, [bodyTrend, foodTracking, days, keep, profile, sel]);
+  const weightProgress = bodyTrend && !foodTracking
+    ? progressWithoutFood(days, keep, profile, sel) : null;
+  const demoForecast = process.env.EXPO_PUBLIC_WEIGHT_ONLY_PREVIEW === '1' && scope !== 'curator';
+  const weightForecast = demoForecast && bodyTrend && !foodTracking
+    ? goalWithoutFood(days, keep, profile, sel) : null;
   const configuredGoal = profile.goalWeightKg;
   const weightGoal = !profile.supervisedOnboarding && configuredGoal != null && Number.isFinite(configuredGoal) && configuredGoal > 0
     ? configuredGoal : null;

@@ -11,7 +11,7 @@ import { AppState, Platform } from 'react-native';
 import { addMonthsClamped, todayISO, type ISODate } from '../core/dates';
 import { compactEntry, mergeDays } from '../core/merge';
 import { mergeImportedUiMode, migrateBasicMode } from '../core/uiModeMigration';
-import { DEFAULT_PROFILE, type DayEntry, type DayMap, type KeepCategory, type KeepMap, type PhotoMeal, type Plan, type Profile } from '../core/types';
+import { DEFAULT_PROFILE, type DayEntry, type DayMap, type KeepCategory, type KeepMap, type PhotoMeal, type Plan, type Profile, type TrackingMode } from '../core/types';
 import type { HandProfile } from '../core/photo/estimate';
 import { addPhotoMeal, editsFromMeal, removePhotoMeal, type PhotoEdit } from '../core/photo/meals';
 import type { Food } from '../core/photo/foods';
@@ -40,6 +40,8 @@ import { diaryCheckpoint, readDiaryCheckpoint, type DiaryCache, type PendingSync
 import {
   clientEndLink,
   cloudPlanHistoryEnabled,
+  cloudTrackingPreview,
+  trackingPreference,
   currentUser,
   myCuratorLink,
   myDayComments,
@@ -186,6 +188,7 @@ interface StoreApi {
   applyFatSecret: (rows: FatSecretDay[]) => Promise<{ added: number; skipped: number }>;
   replaceDays: (days: DayMap) => void;
   setProfile: (patch: Partial<Profile>) => void;
+  setTrackingMode: (mode: TrackingMode) => Promise<'saved' | 'conflict'>;
   setKeep: (date: ISODate, category: KeepCategory, keep: boolean) => void;
   setHand: (h: HandProfile) => void;
   addRef: (r: FoodRef) => void;
@@ -254,6 +257,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [leaving, setLeaving] = useState(false);
   const [sync, setSync] = useState<SyncStatus>({ kind: 'off', code: 'local' });
   const repo = useRef<CloudRepo | null>(null);
+  const trackingWrite = useRef<CloudRepo | null>(null);
   const repoOwner = useRef<string | null>(null);
   const cloudHydrated = useRef(false);
   const pullRevision = useRef(0);
@@ -561,6 +565,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             else delete days[date];
           }
           let profile = keepProfile || !snap.profile ? cur.profile : { ...DEFAULT_PROFILE, ...snap.profile };
+          if (cloudTrackingPreview() && snap.profile) profile = {...profile, ...trackingPreference(snap.profile)};
           if (cloudPlanHistoryEnabled()) profile={...profile,planHistory:mergePlanHistory(snap.profile?.planHistory,cur.profile.planHistory)};
           return migrateBasicMode({ ...cur, days, profile, keep: keepProfile ? cur.keep : snap.keep ?? cur.keep });
         });
@@ -846,6 +851,37 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setProfile: (patch) => {
       setData((cur) => migrateBasicMode({ ...cur, profile: { ...cur.profile, ...patch } }));
       touchProfile();
+    },
+    setTrackingMode: async (mode) => {
+      if (session.mode === 'demo' || session.mode === 'local') {
+        if (process.env.EXPO_PUBLIC_WEIGHT_ONLY_PREVIEW !== '1') throw new Error('tracking_disabled');
+        setData(cur => ({ ...cur, profile: { ...cur.profile, trackingMode: mode } }));
+        return 'saved';
+      }
+      const r = repo.current;
+      const owner = session.userId;
+      if (!cloudTrackingPreview() || session.mode !== 'cloud' || !r || !cloudHydrated.current ||
+          repoOwner.current !== owner || signingOut.current || trackingWrite.current === r) throw new Error('tracking_not_ready');
+      const expected = trackingPreference(dataRef.current.profile).trackingModeRevision ?? 0;
+      trackingWrite.current = r;
+      try {
+        // Let the initial profile save finish before attempting a preference-only update.
+        await pushNow();
+        if (repo.current !== r || repoOwner.current !== owner || signingOut.current || pendingProfile.current)
+          throw new Error('tracking_not_ready');
+        const result = await r.setTrackingMode(mode, expected);
+        if (repo.current !== r || repoOwner.current !== owner || signingOut.current) throw new Error('tracking_not_ready');
+        // A full-profile pull that started before this ACK must not reapply an older choice.
+        writeCount.current++;
+        setData(cur => {
+          const revision = trackingPreference(cur.profile).trackingModeRevision ?? 0;
+          if (revision > (result.preference.trackingModeRevision ?? 0)) return cur;
+          return { ...cur, profile: { ...cur.profile, ...result.preference } };
+        });
+        return result.changed ? 'saved' : 'conflict';
+      } finally {
+        if (trackingWrite.current === r) trackingWrite.current = null;
+      }
     },
     setKeep: (date, category, keep) => {
       setData((cur) => ({ ...cur, keep: changeIncludedCategory(cur.keep, date, category, keep) }));

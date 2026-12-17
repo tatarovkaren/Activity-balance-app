@@ -13,7 +13,11 @@ const COPY = {
     waist: 'Талия', fat: 'Расчётный жир', pp: 'п. п.', kgWeek: 'кг/нед.',
     method: 'Процент жира оценивается по обхватам. Это не прямое измерение, а изменение оценки не показывает рост или потерю мышц.',
     mode: 'Способ ведения дневника', withFood: 'С учётом питания', withoutFood: 'Без учёта питания',
-    note: 'При переключении записи веса, замеров, активности и питания сохраняются. Без учёта питания калорийные цели и расход не показываются. Ориентировочный срок до цели может появиться по истории взвешиваний.',
+    note: 'При переключении записи веса, замеров, активности и питания сохраняются. Без учёта питания калорийные цели и расход не показываются.',
+    demoForecast: 'Ориентировочный срок до цели может появиться по истории взвешиваний.',
+    saving: 'Сохраняем выбор…',
+    conflict: 'Способ ведения изменён в другой вкладке или на другом устройстве. Проверьте текущий выбор.',
+    error: 'Не удалось подтвердить выбор. Проверьте соединение и обновите страницу перед повтором.',
   },
   en: {
     title: 'Weight and measurements', last: 'Latest weight', trend: '28-day trend',
@@ -21,7 +25,11 @@ const COPY = {
     waist: 'Waist', fat: 'Estimated body fat', pp: 'pp', kgWeek: 'kg/week',
     method: 'Body fat is estimated from circumferences. It is not a direct measurement, and a change in the estimate does not indicate muscle gain or loss.',
     mode: 'Diary tracking', withFood: 'With food tracking', withoutFood: 'Without food tracking',
-    note: 'Switching keeps your weight, measurements, activity and food records. Without food tracking, calorie targets and energy expenditure estimates are hidden. A rough goal date range may appear based on your weigh-ins.',
+    note: 'Switching keeps your weight, measurements, activity and food records. Without food tracking, calorie targets and energy expenditure estimates are hidden.',
+    demoForecast: 'A rough goal date range may appear based on your weigh-ins.',
+    saving: 'Saving your choice…',
+    conflict: 'Tracking was changed in another tab or on another device. Check the current setting.',
+    error: 'Could not confirm your choice. Check your connection and refresh before retrying.',
   },
 } as const;
 
