@@ -57,7 +57,13 @@ export function DiaryDayHeader({mode, date, onPick}: {
         testID="diaryDateButton"
         accessibilityLabel={date === today ? label + ', ' + tx.common.today
           : label + (lang === 'ru' ? ', вернуться на сегодня' : ', back to today')}
-        onPress={() => onPick(today)} style={{minHeight:34, justifyContent:'center', alignItems:'flex-end',flexShrink:0}}>
+        onPress={() => onPick(today)} style={({ pressed }) => ({
+          minHeight: 34, justifyContent: 'center', alignItems: 'center', flexShrink: 0,
+          ...(date < today ? {
+            ...buttonColors(t.dark), borderWidth: 1, borderRadius: 10,
+            paddingHorizontal: tight ? 4 : 8, opacity: pressed ? 0.75 : 1,
+          } : {}),
+        })}>
         {dateText}
         {year && tight ? <T size={10} muted>{year}</T> : null}
       </Pressable>
