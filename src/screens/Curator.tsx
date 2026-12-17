@@ -1,4 +1,3 @@
-import { isWithoutFoodReport } from '../core/reportNutrition';
 import { tracksFood } from '../core/progressWithoutFood';
 // Кабинет куратора (веб): все клиенты на одном экране — кто не отчитался или не взвешивался,
 // у кого низкая надёжность, темп и прогноз цели; ниже — отчёт дня выбранного клиента и комментарий.
@@ -28,7 +27,7 @@ import { refreshDashboard, type DashboardClient } from '../data/dashboard';
 import { load } from '../data/storage';
 import { curatorReportVersion, markCuratorReportViewed, viewedCuratorReportVersions, type CuratorReportVersion } from '../data/curatorReportViews';
 import { curatorReportMonths } from '../core/curatorReportArchive';
-import { reportNutritionPatch } from '../core/reportNutrition';
+import { isWithoutFoodReport, reportNutritionPatch } from '../core/reportNutrition';
 import { curatorPlanView } from '../core/curator-plan-view';
 import { REFERRAL, type CuratorAccount } from '../core/promo';
 import { PromoPanel, PromoSidebar, type PromoActions } from './Promo';

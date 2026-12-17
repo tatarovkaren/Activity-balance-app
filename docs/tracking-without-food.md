@@ -27,3 +27,5 @@
 - Switching does not change diary records, former reports or a curator's standing sharing permissions. Sending again updates the selected day's report version, with nutrition included only if both the mode and sharing allow it. A no-food version omits calories, macros, meal photos and energy balance; measurements and activity remain subject to sharing.
 - The server pauses only the food diary reminder. The saved preference and time remain intact; morning weigh-in and report/comment notifications are independent. Weekly Telegram summary omits food, expenditure and energy-based goal date in Without food mode. Actual Android delivery requires separate verification.
 - The app selector remains demo/local only; production and shared cloud migration remain gated. Before applying to a new environment, regenerate `supabase/setup.sql` using `npm run db:setup`: its checked-in baseline predates other required migrations.
+
+Run the isolated PostgreSQL acceptance check from the repository root: `NODE_PATH=/path/to/node_modules node scripts/qa-without-food-db.cjs` using `@electric-sql/pglite`. Takes no credentials and connects to no external service.
