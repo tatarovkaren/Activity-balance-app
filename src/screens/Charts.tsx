@@ -1,3 +1,4 @@
+import { goalWithoutFood } from '../core/goalWithoutFood';
 import { progressWithoutFood, tracksFood } from '../core/progressWithoutFood';
 import { goalText, goalShort } from '../ui/format';
 import { buttonColors } from '../ui/palette';
@@ -198,6 +199,8 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
   const showGoal = bodyTrend && forecast.kind !== 'noGoal';
   const weightProgress = useMemo(() => bodyTrend && !foodTracking
     ? progressWithoutFood(days, keep, profile, sel) : null, [bodyTrend, foodTracking, days, keep, profile, sel]);
+  const weightForecast = useMemo(() => bodyTrend && !foodTracking
+    ? goalWithoutFood(days, keep, profile, sel) : null, [bodyTrend, foodTracking, days, keep, profile, sel]);
   const configuredGoal = profile.goalWeightKg;
   const weightGoal = !profile.supervisedOnboarding && configuredGoal != null && Number.isFinite(configuredGoal) && configuredGoal > 0
     ? configuredGoal : null;
@@ -242,8 +245,8 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
               <T size={13}>{B.interactionTip} {B.headerResetHint}</T>
               {showGoal ? <T size={13}>{goalText(L, forecast)}</T> : null}
               {weightProgress ? <T size={13}>{ru
-                ? 'Под графиком показан тренд по замерам за 28 дней. Разница с целью считается от последнего замера. Дату достижения не прогнозируем.'
-                : 'Below the chart, the trend uses 28 days of weigh-ins. The gap to your goal uses your latest weigh-in. No goal date is predicted.'}</T> : null}
+                ? 'Под графиком показан тренд по замерам за 28 дней. Разница с целью считается от последнего замера. Ориентировочный срок появится, если недавний темп устойчив и хорошо описывал прошлые замеры. Это оценка при сохранении темпа.'
+                : 'Below the chart, the trend uses 28 days of weigh-ins. The gap to your goal uses your latest weigh-in. A rough date range is shown only if the recent pace is steady and worked on past weigh-ins. It assumes that pace continues.'}</T> : null}
             </PopupInfo>
             <View style={{flex:1}} />
             <ChartPointButton date={bodyDate} tight={tightPeriods} onClear={() => setBodyCursor(undefined)}
@@ -284,6 +287,8 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
               <T muted size={11}>{weightProgress.trend
                 ? (ru ? 'Тренд за 28 дней: ' : '28-day trend: ') + f.signed(weightProgress.trend.kgPerWeek, 2) + (ru ? ' кг/нед.' : ' kg/week')
                 : (ru ? 'Мало свежих замеров для тренда' : 'Not enough recent weigh-ins for a trend')}</T>
+              {weightForecast ? <T muted size={11} testID="dayWeightOnlyForecast">{ru ? 'При таком темпе: ' : 'At this pace: '}
+                {f.dmy(weightForecast.from)} – {f.dmy(weightForecast.to)}</T> : null}
             </View> : null}
             <View style={{flex:1, minWidth:0, flexDirection:'row', flexWrap:'wrap', alignItems:'center',
               gap:3, justifyContent:'flex-end'}} testID="dayTrendPeriods">

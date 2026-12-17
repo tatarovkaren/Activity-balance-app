@@ -26,6 +26,7 @@ async function run() {
         await context.route('**/*', route => route.request().url().startsWith(origin+'/') ? route.continue() : route.abort());
         const p = await context.newPage(), id = key => p.getByTestId(key);
         p.setDefaultTimeout(10000);
+        await p.clock.install({time:new Date('2027-01-09T10:00:00Z')});
         await p.goto(origin);
         await id('startDemo').waitFor();
         for (const key of ['terms','privacy','consent']) await id('consent-'+key).click();
@@ -56,6 +57,8 @@ async function run() {
           const prev = advanced ? await weight.inputValue() : await weight.textContent();
           await id('tab-profile').click();
           await ensureProfileSection('trackingMode', 'goals');
+          await id('goal').fill(lang === 'ru' ? '75,5' : '75.5');
+          await id('goal').press('Tab');
           await id('trackingMode').getByRole('button').nth(1).click();
           await id('tab-day').click();
           await id('weightOnlyProgress').waitFor();
@@ -66,6 +69,8 @@ async function run() {
           await workout.waitFor();
           await id('dayWeightOnlyStats').waitFor();
           assert.equal(await id('dayTrendGoal').count(), 0);
+          await id('dayWeightOnlyForecast').waitFor();
+          assert.match(await id('dayWeightOnlyForecast').innerText(), lang === 'ru' ? /При таком темпе:.*–/s : /At this pace:.*–/s);
           await id('tab-charts').click();
           await id('chartsMetricSelect').waitFor();
           assert.equal(await id('chartsMetricSelect').getByRole('button').count(), 4);
