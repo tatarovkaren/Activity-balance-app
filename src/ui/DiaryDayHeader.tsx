@@ -41,8 +41,9 @@ export function DiaryDayHeader({mode, date, onPick}: {
     accessibilityLabel={lang === 'ru' ? delta < 0 ? 'Предыдущий день' : 'Следующий день' : delta < 0 ? 'Previous day' : 'Next day'}
     testID={mode === 'chill' ? delta < 0 ? 'chillPrevDay' : 'chillNextDay' : delta < 0 ? 'prevDay' : 'nextDay'}
     disabled={delta > 0 && date >= today} onPress={() => onPick(shiftDate(date, delta))}
-    style={{minWidth: 30, minHeight: 40, borderWidth: 1, borderRadius: 10, ...buttonColors(t.dark), opacity: delta > 0 && date >= today ? 0.4 : 1, justifyContent:'center', alignItems:'center'}}>
-    <T size={24}>{delta < 0 ? '‹' : '›'}</T>
+    hitSlop={{top: 4, bottom: 4}}
+    style={{minWidth: 30, height: 32, borderWidth: 1, borderRadius: 10, ...buttonColors(t.dark), opacity: delta > 0 && date >= today ? 0.4 : 1, justifyContent:'center', alignItems:'center'}}>
+    <T size={24} style={{lineHeight: 28}}>{delta < 0 ? '‹' : '›'}</T>
   </Pressable>;
   const dateText = <T bold size={tight ? 14 : 18} color={date === today ? t.amber : t.text}
     testID={mode === 'chill' ? 'chillSelectedDate' : 'advancedSelectedDate'}>
