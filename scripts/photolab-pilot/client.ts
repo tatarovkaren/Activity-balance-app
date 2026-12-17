@@ -175,15 +175,26 @@ recognize.addEventListener('click', async () => {
   status.textContent = 'Распознаю продукты…';
   updateButtons();
   try {
-    const body = await toJpeg(file);
-    const res = await fetch('/api/recognize', { method: 'POST', body, signal: AbortSignal.timeout(40000) });
+    const body = await toJpeg(file).catch(() => { throw new Error('photo-decode'); });
+    const res = await fetch('/api/recognize', { method: 'POST', body, signal: AbortSignal.timeout(65000) });
+    if (res.status === 504) throw new Error('model-timeout');
+    if (res.status === 409) throw new Error('busy');
+    if ([400, 413, 415].includes(res.status)) throw new Error('photo-upload');
     if (!res.ok) throw new Error('model');
     const { items }: { items: string[] } = await res.json();
     if (!items.length) throw new Error('no items');
     status.textContent = 'Черновик готов. Веса по фото не подставляются.';
     start('photo', items, at);
-  } catch {
-    status.textContent = 'Распознавание не удалось. Можно продолжить вручную.';
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : '';
+    status.textContent = error instanceof DOMException && error.name === 'TimeoutError'
+      ? 'Ответ не успел прийти. Можно продолжить вручную.'
+      : detail === 'model-timeout' ? 'Модель не успела обработать фото. Можно продолжить вручную.'
+      : detail === 'no items' ? 'Модель не предложила продукты. Можно продолжить вручную.'
+      : detail === 'busy' ? 'Фотолаб уже обрабатывает фото. Можно продолжить вручную.'
+      : detail === 'photo-decode' || detail === 'photo-upload' ? 'Фото не удалось подготовить или загрузить. Можно продолжить вручную.'
+      : error instanceof TypeError ? 'Не удалось связаться с Фотолабом. Можно продолжить вручную.'
+      : 'Распознавание не удалось. Можно продолжить вручную.';
     start('manual', [], performance.now());
   } finally {
     pending = false;
