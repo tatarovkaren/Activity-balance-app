@@ -332,7 +332,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
         <InfoCard popup {...panel('steps')} title={C.stepsTitle} accent={t.blue} label={B.scrubInfo}
           infoID={infoId('steps')} help={info(true, C.stepsNote)}>
           {series.steps.length ? (
-            <Chart {...details('steps')} height={150} compact={compact} unit={C.stepsMetric.toLowerCase()}
+            <Chart {...details('steps')} height={150} compact={compact}
               exportName={`${C.files.steps}-${from}-${to}`}
               spec={{
                 title: C.stepsTitle, from, to, nonnegativeScale: true, valueDigits: 0,

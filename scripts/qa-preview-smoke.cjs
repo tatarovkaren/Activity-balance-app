@@ -277,19 +277,17 @@ async function main() {
           await dateButton.click();
           await dateButton.waitFor({state:'hidden'});
           assert.equal(await id('chartsPeriodSelect').innerText(),range,'cursor reset changed the period');
-          if (mode === 1) {
-            await id('chartsMetricSelect').getByRole('button', { name: lang === 'ru' ? 'Шаги' : 'Steps', exact: true }).click();
-          }
+          await id('chartsMetricSelect').getByRole('button', { name: lang === 'ru' ? 'Шаги' : 'Steps', exact: true }).click();
           const steps = id('dailyStepsChart');
           const stepPlot = steps.getByTestId('interactiveChart');
           await stepPlot.scrollIntoViewIfNeeded();
           const stepBox = await stepPlot.boundingBox();
           assert(stepBox && stepBox.height === 150);
-          await stepPlot.click({ position: { x: Math.floor(stepBox.width * 0.7), y: 60 } });
+          await stepPlot.click({ position: { x: Math.floor(stepBox.width - 10), y: 60 } });
           const stepDate = id('chartClearPoint-steps');
           await stepDate.waitFor();
-          const value = await steps.getByTestId('chartCursorValues').innerText();
-          assert(/(?:^|\s)0(?:\s|$)/.test(value), 'steps cursor did not show the logged zero');
+          const value = steps.getByTestId('chartCursorValues').getByText('0', {exact:true});
+          await value.waitFor({timeout:3000});
           await stepDate.click();
           await stepDate.waitFor({state:'hidden'});
           assert.equal(await id('chartsPeriodSelect').innerText(),range);
