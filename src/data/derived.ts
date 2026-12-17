@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { adaptiveTDEE, makeDayModel, type AdaptiveResult } from '../core/adaptive';
+import { tracksFood } from '../core/progressWithoutFood';
 import type { ISODate } from '../core/dates';
 import { windowStats, PaceIndex, weightNear, type EnergyResult } from '../core/energy';
 import type { DayMap, KeepMap, Profile } from '../core/types';
@@ -15,14 +16,14 @@ export interface Derived {
 
 export function computeDerived(profile: Profile, days: DayMap, keep: KeepMap, sel: ISODate): Derived {
   const ctx = { profile, days };
-  const supervised = profile.supervisedOnboarding === true;
-  const model = supervised ? () => null : makeDayModel(ctx);
+  const needsEnergy = profile.supervisedOnboarding !== true && tracksFood(profile);
+  const model = needsEnergy ? makeDayModel(ctx) : () => null;
   const e = days[sel] || {};
   return {
     model,
     today: model(e, sel),
     week: windowStats(days, sel, 7, (x, d) => model(x, d)),
-    adaptive: supervised ? null : adaptiveTDEE(sel, ctx, keep),
+    adaptive: needsEnergy ? adaptiveTDEE(sel, ctx, keep) : null,
     pace: new PaceIndex(days).paceBefore(sel),
     weight: weightNear(days, sel),
   };

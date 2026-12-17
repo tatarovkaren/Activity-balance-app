@@ -108,6 +108,7 @@ function lastChange(profile: Profile, today: ISODate): ISODate | undefined {
  * (окно 4 недели, необычные дни исключены). null — рекомендации нет (рано, пауза, всё по плану, отложена).
  */
 export function weeklyAdvice(profile: Profile, days: DayMap, keep: KeepMap, today: ISODate): AdviceResult | null {
+  if (profile.trackingMode === 'withoutFood') return null;
   const week = mondayOf(today);
   if ((profile.advice || []).some((m) => m.week === week && m.action === 'applied' && m.at <= today)) return null;
   const g = activeGoal(profile.goals, today);
@@ -125,6 +126,7 @@ export function weeklyAdvice(profile: Profile, days: DayMap, keep: KeepMap, toda
 
 /** Разбор окна из 4 недель, заканчивающегося днём end. */
 export function analyze(profile: Profile, days: DayMap, keep: KeepMap, g: GoalSetting, end: ISODate): Advice | null {
+  if (profile.trackingMode === 'withoutFood') return null;
   const r = adaptiveTDEE(end, { profile, days }, keep);
   const excl = new Set((r?.exclList || []).filter(x => x.why === 'incomplete').map((x) => x.d));
   const win: ISODate[] = [];

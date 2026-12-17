@@ -481,7 +481,7 @@ export function savedPlan(profile: Profile, sel: ISODate): PlanSnapshot | undefi
   return saved;
 }
 export function dayPlan(profile: Profile, days: DayMap, keep: KeepMap, sel: ISODate): DayPlan {
-  if (profile.supervisedOnboarding === true) return { kind: 'none' };
+  if (profile.supervisedOnboarding === true || profile.trackingMode === 'withoutFood') return { kind: 'none' };
   const saved = savedPlan(profile, sel);
   if (!saved) return calculateDayPlan(profile, days, keep, sel);
   const base = shiftDate(saved.anchor,-1);
@@ -513,6 +513,7 @@ export function savedPlanRisks(t: Targets, r: AdaptiveResult | null, profile: Pr
  * Explicit recalc/goal change appends only a materially changed same-day revision.
  * A new effective date/weekly anchor is still recorded. */
 export function capturePlan(profile: Profile, days: DayMap, keep: KeepMap, today: ISODate, now: number, explicit = false): Profile {
+  if (profile.trackingMode === 'withoutFood') return profile;
   const current = savedPlan(profile,today);
   if (current && !explicit) return profile;
   const p = calculateDayPlan(profile,days,keep,today);

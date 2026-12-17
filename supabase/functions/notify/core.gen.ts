@@ -97,6 +97,7 @@ export type Plan = 'free' | 'premium';
 /** Режим интерфейса: Лайт или Продвинутый. Basic сохраняется в типе для чтения старых профилей. */
 export type UiMode = 'chill' | 'basic' | 'advanced';
 export const UI_MODES: UiMode[] = ['chill', 'advanced'];
+export type TrackingMode = 'withFood' | 'withoutFood';
 
 /** Причины ручной отметки «Необычный день». «cycle» — только в женском режиме. */
 export type AnomalyReason = 'trip' | 'feast' | 'illness' | 'incomplete' | 'cycle' | 'other';
@@ -138,6 +139,8 @@ export interface Profile {
   plan: Plan;
   /** Лайт по умолчанию, Продвинутый показывает детали. Старый Базовый считывается как Лайт. */
   uiMode: UiMode;
+  /** Independent of Light/Advanced; absent in existing profiles means with food. */
+  trackingMode?: TrackingMode;
   /** Компоновка для широкого экрана: независима от объёма отображаемой информации. */
   layoutMode?: LayoutMode;
   /** Анкета первого входа пройдена (пол, дата рождения, рост, вес). Нет — показываем анкету. */
