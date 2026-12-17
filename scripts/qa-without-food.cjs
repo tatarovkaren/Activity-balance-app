@@ -73,7 +73,15 @@ async function run() {
           assert(period && metric && metric.y - (period.y + period.height) >= 5);
           await id('chartsMetricSelect').getByRole('button', {name:lang === 'ru' ? 'Шаги' : 'Steps',exact:true}).click();
           const stepChart = id('dailyStepsChart');
-          await stepChart.getByTestId('interactiveChart').getByText(lang === 'ru' ? /Медиана:\s*1234/ : /Median:\s*1234/).waitFor();
+          const plot = stepChart.getByTestId('interactiveChart');
+          await plot.getByText(lang === 'ru' ? /Медиана:\s*\d/ : /Median:\s*\d/).waitFor();
+          const plotBox = await plot.boundingBox();
+          await plot.click({position:{x:Math.floor(plotBox.width - 10),y:60}});
+          const date = stepChart.getByTestId('chartClearPoint-steps');
+          await date.waitFor();
+          await stepChart.getByTestId('chartCursorValues').getByText(/^1[ ,\s]?234$/).waitFor();
+          await date.click();
+          await date.waitFor({state:'hidden'});
           await id('tab-profile').click();
           await ensureProfileSection('trackingMode', 'goals');
           await id('trackingMode').getByRole('button').first().click();
