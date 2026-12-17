@@ -344,6 +344,21 @@ async function main() {
           if(!await id('uiMode').isVisible()) await id('profileSection-appearance').click();
           await id('uiMode').getByRole('button').nth(mode).click();
           await id('tab-day').click();
+          // Reproduce the single chat action on a narrow screen with enlarged text.
+          await id('diaryReliabilityCompact').waitFor();
+          const originalSize = p.viewportSize();
+          await p.setViewportSize({width: 277, height: 580});
+          const enlarged = await p.addStyleTag({content: `
+            [data-testid="diaryCoachActions"] > :has([data-testid="dayCuratorShortcut"]),
+            [data-testid="coachStreamArchive-client"] { display: none !important; }
+            [data-testid="coachStreamOpen-client"] * { font-size: 22px !important; line-height: 32px !important; }
+          `});
+          const chatBox = await id('coachStreamOpen-client').boundingBox();
+          const reliabilityBox = await id('diaryReliabilityCompact').boundingBox();
+          assert(chatBox && reliabilityBox && chatBox.y + chatBox.height <= reliabilityBox.y,
+            'chat action overlaps reliability at increased font size');
+          await enlarged.evaluate(el => el.remove());
+          await p.setViewportSize(originalSize);
           await id('coachStreamOpen-client').click();
           await id('coachStreamDialog-client').waitFor();
           const linked=id('coachStreamReportLink'), input=id('coachStreamInput');

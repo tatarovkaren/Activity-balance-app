@@ -115,7 +115,7 @@ export function CoachStreamButton({ role, peer, name, demo, compact, report, not
   useEffect(() => {
     if (notice && !dialog) { void open(); onNotice?.(); }
   }, [dialog, notice, onNotice, open]);
-  return <View ref={anchor} collapsable={false} style={compact ? { flexBasis: 0, flexGrow: 1, minWidth: 0, marginTop: 4 } : { alignSelf: 'flex-start' }}>
+  return <View ref={anchor} collapsable={false} style={compact ? { minWidth: 0, marginTop: 4 } : { alignSelf: 'flex-start' }}>
     <Row gap={4} style={{ flexWrap: 'wrap' }}>
       <Btn small title={C.title + (count ? ' · ' + f.int(count) : '')} testID={'coachStreamOpen-' + role}
         style={compact ? diaryCoachActionStyle : { minHeight: 44 }} onPress={() => { void open(); }} />

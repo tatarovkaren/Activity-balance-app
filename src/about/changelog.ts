@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.80.2',
+    ru: ['В Light и Advanced карточка достоверности больше не перекрывает кнопку «Переписка» при крупном шрифте.'],
+    en: ['In Light and Advanced, the data reliability card no longer overlaps the chat button at larger text sizes.'],
+  },
+  {
     v: '0.80.1',
     ru: ['На графике веса и жира цель и прогноз теперь слева, выбор периода справа. Пояснения открываются по кнопке «i» у заголовка.', 'Кнопки «i» получили единый сиреневый фон. Стрелки выбора дня выровнены по высоте календаря.'],
     en: ['The weight and body fat chart shows your goal and forecast on the left and periods on the right. Tap the i button by the title for details.', 'Info buttons now share a lilac background. Day arrows match the calendar button height.'],
