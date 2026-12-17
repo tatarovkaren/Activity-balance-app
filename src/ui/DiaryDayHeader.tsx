@@ -11,7 +11,7 @@ import { CoachReplyBanner } from './CoachReplies';
 import { DayCuratorShortcut } from './DayCuratorShortcut';
 import { DiaryModeHeading } from './DiaryModeHeading';
 import { Row, T } from './kit';
-import { useTheme } from './theme';
+import { useFs, useTheme } from './theme';
 
 export function DiaryDayHeader({mode, date, onPick}: {
   mode: 'chill' | 'advanced'; date: ISODate; onPick: (d: ISODate) => void;
@@ -19,6 +19,7 @@ export function DiaryDayHeader({mode, date, onPick}: {
   const t = useTheme();
   const {lang, tx} = useI18n();
   const {width} = useWindowDimensions();
+  const badgeFont = useFs()(12);
   const tight = width < 340;
   const {data: {profile, days, keep}} = useStore();
   const today = todayISO();
@@ -68,17 +69,20 @@ export function DiaryDayHeader({mode, date, onPick}: {
         {year && tight ? <T size={10} muted>{year}</T> : null}
       </Pressable>
     </View>
-    <Row gap={2} style={{flexWrap:'nowrap', justifyContent:'flex-end'}}>
+    <Row gap={2} style={{flexWrap:'nowrap', alignItems:'center'}}>
+      <View style={{flex:1, minWidth:0, alignItems:'flex-start'}}>
+        {date > today ? <View testID="futureDayBanner" style={{
+          maxWidth:'100%', height:28, justifyContent:'center', paddingHorizontal:6,
+          borderRadius:8, backgroundColor:buttonColors(t.dark).backgroundColor,
+        }}>
+          <T bold size={12} numberOfLines={1}>{lang === 'ru'
+            ? (width < 158 + 18 * badgeFont ? 'Черновик' : 'Черновик · Дата ещё не наступила')
+            : (width < 158 + 10 * badgeFont ? 'Draft' : 'Draft · Future date')}</T>
+        </View> : null}
+      </View>
       {nav(-1)}{nav(1)}
       <View ref={cal} collapsable={false}><CalendarButton onPress={() => { void open(); }} /></View>
     </Row>
-    {date > today ? <View testID="futureDayBanner" style={{marginTop: 6, padding: 8, borderRadius: 8,
-      backgroundColor: buttonColors(t.dark).backgroundColor}}>
-      <T bold size={13}>{lang === 'ru' ? 'Черновик · Дата ещё не наступила' : 'Draft · Future date'}</T>
-      <T size={12}>{lang === 'ru'
-        ? 'Можно заполнять дневник. Отправить отчёт куратору можно с выбранного дня.'
-        : 'You can log entries now and send the report to your coach from the selected day.'}</T>
-    </View> : null}
     <View testID="diaryCoachActions" style={{flexDirection:'row', gap:6, alignItems:'stretch'}}>
       <DayCuratorShortcut compact />
       <CoachReplyBanner compact onReport={onPick} />
