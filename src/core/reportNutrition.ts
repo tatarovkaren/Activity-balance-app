@@ -15,11 +15,15 @@ function readGoals(value: unknown): NutritionGoals | undefined {
 }
 
 /** Save only the final goals, not the inputs used to calculate them. */
-export function reportNutritionPatch(sentAt: number, plan: DayPlan): Pick<DayEntry, 'reportSentAt' | 'reportNutrition'> {
+export function reportNutritionPatch(sentAt: number, plan: DayPlan, withoutFood = false): Pick<DayEntry, 'reportSentAt' | 'reportNutrition'> {
   return {
     reportSentAt: sentAt,
-    reportNutrition: { sentAt, targets: (plan.kind === 'ok' ? readGoals(plan.targets) : undefined) ?? null },
+    reportNutrition: withoutFood ? { sentAt, withoutFood: true, targets: null } : { sentAt, targets: (plan.kind === 'ok' ? readGoals(plan.targets) : undefined) ?? null },
   };
+}
+
+export function isWithoutFoodReport(entry: DayEntry): boolean {
+  return entry.reportSentAt != null && entry.reportNutrition?.sentAt === entry.reportSentAt && entry.reportNutrition?.withoutFood === true;
 }
 
 /** The server sends null when nutrition sharing is disabled. An older sender may have no snapshot. */
@@ -28,7 +32,7 @@ export function getReportNutrition(entry: DayEntry, legacyPlan: () => DayPlan): 
   source: 'snapshot' | 'snapshotMissing' | 'legacy' | 'hidden';
 } {
   const saved = entry.reportNutrition;
-  if (saved === null) return { source: 'hidden' };
+  if (saved === null || isWithoutFoodReport(entry)) return { source: 'hidden' };
   if (saved && entry.reportSentAt != null && saved.sentAt === entry.reportSentAt) {
     const goals = readGoals(saved.targets);
     return goals ? { source: 'snapshot', goals } : { source: 'snapshotMissing' };

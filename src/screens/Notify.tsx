@@ -1,3 +1,4 @@
+import { tracksFood } from '../core/progressWithoutFood';
 // Профиль → «Уведомления»: что и во сколько присылать, пуш в этом браузере и Telegram-бот.
 // Настройки лежат в профиле (уходят на сервер вместе с ним), отправляет функция supabase/functions/notify.
 
@@ -127,7 +128,8 @@ function NotifyCardContent() {
       <T muted size={12}>{N.intro}</T>
       <T muted size={12}>{L.lang==='ru'?'Все категории включены по умолчанию после подключения канала доставки. Любую можно отключить. Разрешения на фото — отдельно.':'All categories default to on after connecting a delivery channel. You can turn each off. Photo permissions are separate.'}</T>
       <Gap h={8} />
-      {NOTIFY_KINDS.map((k) => (
+      {!tracksFood(data.profile) ? <T muted size={12} testID="notifyDiaryPaused">{L.lang === 'ru' ? 'Напоминание о питании приостановлено. Его настройка сохранится при смене режима.' : 'The food reminder is paused. Its setting is kept when you switch modes.'}</T> : null}
+      {NOTIFY_KINDS.filter(k => k !== 'diary' || tracksFood(data.profile)).map((k) => (
         <View key={k} style={{ marginBottom: 8 }}>
           <Row>
             <T size={14} style={{ flex: 1 }}>{N.kind[k]}</T>

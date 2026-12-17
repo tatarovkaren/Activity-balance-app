@@ -1,3 +1,5 @@
+import { isWithoutFoodReport } from '../core/reportNutrition';
+import { tracksFood } from '../core/progressWithoutFood';
 // Кабинет куратора (веб): все клиенты на одном экране — кто не отчитался или не взвешивался,
 // у кого низкая надёжность, темп и прогноз цели; ниже — отчёт дня выбранного клиента и комментарий.
 
@@ -93,8 +95,8 @@ function statusOf(L: I18n, days: DayMap, today: ISODate): ClientRow['status'] {
   for (let i = 0; i < 30; i++) if (days[shiftDate(today, -i)]?.weight) { lastW = shiftDate(today, -i); break; }
   const noW = lastW ? dayDiff(lastW, today) : 30;
   if (noW >= 3) return { text: S.noWeight(noW), tone: 'warn' };
+  if (e?.reportSentAt) return { text: S.sent, tone: 'ok' };
   if (!e || !(e.kcal || e.protein)) return { text: S.noReport, tone: 'warn' };
-  if (e.reportSentAt) return { text: S.sent, tone: 'ok' };
   return { text: S.filled, tone: 'ok' };
 }
 
@@ -103,7 +105,7 @@ function makeRowSelector(today: ISODate, L: I18n) {
     return (c: Pick<ClientRow, 'id' | 'profile' | 'days' | 'name'>): ClientRow => {
         const previous = memo.get(c);
         if (previous) return previous;
-        const r = adaptiveTDEE(today, { profile: c.profile, days: c.days }, {});
+        const r = tracksFood(c.profile) ? adaptiveTDEE(today, { profile: c.profile, days: c.days }, {}) : null;
         let weight: number | undefined;
         let weightDate: ISODate | undefined;
         for (let i = 0; i < 14 && !weight; i++) {
@@ -558,7 +560,8 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
     if (sentAt != null && Number.isFinite(sentAt) && sentAt > 0) onReportViewed(c.id, d, sentAt);
   }, [onReportViewed, c.id, d, sentAt]);
   const historyPlan = showDynamics && e && d !== today ? dayPlan(c.profile, c.days, {}, d) : c.plan;
-  const planView = showDynamics ? curatorPlanView(c.profile, e, historyPlan) : null;
+  const showFoodDynamics = tracksFood(c.profile) && !(e && isWithoutFoodReport(e));
+  const planView = showDynamics && showFoodDynamics ? curatorPlanView(c.profile, e, historyPlan) : null;
   const planSummary = planView && (() => {
     switch (planView.kind) {
       case 'sharedPlan':
@@ -750,7 +753,7 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
             {showDynamics ? (
               <View testID="curatorClientCharts">
                 {c.weight != null && c.weightDate ? <T size={13}>{A.lastWeighIn(f.num(c.weight, 2), f.dm(c.weightDate))}</T> : null}
-                <T size={13}>{A.goalForecast(c.goal)}</T>
+                {showFoodDynamics ? <><T size={13}>{A.goalForecast(c.goal)}</T>
                 {c.r?.quality ? <T size={12} muted>{C.cols[4]}: {qualityLabel(L, c.r.quality)}</T> : null}
                 <T size={13} bold={planView?.kind === 'report' || (planView?.kind === 'sharedPlan' && planView.plan.kind === 'ok')} testID="curatorProgressPlan">{planSummary}</T>
                 {c.profile.goals?.length ? <T muted size={12}>{C.goalHistory([...c.profile.goals].reverse().slice(0, 6).map(g => historyLine(L, g)).join('; '))}</T> : null}
@@ -758,7 +761,7 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
                   {c.r?.quality ? <T muted size={12}>{C.cols[4]}: {qualityLabel(L, c.r.quality)}. {reliabilityDetails(L, c.r)}</T> : null}
                   {c.r?.E != null ? <T muted size={12}>{C.cols[3]}: {f.int(c.r.E)} {tx.common.kcal}{c.r.alpha === 0 ? C.formula : ''}</T> : null}
                   {c.r?.exclList.length ? <T muted size={12}>{C.excluded(c.r.exclList.map(x => `${f.dm(x.d)} ${reasonText(L, x.why)}${x.auto ? C.autoMark : ''}`).join(', '))}</T> : null}
-                </PopupInfo> : null}
+                </PopupInfo> : null}</> : null}
                 <GainDynamics anchor={today} profile={c.profile} days={c.days} details scope="curator" />
                 <DiaryCharts sel={today} profile={c.profile} days={c.days} keep={NO_OVERRIDES} advanced compact scope="curator" />
               </View>

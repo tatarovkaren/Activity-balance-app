@@ -38,3 +38,13 @@ describe('report nutrition goals', () => {
     expect(getReportNutrition({ ...patch, reportNutrition: { sentAt: at, targets: { kcal: -1, protein: 1, fat: 1, carbs: 1 } } }, () => clientPlan)).toEqual({ source: 'snapshotMissing' });
   });
 });
+
+it('omits nutrition only for the exact no-food report version', () => {
+  const at = 100;
+  const fallback = () => { throw new Error('no legacy inference when nutrition is withheld'); };
+  const patch = reportNutritionPatch(at, { kind: 'none' }, true);
+  expect(patch).toEqual({ reportSentAt: at, reportNutrition: { sentAt: at, targets: null, withoutFood: true } });
+  expect(getReportNutrition({ ...patch, kcal: 2200 }, fallback)).toEqual({ source: 'hidden' });
+  expect(getReportNutrition({ ...patch, reportSentAt: at + 1 }, () => ({ kind: 'none' })).source).toBe('legacy');
+  expect(reportNutritionPatch(at + 1, { kind: 'none' }).reportNutrition).not.toHaveProperty('withoutFood');
+});

@@ -10,7 +10,7 @@ import { AnchoredDataDialog, measureDialogAnchor } from './AnchoredDataDialog';
 import { Btn, Note, Row, T } from './kit';
 import { useTheme } from './theme';
 
-export function useDayReportAction(date: ISODate, plan: DayPlan) {
+export function useDayReportAction(date: ISODate, plan: DayPlan, withoutFood = false) {
   const { data, session, setDay, reportState, sync, localSaveFailed } = useStore();
   const { lang, tx, f } = useI18n();
   const t = useTheme();
@@ -57,7 +57,7 @@ export function useDayReportAction(date: ISODate, plan: DayPlan) {
   const submit = () => {
     if (date > todayISO() || !canSend || confirm?.day !== date || closing || submitted.current) return;
     submitted.current = true;
-    setDay(date, reportNutritionPatch(Math.max(Date.now(), (dayStamp ?? 0) + 1), plan));
+    setDay(date, reportNutritionPatch(Math.max(Date.now(), (dayStamp ?? 0) + 1), plan, withoutFood));
     setNoCurator(undefined);
     dismiss();
   };
@@ -81,6 +81,7 @@ export function useDayReportAction(date: ISODate, plan: DayPlan) {
       <T bold>{f.dmy(confirm.day)}</T>
       <T muted>{demo ? (isRu ? 'Демо: отчёт не будет отправлен.' : 'Demo: this report is not sent.')
         : (isRu ? 'Куратор: ' : 'Coach: ') + data.curator?.name}</T>
+      {withoutFood ? <T muted testID="reportWithoutFoodNotice">{isRu ? 'В этом отчёте не будет питания, даже если за этот день уже есть записи о еде.' : 'This report excludes nutrition, even if food was already logged for this day.'}</T> : null}
       <Row gap={8} style={{ flexWrap: 'wrap' }}>
         <Btn title={tx.chill.cancel} onPress={dismiss} style={{ flexGrow: 1 }} />
         <Btn kind="solid" title={demo ? (isRu ? 'Сохранить демо' : 'Save demo') : tx.day.report.send}

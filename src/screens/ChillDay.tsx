@@ -58,7 +58,7 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
   const derived = useDerived(profile, days, keep, sel);
   const plan = useMemo(() => dayPlan(profile, days, keep, sel), [profile, days, keep, sel]);
   const [showMeasures, setShowMeasures] = useState(false);
-  const report = useDayReportAction(sel, plan);
+  const report = useDayReportAction(sel, plan, !foodTracking);
   const [active, setActive] = useState<DataSection | null>(null);
   const anchors = useRef<Partial<Record<DataSection, React.ElementRef<typeof View> | null>>>({});
   const [anchor, setAnchor] = useState<Awaited<ReturnType<typeof measureDialogAnchor>>>(null);

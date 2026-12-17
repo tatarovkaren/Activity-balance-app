@@ -157,3 +157,14 @@ it('pauses food diary reminders without overwriting preferences', () => {
   expect(normPrefs(raw, 'ru', 'withFood')).toMatchObject({ diary: { on: true, time: '21:15' } });
   expect(raw.diary.on).toBe(true);
 });
+
+it('continues independent reminders, suspends food dispatch, and resumes without mutating saved preferences', () => {
+  const raw = { diary: { on: true, time: '21:15' }, weigh: { on: true, time: '08:00' }, weekly: { on: true }, tz: 'UTC' };
+  const off = normPrefs(raw, 'ru', 'withoutFood');
+  const on = normPrefs(raw, 'ru', 'withFood');
+  expect(dueReminders(off, new Date('2026-12-14T21:15Z'), undefined).map(x => x.kind)).not.toContain('diary');
+  expect(dueReminders(on, new Date('2026-12-14T21:15Z'), undefined).map(x => x.kind)).toContain('diary');
+  expect(dueReminders(off, new Date('2026-12-14T08:30Z'), undefined).map(x => x.kind)).toContain('weigh');
+  expect(dueReminders(off, new Date('2026-12-14T10:30Z'), undefined).map(x => x.kind)).toContain('weekly');
+  expect(off).toMatchObject({ comment: { on: true }, report: { on: true } });
+});

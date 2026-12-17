@@ -227,6 +227,7 @@ export interface DayEntry extends WorkoutFields {
   /** Отчёт дня отправлен куратору (время, мс). */
   reportSentAt?: number;
   reportNutrition?: {
+    withoutFood?: true;
     sentAt: number;
     targets: { kcal: number; protein: number; fat: number; carbs: number } | null;
   } | null;

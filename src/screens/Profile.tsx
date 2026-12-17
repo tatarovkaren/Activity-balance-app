@@ -159,11 +159,12 @@ export function ProfileScreen({ openHand, openHelp, openWiki, openFatSecret }: {
     data.curator.share.photos ? A.photosAllowed : A.photosHidden,
   ].join(' · ') : A.noCurator;
   const notify = withDefaults(p.notify);
+  const enabledNotifications = notificationCount(notify);
   const notificationSummary = session.mode !== 'cloud' ? A.localNotifications :
     [
-      A.enabledNotifications(notificationCount(notify).enabled, notificationCount(notify).total),
+      A.enabledNotifications(enabledNotifications.enabled - (!foodTracking && notify.diary.on ? 1 : 0), enabledNotifications.total - (!foodTracking ? 1 : 0)),
       notify.weigh.on ? A.weighTime(notify.weigh.time, notify.weigh.weekendTime ?? notify.weigh.time) : null,
-      notify.diary.on ? A.diaryTime(notify.diary.time) : null,
+      foodTracking && notify.diary.on ? A.diaryTime(notify.diary.time) : null,
     ].filter(Boolean).join(' · ');
   const [birth, setBirth] = useState(f.dateInput(p.birthDate));
   const [birthSource, setBirthSource] = useState({ format: f, saved: p.birthDate });

@@ -80,7 +80,7 @@ export function DayScreen({
   const score: DayScore | null = tg ? scoreDay(e, sel, tg, profile, now) : null;
   const mode = plan.kind === 'none' ? undefined : plan.setting.mode;
   const [confirmClear, setConfirmClear] = useState(false);
-  const report = useDayReportAction(sel, plan);
+  const report = useDayReportAction(sel, plan, !foodTracking);
   const { topAnchor, nutritionAnchor, open: openFoodMenu, dialog: foodDialog } = useDayFoodDialog();
   const [measureEdit, setMeasureEdit] = useState<ISODate>();
   const [commentEdit, setCommentEdit] = useState<ISODate>();
