@@ -1,3 +1,4 @@
+import { InfoBadge } from './DayDisclosure';
 import { useRef, useState, type ElementRef, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import type { AdaptiveResult } from '../core/adaptive';
@@ -63,9 +64,7 @@ export function DiaryReliability({ date, days, adaptive, curator = false, help, 
           position: 'absolute', top: 0, right: 0, bottom: 0, width: 44, alignItems: 'center',
           paddingTop: 6, opacity: pressed ? 0.7 : 1,
         })}>
-        <View style={{ width: 24, height: 24, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: t.line, borderRadius: 12 }}>
-          <T bold size={13} color={t.amber}>i</T>
-        </View>
+        <InfoBadge />
       </Pressable>
     </View>
     {dialog ? <AnchoredDataDialog anchor={dialog.anchor} measureAnchor={measure} closing={dialog.closing}

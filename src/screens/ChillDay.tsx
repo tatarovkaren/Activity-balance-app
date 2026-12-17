@@ -13,8 +13,6 @@ import { kcalMismatch, dayKcal } from '../core/energy';
 import { DiaryCharts } from './Charts';
 import { AdviceCard } from './Advice';
 import { DisclosureTrigger } from '../ui/DayDisclosure';
-import { goalForecast } from '../core/adaptive';
-import { goalText } from '../ui/format';
 import { dayPlan } from '../core/targets';
 import { scoreDay } from '../core/dayscore';
 import { useDayScoreClock } from '../ui/useDayScoreClock';
@@ -142,9 +140,7 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
     <View testID="chillDay">
       <DiaryDayHeader mode="chill" date={sel} onPick={setSel} />
       <DiaryProgress date={sel} days={days} entry={e} adaptive={derived.adaptive} plan={plan} />
-      <DiaryCharts sel={sel} profile={profile} days={days} keep={keep} advanced compact bodyTrend free={storePlan === 'free'}
-        bodyTrendFooter={profile.goalWeightKg != null ? <T muted size={12} style={{marginTop:6}}>{goalText(L,
-          goalForecast(derived.adaptive, sel, profile.goalWeightKg, e.weight ?? derived.weight))}</T> : null} />
+      <DiaryCharts sel={sel} profile={profile} days={days} keep={keep} advanced compact bodyTrend free={storePlan === 'free'} />
       {foodDialog ? <DayFoodDialog {...foodDialog} date={sel} setDate={setSel} openFood={openFood} openPhoto={openPhoto} openFatSecret={openFatSecret} /> : null}
       <Gap h={8} />
       <Card title={L.lang === 'ru' ? 'Дневной отчёт' : 'Daily report'}>
