@@ -247,6 +247,11 @@ async function main() {
         await id('tab-day').click();
         await id('steps').fill('0');
         await id('steps').press('Tab');
+        // Add a second real demo weigh-in so the Day chart can show and clear a point.
+        await id('prevDay').click();
+        await id('weight').fill('72');
+        await id('weight').press('Tab');
+        await id('nextDay').click();
         for (const mode of [0,1]) {
           await id('tab-profile').click();
           if (!await id('uiMode').isVisible()) await id('profileSection-appearance').click();
@@ -264,6 +269,24 @@ async function main() {
           }
           assert.equal(await id('closeDay').count(),0);
           assert.equal(await id('reopenDay').count(),0);
+          const dayBodyPlot = id('dayWeightTrendCharts').getByTestId('interactiveChart');
+          await dayBodyPlot.scrollIntoViewIfNeeded();
+          const dayBodyBox = await dayBodyPlot.boundingBox();
+          const dayHeader = id('bodyTrendHeader');
+          const originalHeaderHeight = await dayHeader.evaluate(el => el.getBoundingClientRect().height);
+          const picker = id('dayTrendClearPoint');
+          assert.equal(await picker.count(), 0);
+          await dayBodyPlot.click({ position: { x: Math.floor(dayBodyBox.width * 0.6), y: 70 } });
+          await picker.waitFor();
+          const bg = node => node.evaluate(el => getComputedStyle(el).backgroundColor);
+          assert.equal(await bg(picker), await bg(id('openCalendar')), 'Day chart date does not match the lilac buttons');
+          assert.equal(await picker.getAttribute('role'), 'button');
+          assert.equal(await dayHeader.evaluate(el => el.getBoundingClientRect().height), originalHeaderHeight, 'Day chart header jumps on date selection');
+          const activePeriod = day => day.locator('[aria-pressed=true]').innerText();
+          const dayRange = await activePeriod(id('dayTrendPeriods'));
+          await picker.click();
+          await picker.waitFor({state:'hidden'});
+          assert.equal(await activePeriod(id('dayTrendPeriods')), dayRange);
           await id('tab-charts').click();
           const plot = id('interactiveChart').first();
           await plot.waitFor();
@@ -274,6 +297,7 @@ async function main() {
           assert.equal(await dateButton.count(),0,'cursor selected before chart interaction');
           await plot.click({ position: { x: Math.floor(box.width * 0.55), y: 70 } });
           await dateButton.waitFor();
+          assert.equal(await bg(dateButton), await bg(id('chartsPeriodSelect').getByRole('button').first()), 'chart date does not match the lilac buttons');
           const dateBox = await dateButton.boundingBox();
           const chartTitle = await p.getByText(lang === 'ru' ? 'ВЕС И ТРЕНД, КГ' : 'WEIGHT AND TREND, KG', {exact:true}).boundingBox();
           assert(dateBox && chartTitle && dateBox.x >= chartTitle.x + chartTitle.width, 'selected date not to the right of the heading');

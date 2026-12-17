@@ -14,7 +14,7 @@ import { normDate } from '../core/importers';
 import { useStore } from '../data/store';
 import { useDerived } from '../data/derived';
 import { Gap, Seg, T, DateField, Fields, Btn, Row, Card } from '../ui/kit';
-import { useTheme } from '../ui/theme';
+import { useFs, useTheme } from '../ui/theme';
 import { Chart } from '../ui/Chart';
 import { useI18n } from '../i18n';
 import { useAdvanced } from '../ui/mode';
@@ -27,6 +27,34 @@ const METRICS = ['weight', 'energy', 'steps', 'trajectory', 'fat', 'volumes'] as
 type Metric = typeof METRICS[number];
 
 const VOLUME_KEYS = ['chest', 'waist', 'hips', 'biceps', 'neck'] as const;
+
+// Keep the header slot in place when the cursor is cleared.
+function ChartPointButton({ date, tight, onClear, testID, dateTestID }: {
+  date: ISODate | null;
+  tight: boolean;
+  onClear: () => void;
+  testID: string;
+  dateTestID?: string;
+}) {
+  const t = useTheme();
+  const fs = useFs();
+  const { tx, f } = useI18n();
+  const size = tight ? 11 : 13;
+  const height = Math.max(26, Math.round(fs(size) * 1.4) + 6);
+  return (
+    <View style={{ width: tight ? 52 : 62, minHeight: height, alignItems: 'flex-end', justifyContent: 'center', flexShrink: 0 }}>
+      {date ? <Pressable testID={testID} accessibilityRole="button"
+        accessibilityLabel={f.dmy(date) + ', ' + tx.charts.compact.clearCursor}
+        hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }} onPress={onClear}
+        style={({ pressed }) => ({
+          minHeight: height, minWidth: 44, borderRadius: 8, borderWidth: 1, paddingHorizontal: 5,
+          alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.75 : 1, ...buttonColors(t.dark),
+        })}>
+        <T testID={dateTestID} bold size={size} numberOfLines={1}>{f.dm(date)}</T>
+      </Pressable> : null}
+    </View>
+  );
+}
 
 export function ChartsScreen({ sel }: { sel: ISODate }) {
   const { data, plan } = useStore();
@@ -151,12 +179,8 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
     return {
       compactHeader: true,
       style: { paddingVertical: 9, marginBottom: 8 },
-      right: date ? <Pressable testID={'chartClearPoint-' + m}
-        accessibilityRole="button" accessibilityLabel={f.dmy(date) + ', ' + B.clearCursor}
-        hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }} onPress={() => selectPoint(m, null)}
-        style={({ pressed }) => ({ flexShrink: 0, alignItems: 'flex-end', opacity: pressed ? 0.65 : 1 })}>
-        <T muted size={tightPeriods ? 11 : 13} numberOfLines={1}>{f.dm(date)}</T>
-      </Pressable> : undefined,
+      right: <ChartPointButton date={date} tight={tightPeriods}
+        onClear={() => selectPoint(m, null)} testID={'chartClearPoint-' + m} />,
     };
   };
   const popupHelp = chartTab || scope === 'curator';
@@ -208,14 +232,8 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
               {showGoal ? <T size={13}>{goalText(L, forecast)}</T> : null}
             </PopupInfo>
             <View style={{flex:1}} />
-            <View style={{minWidth:tightPeriods ? 36 : 54, alignItems:'stretch', flexShrink:0, paddingTop:1}}>
-              {bodyDate ? <Pressable testID="dayTrendClearPoint" accessibilityRole="button"
-                accessibilityLabel={f.dmy(bodyDate) + ', ' + B.clearCursor}
-                hitSlop={{top:8,bottom:8,left:6,right:4}} onPress={() => setBodyCursor(undefined)}
-                style={({pressed}) => ({alignItems:'flex-end',opacity:pressed ? 0.65 : 1})}>
-                <T testID="dayTrendPointDate" size={tightPeriods ? 11 : 13} muted numberOfLines={1}>{f.dm(bodyDate)}</T>
-              </Pressable> : null}
-            </View>
+            <ChartPointButton date={bodyDate} tight={tightPeriods} onClear={() => setBodyCursor(undefined)}
+              testID="dayTrendClearPoint" dateTestID="dayTrendPointDate" />
           </View>
           {!enoughWeight ? <T muted size={12} testID="dayTrendWeightEmpty">
             {B.needWeightTrend}{weightEmptyHint ? ' ' + weightEmptyHint : ''}

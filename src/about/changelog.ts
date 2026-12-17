@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.80.5',
+    ru: ['На «Дне» и в «Графиках» дата выбранной точки теперь выглядит как сиреневая кнопка. Нажатие убирает курсор, не меняя период.'],
+    en: ['On Day and Charts, the selected point date now appears as a lilac button. Tap it to clear the cursor without changing the date range.'],
+  },
+  {
     v: '0.80.4',
     ru: ['В Light и Advanced на вкладке «Графики» появился график шагов по дням. Янтарная линия показывает медиану за выбранный период; её видно и в PNG/PDF.', 'На вкладке «День» стрелки выбора даты выровнены с иконкой календаря.'],
     en: ['In Light and Advanced, Charts now shows daily steps. The amber line shows the median for the selected period and is included in PNG/PDF exports.', 'On Day, the date arrows align with the calendar icon.'],
