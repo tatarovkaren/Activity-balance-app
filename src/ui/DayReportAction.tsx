@@ -1,6 +1,6 @@
 import { useRef, useState, type ElementRef } from 'react';
 import { View } from 'react-native';
-import type { ISODate } from '../core/dates';
+import { todayISO, type ISODate } from '../core/dates';
 import type { DayPlan } from '../core/targets';
 import { reportDelivery } from '../core/reportDelivery';
 import { reportNutritionPatch } from '../core/reportNutrition';
@@ -21,6 +21,7 @@ export function useDayReportAction(date: ISODate, plan: DayPlan) {
   const [closing, setClosing] = useState(false);
   const [noCurator, setNoCurator] = useState<ISODate>();
   const demo = session.mode === 'demo';
+  const future = date > todayISO();
   const canSend = demo || (!!data.curator && session.mode === 'cloud');
   const dayStamp = data.days[date]?.reportSentAt;
   const state = dayStamp == null ? undefined : reportState(date, dayStamp);
@@ -42,6 +43,7 @@ export function useDayReportAction(date: ISODate, plan: DayPlan) {
   }[progress]);
 
   const open = async () => {
+    if (date > todayISO()) return;
     if (!canSend) { setNoCurator(date); return; }
     if (locked.current || (state?.pending && progress !== 'failed')) return;
     locked.current = true;
@@ -53,7 +55,7 @@ export function useDayReportAction(date: ISODate, plan: DayPlan) {
   const dismiss = () => { setClosing(true); };
   const finish = () => { setConfirm(undefined); setClosing(false); locked.current = false; };
   const submit = () => {
-    if (!canSend || confirm?.day !== date || closing || submitted.current) return;
+    if (date > todayISO() || !canSend || confirm?.day !== date || closing || submitted.current) return;
     submitted.current = true;
     setDay(date, reportNutritionPatch(Math.max(Date.now(), (dayStamp ?? 0) + 1), plan));
     setNoCurator(undefined);
@@ -64,7 +66,7 @@ export function useDayReportAction(date: ISODate, plan: DayPlan) {
       <Btn small textColor={reportLabelColor} title={tx.chill.curatorReport}
         accessibilityLabel={tx.day.report.send + '. ' + sentLabel}
         testID={testID} onPress={() => void open()} style={{ flex: 1, minHeight: 44, paddingHorizontal: 4, paddingVertical: 4 }}
-        disabled={!!state?.pending && progress !== 'failed'} />
+        disabled={future || (!!state?.pending && progress !== 'failed')} />
     </View>
   );
   const status = noCurator === date && !canSend ? <Note color={t.red}>{tx.day.report.noCurator}</Note> :
@@ -82,7 +84,7 @@ export function useDayReportAction(date: ISODate, plan: DayPlan) {
       <Row gap={8} style={{ flexWrap: 'wrap' }}>
         <Btn title={tx.chill.cancel} onPress={dismiss} style={{ flexGrow: 1 }} />
         <Btn kind="solid" title={demo ? (isRu ? 'Сохранить демо' : 'Save demo') : tx.day.report.send}
-          disabled={!canSend || closing || confirm.day !== date}
+          disabled={future || !canSend || closing || confirm.day !== date}
           onPress={submit} style={{ flexGrow: 1 }} testID="reportConfirmSubmit" />
       </Row>
     </View>

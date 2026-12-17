@@ -617,6 +617,21 @@ async function main() {
           await id('openCalendar').click();
           await id('calCoverageLegend').waitFor();
           await id('calClose').click();
+          if (viewport.id === 'phone') {
+            await id('diaryCalendarDialog').waitFor({state:'hidden'});
+            const headerHeight = () => id('sharedDiaryHeader').evaluate(el => el.getBoundingClientRect().height);
+            const beforeDraft = await headerHeight();
+            await id(mode === 0 ? 'chillNextDay' : 'nextDay').click();
+            await id('futureDayBanner').waitFor();
+            assert.equal(await headerHeight(), beforeDraft, 'draft shifted the diary');
+            const badge = await id('futureDayBanner').boundingBox();
+            const calendar = await id('openCalendar').boundingBox();
+            assert(badge && calendar && badge.x + badge.width < calendar.x &&
+              Math.abs(badge.y + badge.height / 2 - calendar.y - calendar.height / 2) < 1);
+            assert(await id(mode === 0 ? 'chillSendReport' : 'sendReport').isDisabled());
+            await id('diaryDateButton').click();
+            await id('futureDayBanner').waitFor({state:'hidden'});
+          }
           // The viewport changes on the same page, as when a passport foldable opens/closes.
           // Preserve the selected date and target, without relaunching or resetting the diary.
           if(viewport.id.startsWith('passport-')) {

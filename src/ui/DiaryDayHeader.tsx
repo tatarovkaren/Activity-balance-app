@@ -11,7 +11,7 @@ import { CoachReplyBanner } from './CoachReplies';
 import { DayCuratorShortcut } from './DayCuratorShortcut';
 import { DiaryModeHeading } from './DiaryModeHeading';
 import { Row, T } from './kit';
-import { useTheme } from './theme';
+import { useFs, useTheme } from './theme';
 
 export function DiaryDayHeader({mode, date, onPick}: {
   mode: 'chill' | 'advanced'; date: ISODate; onPick: (d: ISODate) => void;
@@ -19,6 +19,7 @@ export function DiaryDayHeader({mode, date, onPick}: {
   const t = useTheme();
   const {lang, tx} = useI18n();
   const {width} = useWindowDimensions();
+  const badgeFont = useFs()(12);
   const tight = width < 340;
   const {data: {profile, days, keep}} = useStore();
   const today = todayISO();
@@ -40,12 +41,13 @@ export function DiaryDayHeader({mode, date, onPick}: {
   const nav = (delta: number) => <Pressable accessibilityRole="button"
     accessibilityLabel={lang === 'ru' ? delta < 0 ? 'Предыдущий день' : 'Следующий день' : delta < 0 ? 'Previous day' : 'Next day'}
     testID={mode === 'chill' ? delta < 0 ? 'chillPrevDay' : 'chillNextDay' : delta < 0 ? 'prevDay' : 'nextDay'}
-    disabled={delta > 0 && date >= today} onPress={() => onPick(shiftDate(date, delta))}
+    onPress={() => onPick(shiftDate(date, delta))}
     hitSlop={{top: 4, bottom: 4}}
-    style={{minWidth: 30, height: 32, borderWidth: 1, borderRadius: 10, ...buttonColors(t.dark), opacity: delta > 0 && date >= today ? 0.4 : 1, justifyContent:'center', alignItems:'center'}}>
+    style={{minWidth: 30, height: 32, borderWidth: 1, borderRadius: 10, ...buttonColors(t.dark), justifyContent:'center', alignItems:'center'}}>
     <T size={24} style={{lineHeight: 28}}>{delta < 0 ? '‹' : '›'}</T>
   </Pressable>;
   const dateText = <T bold size={tight ? 14 : 18} color={date === today ? t.amber : t.text}
+    style={{fontVariant: ['tabular-nums']}}
     testID={mode === 'chill' ? 'chillSelectedDate' : 'advancedSelectedDate'}>
     {selected.getDate() + ' ' + month}{year && !tight ? <T size={13} muted>{' ' + year}</T> : null}
   </T>;
@@ -57,12 +59,27 @@ export function DiaryDayHeader({mode, date, onPick}: {
         testID="diaryDateButton"
         accessibilityLabel={date === today ? label + ', ' + tx.common.today
           : label + (lang === 'ru' ? ', вернуться на сегодня' : ', back to today')}
-        onPress={() => onPick(today)} style={{minHeight:34, justifyContent:'center', alignItems:'flex-end',flexShrink:0}}>
+        onPress={() => onPick(today)} style={({ pressed }) => ({
+          minHeight: 34, justifyContent: 'center', alignItems: 'center', flexShrink: 0,
+          borderWidth: 1, borderRadius: 10, paddingHorizontal: tight ? 4 : 8,
+          ...(date !== today ? buttonColors(t.dark) : { borderColor: 'transparent' }),
+          opacity: pressed ? 0.75 : 1,
+        })}>
         {dateText}
         {year && tight ? <T size={10} muted>{year}</T> : null}
       </Pressable>
     </View>
-    <Row gap={2} style={{flexWrap:'nowrap', justifyContent:'flex-end'}}>
+    <Row gap={2} style={{flexWrap:'nowrap', alignItems:'center'}}>
+      <View style={{flex:1, minWidth:0, alignItems:'flex-start'}}>
+        {date > today ? <View testID="futureDayBanner" style={{
+          maxWidth:'100%', height:28, justifyContent:'center', paddingHorizontal:6,
+          borderRadius:8, backgroundColor:buttonColors(t.dark).backgroundColor,
+        }}>
+          <T bold size={12} numberOfLines={1}>{lang === 'ru'
+            ? (width < 158 + 18 * badgeFont ? 'Черновик' : 'Черновик · Дата ещё не наступила')
+            : (width < 158 + 10 * badgeFont ? 'Draft' : 'Draft · Future date')}</T>
+        </View> : null}
+      </View>
       {nav(-1)}{nav(1)}
       <View ref={cal} collapsable={false}><CalendarButton onPress={() => { void open(); }} /></View>
     </Row>
@@ -72,7 +89,7 @@ export function DiaryDayHeader({mode, date, onPick}: {
     </View>
     {dialog ? <AnchoredDataDialog anchor={dialog.anchor} measureAnchor={measure} closing={dialog.closing}
       requestClose={close} onClosed={() => setDialog(undefined)} testID="diaryCalendarDialog" dismissOnBackdrop>
-      <DatePicker embedded visible value={dialog.date} max={today} marked={d => diaryDayMarked(days[d])}
+      <DatePicker embedded allowFuture visible value={dialog.date} max={today} marked={d => diaryDayMarked(days[d])}
         scores={{profile, days, keep}} onPick={onPick} onClose={close} />
     </AnchoredDataDialog> : null}
   </View>;

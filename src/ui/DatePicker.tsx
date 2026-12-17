@@ -1,5 +1,5 @@
 import { buttonColors } from './palette';
-// Календарь для перехода к любому дню дневника. Будущие дни (после today) недоступны,
+// Календарь для перехода к любому дню дневника. В дневнике доступны будущие даты,
 // дни с записями помечены точкой. Даты — строки ГГГГ-ММ-ДД по местному времени (без toISOString).
 
 import React, { useMemo, useState } from 'react';
@@ -56,8 +56,9 @@ interface DatePickerProps {
   /** Данные для значков итога дня (✓ ≈ ▲ ▼ • ◷); без них — точки «есть записи». */
   scores?: { profile: Profile; days: DayMap; keep: KeepMap };
   value: ISODate;
-  /** Последний доступный день (сегодня). */
+  /** Сегодня или последний доступный день для ограниченного календаря. */
   max: ISODate;
+  allowFuture?: boolean;
   /** Есть ли записи в этот день. */
   marked: (d: ISODate) => boolean;
   onPick: (d: ISODate) => void;
@@ -72,6 +73,7 @@ function OpenDatePicker({
   value,
   embedded,
   max,
+  allowFuture = false,
   marked,
   scores,
   onPick,
@@ -133,7 +135,7 @@ function OpenDatePicker({
             <Text style={{ color: t.text, fontSize: fs(17), fontWeight: '700' }}>
               {C.months[ym.m]} {ym.y}
             </Text>
-            {navBtn('›', () => step(1), atMax, 'calNext')}
+            {navBtn('›', () => step(1), atMax && !allowFuture, 'calNext')}
           </View>
 
           {anyScore && sum ? (
@@ -153,9 +155,10 @@ function OpenDatePicker({
             {cells.map((d, i) => {
               if (!d) return <View key={i} style={{ width: `${100 / 7}%`, height: 42 }} />;
               const future = d > max;
+              const disabled = future && !allowFuture;
               const sel = d === value;
               const today = d === max;
-              const has = !future && marked(d);
+              const has = !disabled && marked(d);
               const ds = sc?.[d];
               const coverage = scores && !future ? diaryCoverage(scores.days[d]) : null;
               // итог дня: значок с цветом; день без калорий — серая точка, сегодня — ◷
@@ -166,7 +169,7 @@ function OpenDatePicker({
                   <Pressable
                     testID={`cal-${d}`}
                     accessibilityLabel={d + (coverage ? (lang === 'ru' ? ', заполнено ' : ', logged ') + coverage.count + '/3' : '')}
-                    disabled={future}
+                    disabled={disabled}
                     onPress={() => pick(d)}
                     style={({ pressed }) => ({
                       width: '100%',
@@ -178,7 +181,7 @@ function OpenDatePicker({
                       backgroundColor: sel ? t.amber : 'transparent',
                       borderWidth: today && !sel ? 1.5 : 0,
                       borderColor: t.amber,
-                      opacity: future ? 0.3 : pressed ? 0.7 : 1,
+                      opacity: disabled ? 0.3 : pressed ? 0.7 : 1,
                     })}
                   >
                     <Text style={{ color: sel ? t.onAccent : t.text, fontSize: fs(15), fontWeight: sel || today ? '700' : '400', marginBottom: icon ? 9 : 0 }}>

@@ -127,16 +127,6 @@ function Shell({ fatSecretCallback, clearPendingFatSecret }: {
     scroll.current?.scrollTo({ y: 0, animated: false });
   }, [tab, foodMeal, session.role]);
 
-  // при первом открытии в новый день дата становится сегодняшней
-  useEffect(() => {
-    if (Platform.OS !== 'web') return;
-    const h = () => {
-      if (document.visibilityState === 'visible') setSel((s) => (s > todayISO() ? todayISO() : s));
-    };
-    document.addEventListener('visibilitychange', h);
-    return () => document.removeEventListener('visibilitychange', h);
-  }, []);
-
   useEffect(() => {
     if (Platform.OS === 'web') document.body.style.backgroundColor = t.bg;
   }, [t.bg]);
