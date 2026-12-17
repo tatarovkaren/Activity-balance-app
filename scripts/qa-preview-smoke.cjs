@@ -294,10 +294,16 @@ async function main() {
           await steps.getByTestId('chartHelp').click();
           await p.getByText(lang === 'ru' ? /дни без записи пропускаются/i : /days without an entry are skipped/i).waitFor();
           await id('chartHelpClose').click();
-          await steps.getByRole('button', {name:'PDF',exact:true}).waitFor();
-          const png = p.waitForEvent('download');
-          await steps.getByRole('button', {name:'PNG',exact:true}).click();
-          assert.match((await png).suggestedFilename(), /^(shagi|steps)-.*\.png$/);
+          await id('chartHelpDialog').waitFor({state:'hidden'});
+          const [png] = await Promise.all([p.waitForEvent('download'), steps.getByTestId('chartExportPng').click()]);
+          assert.match(png.suggestedFilename(), /^(shagi|steps)-.*\.png$/);
+          const [print] = await Promise.all([p.waitForEvent('popup'), steps.getByTestId('chartExportPdf').click()]);
+          try {
+            const sheet = print.locator('body > svg');
+            await sheet.waitFor();
+            assert.match(await sheet.textContent(), lang === 'ru' ? /Шаги по дням/ : /Daily steps/);
+            assert.equal(await sheet.locator('svg[aria-hidden="true"]').count(), 1);
+          } finally { await print.close(); }
           await id('tab-day').click();
         }
         console.info('QA_CHART_HEADER '+lang+': both modes show the date, reset the point, and export daily steps');
