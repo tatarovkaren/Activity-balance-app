@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.80.3',
+    ru: ['В Light и Advanced можно заполнять дневник заранее. Рядом с календарём появится отметка «Черновик». Отправить отчёт куратору можно с выбранного дня.', 'Чтобы вернуться к сегодняшнему дню, нажмите на сиреневую кнопку с датой.'],
+    en: ['In Light and Advanced, you can fill in future days. A Draft label appears beside the calendar. You can send the report to your coach once that day arrives.', 'Tap the lilac date button to return to today.'],
+  },
+  {
     v: '0.80.2',
     ru: ['В Light и Advanced карточка достоверности больше не перекрывает кнопку «Переписка» при крупном шрифте.'],
     en: ['In Light and Advanced, the data reliability card no longer overlaps the chat button at larger text sizes.'],
