@@ -9,6 +9,7 @@ import { HELP_SHOTS, type HelpShot } from '../help/shots.gen';
 import { Btn, Card, Gap, T } from '../ui/kit';
 import { useFs, useTheme } from '../ui/theme';
 import { useI18n } from '../i18n';
+import { cloudTrackingPreview, localWeightOnlyReview } from '../data/cloud';
 import { coachStreamEnabled } from '../data/coachStream';
 import { useStore } from '../data/store';
 import { APP_VERSION, RELEASE } from '../about';
@@ -83,7 +84,16 @@ export function HelpScreen({ onClose }: { onClose: () => void }) {
   const stream = (session.mode === 'cloud' || session.mode === 'demo') && coachStreamEnabled(session.mode === 'demo');
   const guide = stream ? H.guide.map(g => g.id === 'comment' || g.id === 'curator'
     ? { ...g, text: [...g.text.filter((_, index) => index !== (g.id === 'comment' ? 2 : 3)), g.id === 'comment' ? H.stream.client : H.stream.coach + ' ' + g.text[3].split('. ').slice(3).join('. ')] } : g) : H.guide;
-  const questions = stream ? H.faq.map(entry => entry.q === H.stream.legacyQuestion ? { q: H.stream.question, a: H.stream.client } : entry) : H.faq;
+  const baseQuestions = stream ? H.faq.map(entry => entry.q === H.stream.legacyQuestion ? { q: H.stream.question, a: H.stream.client } : entry) : H.faq;
+  const approvedTracking = (session.mode === 'cloud' && cloudTrackingPreview()) || (session.mode === 'demo' && localWeightOnlyReview());
+  const trackingFaq = approvedTracking ? lang === 'ru' ? {
+    q: 'Как отслеживать вес без дневника питания?',
+    a: 'Профиль → Мои данные и цели → Способ ведения дневника → Без учёта питания. В Light и Advanced остаются вес, замеры и активность. Процент жира оценивается по полному набору обхватов за один день. Срок достижения цели не рассчитывается. Чтобы снова увидеть записи питания, вернитесь к учёту питания.',
+  } : {
+    q: 'Can I track my weight without logging food?',
+    a: 'Profile → My data and goals → Diary tracking → Without food tracking. Weight, measurements and activity stay available in Light and Advanced. Body fat is estimated from a complete set of same-day measurements. This mode does not estimate a goal date. To see previous food entries again, switch food tracking back on.',
+  } : undefined;
+  const questions = trackingFaq ? [...baseQuestions, trackingFaq] : baseQuestions;
   const shots = HELP_SHOTS[lang] || HELP_SHOTS.en;
   const [open, setOpen] = useState<string | null>(null);
   const [faq, setFaq] = useState<number | null>(null);
@@ -138,7 +148,7 @@ export function HelpScreen({ onClose }: { onClose: () => void }) {
           const on = faq === i;
           return (
             <View key={i} style={{ borderTopWidth: i ? 1 : 0, borderColor: t.line }}>
-              <Toggle open={on} title={x.q} onPress={() => setFaq(on ? null : i)} testID={'faq-' + i} />
+              <Toggle open={on} title={x.q} onPress={() => setFaq(on ? null : i)} testID={x === trackingFaq ? 'faq-weight-only' : 'faq-' + i} />
               {on ? (
                 <View style={{ paddingBottom: 12, paddingLeft: 24 }}>
                   <Rich text={x.a} />

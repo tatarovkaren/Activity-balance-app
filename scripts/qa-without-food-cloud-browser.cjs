@@ -108,6 +108,19 @@ async function main() {
         await b.getByTestId('tab-day').click();
         await b.getByTestId('weightOnlyProgress').waitFor();
         assert.equal(await b.getByTestId('dayWeightOnlyForecast').count(),0);
+        await b.getByTestId('bodyTrendInfo').click();
+        const chartHelp=b.getByText(lang==='ru' ? /Тренд показывает, как менялся вес/ : /The trend shows how your weight changed/);
+        await chartHelp.waitFor();
+        assert.doesNotMatch(await chartHelp.innerText(),/Ориентировочный срок появится|A rough date range/);
+        await b.getByTestId('bodyTrendInfoClose').click();
+        await chartHelp.waitFor({state:'hidden'});
+        await b.getByTestId('tab-profile').click();
+        if(!await b.getByTestId('openHelp').isVisible()) await b.getByTestId('profileSection-account').click();
+        await b.getByTestId('openHelp').click();
+        await b.getByTestId('faq-weight-only').click();
+        await b.getByText(lang==='ru' ? /Срок достижения цели не рассчитывается/ : /This mode does not estimate a goal date/).waitFor();
+        await b.getByTestId('helpBack').click();
+        await b.getByTestId('tab-day').click();
         // Weight from B and old food share a diary row, even while food tracking is off.
         let weight=b.getByTestId('weight');
         if(lang==='ru'){

@@ -42,6 +42,7 @@ import {
   cloudPlanHistoryEnabled,
   cloudTrackingPreview,
   trackingPreference,
+  localWeightOnlyReview,
   currentUser,
   myCuratorLink,
   myDayComments,
@@ -854,7 +855,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     setTrackingMode: async (mode) => {
       if (session.mode === 'demo' || session.mode === 'local') {
-        if (process.env.EXPO_PUBLIC_WEIGHT_ONLY_PREVIEW !== '1') throw new Error('tracking_disabled');
+        if (process.env.EXPO_PUBLIC_WEIGHT_ONLY_PREVIEW !== '1' && !localWeightOnlyReview()) throw new Error('tracking_disabled');
         setData(cur => ({ ...cur, profile: { ...cur.profile, trackingMode: mode } }));
         return 'saved';
       }

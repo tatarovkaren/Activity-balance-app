@@ -24,6 +24,8 @@ export function supabase(): SupabaseClient | null {
   return client;
 }
 
+export const localWeightOnlyReview = () => process.env.EXPO_PUBLIC_WEIGHT_ONLY_WORKING_DEMO === '1';
+
 export const cloudTrackingPreview = () =>
   process.env.EXPO_PUBLIC_WEIGHT_ONLY_CLOUD_PREVIEW === '1' &&
   URL?.replace(/\/$/, '') === 'https://pnqeznuzxrzybanuhwnr.supabase.co' && !!KEY;

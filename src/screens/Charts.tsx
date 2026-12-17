@@ -246,8 +246,8 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
               <T size={13}>{B.interactionTip} {B.headerResetHint}</T>
               {showGoal ? <T size={13}>{goalText(L, forecast)}</T> : null}
               {weightProgress ? <T size={13}>{ru
-                ? 'Под графиком показан тренд по замерам за 28 дней. Разница с целью считается от последнего замера. Ориентировочный срок появится, если недавний темп устойчив и хорошо описывал прошлые замеры. Это оценка при сохранении темпа.'
-                : 'Below the chart, the trend uses 28 days of weigh-ins. The gap to your goal uses your latest weigh-in. A rough date range is shown only if the recent pace is steady and worked on past weigh-ins. It assumes that pace continues.'}</T> : null}
+                ? 'Тренд показывает, как менялся вес за последние 28 дней. Он появляется, когда хватает свежих взвешиваний. Разница с целью считается по последнему взвешиванию.' + (demoForecast ? ' Ориентировочный срок появится, если недавний темп устойчив и хорошо описывал прошлые замеры. Это оценка при сохранении темпа.' : '')
+                : 'The trend shows how your weight changed over the past 28 days. It appears when there are enough recent weigh-ins. The gap to your goal uses your latest weigh-in.' + (demoForecast ? ' A rough date range is shown only if the recent pace is steady and worked on past weigh-ins. It assumes that pace continues.' : '')}</T> : null}
             </PopupInfo>
             <View style={{flex:1}} />
             <ChartPointButton date={bodyDate} tight={tightPeriods} onClear={() => setBodyCursor(undefined)}

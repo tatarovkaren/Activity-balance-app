@@ -69,8 +69,24 @@ async function run() {
           await workout.waitFor();
           await id('dayWeightOnlyStats').waitFor();
           assert.equal(await id('dayTrendGoal').count(), 0);
-          await id('dayWeightOnlyForecast').waitFor();
-          assert.match(await id('dayWeightOnlyForecast').innerText(), lang === 'ru' ? /При таком темпе:.*–/s : /At this pace:.*–/s);
+          if (process.env.QA_WORKING_NO_FORECAST === '1') {
+            assert.equal(await id('dayWeightOnlyForecast').count(),0);
+            await id('bodyTrendInfo').click();
+            const help=p.getByText(lang==='ru' ? /Тренд показывает, как менялся вес/ : /The trend shows how your weight changed/);
+            await help.waitFor();
+            assert.doesNotMatch(await help.innerText(),/Ориентировочный срок появится|A rough date range/);
+            await id('bodyTrendInfoClose').click();
+            await help.waitFor({state:'hidden'});
+            await id('tab-profile').click();
+            if(!await id('openHelp').isVisible()) await id('profileSection-account').click();
+            await id('openHelp').click();
+            await id('faq-weight-only').click();
+            await p.getByText(lang==='ru' ? /Срок достижения цели не рассчитывается/ : /This mode does not estimate a goal date/).waitFor();
+            await id('helpBack').click();
+          } else {
+            await id('dayWeightOnlyForecast').waitFor();
+            assert.match(await id('dayWeightOnlyForecast').innerText(), lang === 'ru' ? /При таком темпе:.*–/s : /At this pace:.*–/s);
+          }
           await id('tab-charts').click();
           await id('chartsMetricSelect').waitFor();
           assert.equal(await id('chartsMetricSelect').getByRole('button').count(), 4);

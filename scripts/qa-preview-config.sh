@@ -22,3 +22,8 @@ test "$(VERCEL_GIT_COMMIT_REF="$track_branch" AB_WEIGHT_ONLY_CLOUD_QA=1 EXPO_PUB
 test "$(VERCEL_GIT_COMMIT_REF=work/weight-without-food-ui EXPO_PUBLIC_SUPABASE_URL="$preview" bash scripts/vercel-build.sh)" = '1:0'
 if VERCEL_GIT_COMMIT_REF="$track_branch" AB_WEIGHT_ONLY_CLOUD_QA=1 EXPO_PUBLIC_SUPABASE_URL=https://unexpected.example bash scripts/vercel-build.sh; then exit 1; fi
 echo 'PASS weight-only build guard'
+
+printf '%s\n' '#!/bin/sh' 'echo "${EXPO_PUBLIC_WEIGHT_ONLY_WORKING_DEMO}:${EXPO_PUBLIC_SUPABASE_URL:-empty}:${EXPO_PUBLIC_SUPABASE_ANON_KEY:-empty}"' > "$test_dir/npm"
+test "$(VERCEL_GIT_COMMIT_REF="$track_branch" EXPO_PUBLIC_SUPABASE_URL="$preview" bash scripts/vercel-build.sh)" = '1:empty:empty'
+test "$(VERCEL_ENV=production VERCEL_GIT_COMMIT_REF="$track_branch" EXPO_PUBLIC_WEIGHT_ONLY_WORKING_DEMO=1 bash scripts/vercel-build.sh)" = '0:empty:fixture'
+echo 'PASS working-demo data isolation'

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Neither experiment may be enabled by a shared or production Vercel variable.
-export EXPO_PUBLIC_WEIGHT_ONLY_PREVIEW=0 EXPO_PUBLIC_WEIGHT_ONLY_CLOUD_PREVIEW=0
+export EXPO_PUBLIC_WEIGHT_ONLY_PREVIEW=0 EXPO_PUBLIC_WEIGHT_ONLY_CLOUD_PREVIEW=0 EXPO_PUBLIC_WEIGHT_ONLY_WORKING_DEMO=0
 if [[ "${VERCEL_ENV:-}" == preview && "${VERCEL_GIT_COMMIT_REF:-}" == work/weight-only-release-gates && "${AB_WEIGHT_ONLY_CLOUD_QA:-}" == 1 ]]; then
   qa_url="${EXPO_PUBLIC_SUPABASE_URL:-}"
   if [[ "${qa_url%/}" != https://pnqeznuzxrzybanuhwnr.supabase.co ]]; then
@@ -11,6 +11,11 @@ if [[ "${VERCEL_ENV:-}" == preview && "${VERCEL_GIT_COMMIT_REF:-}" == work/weigh
   fi
   export EXPO_PUBLIC_WEIGHT_ONLY_CLOUD_PREVIEW=1
   export EXPO_NO_DOTENV=1 EXPO_PUBLIC_PHOTO_ENDPOINT= EXPO_PUBLIC_CURATOR_FORM_KEY=disabled
+elif [[ "${VERCEL_ENV:-}" == preview && "${VERCEL_GIT_COMMIT_REF:-}" == work/weight-only-release-gates ]]; then
+  # Protected review link: the approved working UI using synthetic demo data only.
+  export EXPO_NO_DOTENV=1 EXPO_PUBLIC_SUPABASE_URL= EXPO_PUBLIC_SUPABASE_ANON_KEY=
+  export EXPO_PUBLIC_PHOTO_ENDPOINT= EXPO_PUBLIC_CURATOR_FORM_KEY=disabled
+  export EXPO_PUBLIC_WEIGHT_ONLY_WORKING_DEMO=1
 fi
 if [[ "${VERCEL_ENV:-}" == preview && "${VERCEL_GIT_COMMIT_REF:-}" == work/weight-without-food-ui ]]; then
   export EXPO_NO_DOTENV=1 EXPO_PUBLIC_SUPABASE_URL= EXPO_PUBLIC_SUPABASE_ANON_KEY=

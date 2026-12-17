@@ -15,7 +15,7 @@ import {
 import { applyReport, isReportBackup, parseReportBackup } from '../core/import-report';
 import { DEFAULT_PROFILE, PALETTES, TEXT_SIZES, type PalettePref, UI_MODES, type MeasureFreq, type Profile, type Sex, type TextSize, type ThemePref, type TrackingMode, type UiMode } from '../core/types';
 import { useStore, type CuratorAccess } from '../data/store';
-import { cloudConfigured, cloudTrackingPreview } from '../data/cloud';
+import { cloudConfigured, cloudTrackingPreview, localWeightOnlyReview } from '../data/cloud';
 import { Btn, Card, Divider, Gap, Note, NumField, Row, Seg, T, TextField, DateField, Fields, parseNum } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 import { pickTextFile } from '../ui/files';
@@ -135,7 +135,8 @@ export function ProfileScreen({ openHand, openHelp, openWiki, openFatSecret }: {
   const foodTracking = tracksFood(p);
   const trackCopy = weightOnlyCopy(L.lang);
   const demoTracking = process.env.EXPO_PUBLIC_WEIGHT_ONLY_PREVIEW === '1' && (session.mode === 'demo' || session.mode === 'local');
-  const showTrackingCandidate = demoTracking || (session.mode === 'cloud' && cloudTrackingPreview());
+  const localReview = (session.mode === 'demo' || session.mode === 'local') && localWeightOnlyReview();
+  const showTrackingCandidate = demoTracking || localReview || (session.mode === 'cloud' && cloudTrackingPreview());
   const [trackingBusy, setTrackingBusy] = useState(false);
   const [trackingStatus, setTrackingStatus] = useState<'conflict' | 'error'>();
   const changeTrackingMode = async (mode: TrackingMode) => {
