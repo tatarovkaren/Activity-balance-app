@@ -585,6 +585,10 @@ export const ru = {
     trend: 'тренд по учтённым замерам',
     pace: (v: string) => `Темп по тренду за период: ${v} кг/нед`,
     noWeights: 'Нет взвешиваний за период.',
+    stepsMetric: 'Шаги',
+    stepsTitle: 'Шаги по дням',
+    stepsNote: 'График показывает шаги, записанные в дневнике. Дни без записи пропускаются. Если записано 0 шагов, на графике будет точка на нуле.',
+    noSteps: 'Нет записей о шагах за этот период.',
     kcalTitle: 'Съедено и потрачено, ккал/день',
     eaten: 'съедено',
     formula: 'расход по формуле',
@@ -606,7 +610,7 @@ export const ru = {
     volumesNote: 'От первого замера за период. Сами цифры — на «Дне» в замерах.',
     volume: { neck: 'шея', waist: 'живот', hips: 'бёдра', chest: 'грудь', biceps: 'бицепс' },
     noVolumes: 'Нужно хотя бы два замера за период.',
-    files: { weight: 'ves', kcal: 'kkal', deficit: 'deficit', fat: 'zhir', volumes: 'obyomy' },
+    files: { weight: 'ves', kcal: 'kkal', deficit: 'deficit', fat: 'zhir', volumes: 'obyomy', steps: 'shagi' },
   },
 
   photo: {

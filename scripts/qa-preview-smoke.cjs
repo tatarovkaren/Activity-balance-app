@@ -227,7 +227,7 @@ async function main() {
     }
 
     for (const lang of ['ru','en']) {
-      const context = await browser.newContext({ locale: lang === 'ru' ? 'ru-RU' : 'en-GB', timezoneId: 'Europe/Moscow' });
+      const context = await browser.newContext({ locale: lang === 'ru' ? 'ru-RU' : 'en-GB', viewport: {width: lang === 'ru' ? 277 : 390, height: 900}, timezoneId: 'Europe/Moscow' });
       try {
         await context.route('**/*', r => r.request().url().startsWith(origin+'/') ? r.continue() : r.abort());
         const p = await context.newPage(), id = k => p.getByTestId(k);
@@ -239,6 +239,14 @@ async function main() {
         await id('onbNext').click();
         await id('onboardingGoalChoice').getByRole('button').first().click();
         await id('onbDone').click();
+        // This demo starts with a weigh-in only. Save an explicit zero in the
+        // real diary form; both chart modes must show it rather than an empty state.
+        await id('tab-profile').click();
+        if (!await id('uiMode').isVisible()) await id('profileSection-appearance').click();
+        await id('uiMode').getByRole('button').nth(1).click();
+        await id('tab-day').click();
+        await id('steps').fill('0');
+        await id('steps').press('Tab');
         for (const mode of [0,1]) {
           await id('tab-profile').click();
           if (!await id('uiMode').isVisible()) await id('profileSection-appearance').click();
@@ -269,9 +277,32 @@ async function main() {
           await dateButton.click();
           await dateButton.waitFor({state:'hidden'});
           assert.equal(await id('chartsPeriodSelect').innerText(),range,'cursor reset changed the period');
+          if (mode === 1) {
+            await id('chartsMetricSelect').getByRole('button', { name: lang === 'ru' ? 'Шаги' : 'Steps', exact: true }).click();
+          }
+          const steps = id('dailyStepsChart');
+          const stepPlot = steps.getByTestId('interactiveChart');
+          await stepPlot.scrollIntoViewIfNeeded();
+          const stepBox = await stepPlot.boundingBox();
+          assert(stepBox && stepBox.height === 150);
+          await stepPlot.click({ position: { x: Math.floor(stepBox.width * 0.7), y: 60 } });
+          const stepDate = id('chartClearPoint-steps');
+          await stepDate.waitFor();
+          const value = await steps.getByTestId('chartCursorValues').innerText();
+          assert(/(?:^|\s)0(?:\s|$)/.test(value), 'steps cursor did not show the logged zero');
+          await stepDate.click();
+          await stepDate.waitFor({state:'hidden'});
+          assert.equal(await id('chartsPeriodSelect').innerText(),range);
+          await steps.getByTestId('chartHelp').click();
+          await p.getByText(lang === 'ru' ? /дни без записи пропускаются/i : /days without an entry are skipped/i).waitFor();
+          await id('chartHelpClose').click();
+          await steps.getByRole('button', {name:'PDF',exact:true}).waitFor();
+          const png = p.waitForEvent('download');
+          await steps.getByRole('button', {name:'PNG',exact:true}).click();
+          assert.match((await png).suggestedFilename(), /^(shagi|steps)-.*\.png$/);
           await id('tab-day').click();
         }
-        console.info('QA_CHART_HEADER '+lang+': both modes show the date beside the heading and reset the point');
+        console.info('QA_CHART_HEADER '+lang+': both modes show the date, reset the point, and export daily steps');
         await id('dayNutritionInfo').scrollIntoViewIfNeeded();
         const scroll=id('shellScroll');
         const beforeHelp=await scroll.evaluate(el=>({top:el.scrollTop,height:el.scrollHeight}));

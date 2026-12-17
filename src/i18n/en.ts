@@ -564,6 +564,10 @@ export const en: Dict = {
     trend: 'trend from included weigh-ins',
     pace: (v) => `Trend pace for the period: ${v} kg/wk`,
     noWeights: 'No weigh-ins in this period.',
+    stepsMetric: 'Steps',
+    stepsTitle: 'Daily steps',
+    stepsNote: 'The chart shows steps logged in the diary. Days without an entry are skipped. A logged zero appears as a point at zero.',
+    noSteps: 'No steps logged in this period.',
     kcalTitle: 'Eaten and burned, kcal/day',
     eaten: 'eaten',
     formula: 'formula burn',
@@ -585,7 +589,7 @@ export const en: Dict = {
     volumesNote: 'From the first measurement in the period. The numbers themselves are on the Day screen.',
     volume: { neck: 'neck', waist: 'waist', hips: 'hips', chest: 'chest', biceps: 'biceps' },
     noVolumes: 'At least two measurements in the period are needed.',
-    files: { weight: 'weight', kcal: 'kcal', deficit: 'deficit', fat: 'body-fat', volumes: 'measurements' },
+    files: { weight: 'weight', kcal: 'kcal', deficit: 'deficit', fat: 'body-fat', volumes: 'measurements', steps: 'steps' },
   },
 
   photo: {

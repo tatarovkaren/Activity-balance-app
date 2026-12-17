@@ -117,7 +117,7 @@ export function Chart({
                   <View key={v.label} style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', maxWidth: '100%' }}>
                     <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: v.color, marginRight: 5 }} />
                     <T size={12} muted>{v.label} </T>
-                    <T size={14} bold mono>{fmtValue(v.v, f)}{compact && unit ? ' ' + unit : ''}</T>
+                    <T size={14} bold mono>{fmtValue(v.v, f, spec.valueDigits)}{compact && unit ? ' ' + unit : ''}</T>
                   </View>
                 ))}
               </View>
@@ -148,7 +148,7 @@ export function Chart({
         {...inlineKeys}
         accessibilityLabel={inlineCursor ? cur ? f.dm(cur) + ': ' + spec.series.map(s => {
           const value = s.points.find(p => p.d === cur)?.v;
-          return s.label + ' ' + (value == null ? '—' : fmtValue(value,f));
+          return s.label + ' ' + (value == null ? '—' : fmtValue(value,f,spec.valueDigits));
         }).join(', ') : spec.title : undefined}
         onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}
         style={[{ height }, Platform.OS === 'web' ? ({ touchAction: 'pan-y', cursor: 'crosshair', userSelect: 'none' } as object) : null]}
