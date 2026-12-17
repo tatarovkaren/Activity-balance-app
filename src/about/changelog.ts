@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.80.6',
+    ru: ['На вкладке «Графики» кнопки периода и показателей больше не соприкасаются.'],
+    en: ['On Charts, there is now a gap between the period and metric buttons.'],
+  },
+  {
     v: '0.80.5',
     ru: ['На «Дне» и в «Графиках» дата выбранной точки теперь выглядит как сиреневая кнопка. Нажатие убирает курсор, не меняя период.'],
     en: ['On Day and Charts, the selected point date now appears as a lilac button. Tap it to clear the cursor without changing the date range.'],

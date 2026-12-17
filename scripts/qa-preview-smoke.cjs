@@ -293,6 +293,12 @@ async function main() {
           const box = await plot.boundingBox();
           assert(box && box.height === 168, 'weight chart is not compact');
           const range = await id('chartsPeriodSelect').innerText();
+          if (mode === 1) {
+            const periods = await id('chartsPeriodSelect').boundingBox();
+            const metrics = await id('chartsMetricSelect').boundingBox();
+            assert(periods && metrics && metrics.y - (periods.y + periods.height) >= 5,
+              'chart period and metric buttons need a visible vertical gap');
+          }
           const dateButton = id('chartClearPoint-weight');
           assert.equal(await dateButton.count(),0,'cursor selected before chart interaction');
           await plot.click({ position: { x: Math.floor(box.width * 0.55), y: 70 } });
