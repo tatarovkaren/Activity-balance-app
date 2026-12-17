@@ -1,7 +1,7 @@
 import { goalText, goalShort } from '../ui/format';
 import { buttonColors } from '../ui/palette';
 import { planningCopy } from '../i18n/planning';
-import { recordedStepPoints } from '../core/step-chart';
+import { medianRecordedSteps, recordedStepPoints } from '../core/step-chart';
 import { includesCategory } from '../core/reinclude';
 import { ForecastBand } from '../ui/ForecastBand';
 import React, { useMemo, useState } from 'react';
@@ -120,7 +120,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
       return { k, points: pts.length >= 2 ? pts.map((p) => ({ d: p.d, v: p.v - v0 })) : [] };
     }).filter((s) => s.points.length);
     const steps = chartTab ? recordedStepPoints(range, days) : [];
-    return { ...body, volumes, intake, total, expected, actual, factE, steps };
+    return { ...body, volumes, intake, total, expected, actual, factE, steps, stepsMedian: medianRecordedSteps(steps) };
   }, [from, to, days, profile, d, bodyTrend, keep, chartTab]);
 
   const titleByMetric = { weight: C.weightTitle, energy: C.kcalTitle, steps: C.stepsMetric, trajectory: C.deficitTitle, fat: C.fatTitle, volumes: C.volumesTitle };
@@ -336,7 +336,13 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
               exportName={`${C.files.steps}-${from}-${to}`}
               spec={{
                 title: C.stepsTitle, from, to, nonnegativeScale: true, valueDigits: 0,
-                series: [{ label: C.stepsMetric, color: t.blue, dots: true, gapDays: 1, points: series.steps }],
+                series: [
+                  { label: C.stepsMetric, color: t.blue, dots: true, gapDays: 1, points: series.steps },
+                  ...(series.stepsMedian == null ? [] : [{
+                    label: C.stepsMedian + ': ' + f.num(series.stepsMedian, Number.isInteger(series.stepsMedian) ? 0 : 1),
+                    color: t.amber, width: 1, periodReference: true, points: [{ d: from, v: series.stepsMedian }],
+                  }]),
+                ],
               }}
             />
           ) : <T muted>{C.noSteps}</T>}

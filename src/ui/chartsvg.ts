@@ -11,6 +11,8 @@ export interface Series {
   dash?: boolean;
   dots?: boolean;
   width?: number;
+  /** Period reference, not an observation, so it is not selectable by date. */
+  periodReference?: boolean;
   axis?: 'left' | 'right';
   /** Столбики вместо линии. */
   bars?: boolean;
@@ -127,7 +129,7 @@ export function nearestDate(
   const { x } = frame(spec);
   let best: ISODate | null = null;
   let bestDist = Infinity;
-  for (const s of spec.series)
+  for (const s of spec.series.filter(s => !s.periodReference))
     for (const p of s.points) {
       const dist = Math.abs(x(p.d) - px);
       if (dist < bestDist || (dist === bestDist && best != null && p.d < best)) {
@@ -143,6 +145,7 @@ export function nearestDate(
  * Замеры (точки) и столбики берутся только точно: выдумывать взвешивание нельзя.
  */
 export function seriesAt(s: Series, d: ISODate): number | null {
+  if (s.periodReference) return null;
   const exact = s.points.find((q) => q.d === d);
   if (exact) return exact.v;
   if (s.bars || s.dots || s.bridgeGaps || s.points.length < 2) return null;
@@ -221,7 +224,12 @@ export function chartSvg(spec: ChartSpec, t: Palette): string {
       g += `<rect x="${bar.start.toFixed(1)}" y="${H - pB - 4}" width="${bar.width.toFixed(1)}" height="4" fill="${spec.markColor || t.red}" opacity=".75"/>`;
   }
   for (const s of spec.series) {
-    if (!s.points.length) continue;
+    if (!s.periodReference || !s.points.length) continue;
+    const sy = (s.axis === 'right' ? yR : yL)(s.points[0].v).toFixed(1);
+    g += `<line x1="${pL}" y1="${sy}" x2="${W - pR}" y2="${sy}" stroke="${s.color}" stroke-width="${s.width ?? 1}" />`;
+  }
+  for (const s of spec.series) {
+    if (s.periodReference || !s.points.length) continue;
     const y = s.axis === 'right' ? yR : yL;
     const pts = [...s.points].sort((a, b) => (a.d < b.d ? -1 : 1));
     if (s.bars) {

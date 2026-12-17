@@ -93,7 +93,7 @@ export function Chart({
     }
   };
   const measuredDates = useMemo(() => measuredDateControls || inlineCursor ? [...new Set(
-    spec.series.flatMap(series => series.points.map(point => point.d)),
+    spec.series.filter(series => !series.periodReference).flatMap(series => series.points.map(point => point.d)),
   )].sort() : [], [inlineCursor, measuredDateControls, spec.series]);
   const previous = cur ? [...measuredDates].reverse().find(date => date < cur) : measuredDates[measuredDates.length - 1];
   const next = cur ? measuredDates.find(date => date > cur) : undefined;

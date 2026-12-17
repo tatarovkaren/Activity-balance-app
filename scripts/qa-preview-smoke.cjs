@@ -253,6 +253,15 @@ async function main() {
           await id('uiMode').getByRole('button').nth(mode).click();
           await id('tab-day').click();
           await id(mode === 0 ? 'chillDownloadReport' : 'downloadReport').waitFor();
+          const calendar = id('openCalendar').locator('svg');
+          const calendarInk = await calendar.locator('rect').evaluate(r => r.getBoundingClientRect().bottom + .75);
+          for (const arrow of [mode === 0 ? 'chillPrevDay' : 'prevDay', mode === 0 ? 'chillNextDay' : 'nextDay']) {
+            const icon = id(arrow).locator('svg');
+            const inkBottom = await icon.locator('path').evaluate(p => p.getBoundingClientRect().bottom);
+            assert(Math.abs(inkBottom-calendarInk) <= 1, 'day arrow ink bottom differs from calendar');
+            const buttonBox = await id(arrow).boundingBox();
+            assert.equal(buttonBox.height,32);
+          }
           assert.equal(await id('closeDay').count(),0);
           assert.equal(await id('reopenDay').count(),0);
           await id('tab-charts').click();
@@ -281,6 +290,8 @@ async function main() {
           const steps = id('dailyStepsChart');
           const stepPlot = steps.getByTestId('interactiveChart');
           await stepPlot.scrollIntoViewIfNeeded();
+          const median = lang === 'ru' ? /Медиана: \d/ : /Median: \d/;
+          await stepPlot.getByText(median).waitFor();
           const stepBox = await stepPlot.boundingBox();
           assert(stepBox && stepBox.height === 150);
           await stepPlot.click({ position: { x: Math.floor(stepBox.width - 10), y: 60 } });
@@ -302,6 +313,7 @@ async function main() {
             const sheet = print.locator('body > svg');
             await sheet.waitFor();
             assert.match(await sheet.textContent(), lang === 'ru' ? /Шаги по дням/ : /Daily steps/);
+            assert.match(await sheet.textContent(), median);
             assert.equal(await sheet.locator('svg[aria-hidden="true"]').count(), 1);
           } finally { await print.close(); }
           await id('tab-day').click();

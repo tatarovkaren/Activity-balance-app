@@ -1,6 +1,7 @@
 import { buttonColors } from './palette';
 import { useRef, useState, type ElementRef } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { parseISO, shiftDate, todayISO, type ISODate } from '../core/dates';
 import { useStore } from '../data/store';
 import { useI18n } from '../i18n';
@@ -44,7 +45,11 @@ export function DiaryDayHeader({mode, date, onPick}: {
     onPress={() => onPick(shiftDate(date, delta))}
     hitSlop={{top: 4, bottom: 4}}
     style={{minWidth: 30, height: 32, borderWidth: 1, borderRadius: 10, ...buttonColors(t.dark), justifyContent:'center', alignItems:'center'}}>
-    <T size={24} style={{lineHeight: 28}}>{delta < 0 ? '‹' : '›'}</T>
+    <Svg width={16} height={16} viewBox="0 0 16 16">
+      <Path fill={t.text} d={delta < 0
+        ? 'M12 3H9.3L4 9l5.3 6H12L6.7 9 12 3Z'
+        : 'M4 3h2.7L12 9l-5.3 6H4l5.3-6L4 3Z'} />
+    </Svg>
   </Pressable>;
   const dateText = <T bold size={tight ? 14 : 18} color={date === today ? t.amber : t.text}
     style={{fontVariant: ['tabular-nums']}}

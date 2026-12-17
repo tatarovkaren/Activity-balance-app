@@ -295,7 +295,7 @@ export const helpEn = {
     },
     {
       "q": "How can I see my steps for a week or month?",
-      "a": "Open Charts and choose a date range. Choose Steps. Tap the chart to see the step count for a day. The chart shows steps logged in the diary. Days without an entry are skipped. A logged zero appears as a point at zero."
+      "a": "Open Charts and choose a date range. Choose Steps. Tap the chart to see the step count for a day. The chart shows steps logged in the diary. Days without an entry are skipped. A logged zero appears as a point at zero. The thin amber line shows the median for the selected period. It includes only days with a logged step count, including zero. It is not a step goal."
     }
   ],
   "moreTitle": "Still need help?",
