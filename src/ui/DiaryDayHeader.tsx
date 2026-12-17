@@ -46,6 +46,7 @@ export function DiaryDayHeader({mode, date, onPick}: {
     <T size={24} style={{lineHeight: 28}}>{delta < 0 ? '‹' : '›'}</T>
   </Pressable>;
   const dateText = <T bold size={tight ? 14 : 18} color={date === today ? t.amber : t.text}
+    style={{fontVariant: ['tabular-nums']}}
     testID={mode === 'chill' ? 'chillSelectedDate' : 'advancedSelectedDate'}>
     {selected.getDate() + ' ' + month}{year && !tight ? <T size={13} muted>{' ' + year}</T> : null}
   </T>;
@@ -59,10 +60,9 @@ export function DiaryDayHeader({mode, date, onPick}: {
           : label + (lang === 'ru' ? ', вернуться на сегодня' : ', back to today')}
         onPress={() => onPick(today)} style={({ pressed }) => ({
           minHeight: 34, justifyContent: 'center', alignItems: 'center', flexShrink: 0,
-          ...(date < today ? {
-            ...buttonColors(t.dark), borderWidth: 1, borderRadius: 10,
-            paddingHorizontal: tight ? 4 : 8, opacity: pressed ? 0.75 : 1,
-          } : {}),
+          borderWidth: 1, borderRadius: 10, paddingHorizontal: tight ? 4 : 8,
+          ...(date < today ? buttonColors(t.dark) : { borderColor: 'transparent' }),
+          opacity: pressed ? 0.75 : 1,
         })}>
         {dateText}
         {year && tight ? <T size={10} muted>{year}</T> : null}
