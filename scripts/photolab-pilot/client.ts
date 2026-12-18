@@ -14,10 +14,12 @@ const add = get<HTMLButtonElement>('add');
 const finish = get<HTMLButtonElement>('finish');
 const result = get('result');
 const total = get('total');
+const oilWeights = [5, 10, 20] as const;
 const details = get('details');
 
 type Extra = 'cheese' | 'oil';
 type Answer = 'no' | 'yes' | 'unknown' | 'included';
+type Suggestion = string | { name: string; estimatedGrams?: number };
 type PilotLine = PhotoReviewLine & { quick?: string[]; addedFor?: Extra };
 const extras = ['cheese', 'oil'] as const;
 const extraLabels = { cheese: 'Был сыр, в том числе тёртый или в составе?', oil: 'Было масло при готовке или в заправке?' };
@@ -26,7 +28,7 @@ const extraName = { cheese: 'Сыр', oil: 'Масло' };
 let answers: Partial<Record<Extra, Answer>> = {};
 function matchesExtra(line: PilotLine, k: Extra) {
   if (line.food) return extraFoods[k].includes(line.food.id);
-  if (line.addedFor === k) return true;
+  if (line.addedFor === k || (line.quick?.length && line.quick.every(id => extraFoods[k].includes(id)))) return true;
   const suggestion = line.suggestion || '';
   return k === 'cheese'
     ? /\bcheese\b|^сыр(?:$|[\s,])/iu.test(suggestion)
@@ -51,12 +53,26 @@ const hints = new Map<string, { label: string; quick: string[] }>([
   ['fried egg', { label: 'Яйцо', quick: ['egg_fried', 'egg'] }],
   ['egg', { label: 'Яйцо', quick: ['egg', 'egg_fried'] }],
   ['shrimp', { label: 'Креветки', quick: ['shrimp'] }],
+  ['vegetable oil', { label: 'Масло растительное', quick: ['oil'] }],
+  ['olive oil', { label: 'Масло оливковое', quick: ['oil'] }],
+  ['oil', { label: 'Масло: уточни вид', quick: ['oil', 'butter'] }],
+  ['butter', { label: 'Масло сливочное', quick: ['butter'] }],
+  ['сыр', { label: 'Сыр: уточни вид', quick: ['cheese'] }],
+  ['cheese', { label: 'Сыр: уточни вид', quick: ['cheese'] }],
   ['mussels', { label: 'Мидии', quick: ['mussels'] }],
 ]);
-const asLine = (label: string, id: number): PilotLine => {
+const asLine = (item: Suggestion, id: number): PilotLine => {
+  const label = typeof item === 'string' ? item : item.name;
   const key = label.toLowerCase().replace(/\s+/g, ' ').trim();
   const hint = hints.get(key);
-  if (hint) return { id, suggestion: hint.label, quick: hint.quick };
+  if (hint) {
+    const grams = typeof item === 'string' ? undefined : item.estimatedGrams;
+    const inferredOil = hint.quick.length === 1 && extraFoods.oil.includes(hint.quick[0]);
+    if (inferredOil && grams !== undefined && Number.isInteger(grams) && grams > 0 && grams <= 5000) {
+      return { id, suggestion: hint.label, quick: hint.quick, suggestedId: hint.quick[0], grams, estimatedGrams: grams, approximate: true };
+    }
+    return { id, suggestion: hint.label, quick: hint.quick };
+  }
   if (/\b(chicken|turkey|poultry|duck)\b/.test(key)) {
     return { id, suggestion: 'Птица: уточни вид', quick: ['chicken_breast', 'turkey_breast'] };
   }
@@ -81,7 +97,7 @@ function updateButtons() {
   add.disabled = completed || lines.length >= 20;
   finish.disabled = completed || !canFinish();
 }
-function start(mode: EntryMode, items: string[], at: number) {
+function start(mode: EntryMode, items: Suggestion[], at: number) {
   current = mode;
   started = at;
   completed = false;
@@ -100,7 +116,8 @@ function totals() {
   }
   const d = photoReviewDraft(lines);
   const prefix = !detailsConfirmed() ? 'Пока по указанным продуктам: ' : incomplete() ? 'Неполный расчёт: ' : '';
-  total.textContent = `${prefix}${d.kcal} ккал · Б ${d.p} г · Ж ${d.f} г · У ${d.c} г`;
+  const approximate = lines.some(line => line.approximate) ? '≈ ' : '';
+  total.textContent = `${prefix}${approximate}${d.kcal} ккал · Б ${d.p} г · Ж ${d.f} г · У ${d.c} г`;
 }
 function button(label: string, onClick: () => void, disabled = false) {
   const el = document.createElement('button');
@@ -132,7 +149,7 @@ function renderDetails() {
       if (answer === 'yes' && !existing && lines.length < 20) {
         lines.push({ id: nextId++, suggestion: extraName[k], quick: extraFoods[k], addedFor: k });
       } else if (answer !== 'yes') {
-        lines = lines.filter(line => !matchesExtra(line, k) || (answer === 'unknown' && photoReviewReady([line])));
+        lines = lines.filter(line => !matchesExtra(line, k) || (answer === 'unknown' && !line.approximate && photoReviewReady([line])));
       }
       render();
       const row = lines.find(line => matchesExtra(line, k));
@@ -181,7 +198,7 @@ function render() {
     chips.className = 'chips';
     const setFood = (food: Food) => {
       const next = choosePhotoReviewFood(line, food);
-      if (line.food?.id !== food.id) next.grams = undefined;
+      if (line.food?.id !== food.id && line.suggestedId !== food.id) next.grams = undefined;
       lines = lines.map(x => x.id === line.id ? next : x);
       render();
       [...rows.querySelectorAll<HTMLInputElement>('input[type=number]')][lines.findIndex(x => x.id === line.id)]?.focus();
@@ -204,11 +221,38 @@ function render() {
     grams.setAttribute('aria-label', 'Вес, г');
     grams.value = line.grams === undefined ? '' : String(line.grams);
     grams.disabled = completed;
+    const estimateHint = document.createElement('p');
+    estimateHint.className = 'weight-hint';
+    const updateEstimateHint = () => {
+      estimateHint.hidden = !line.approximate;
+      estimateHint.textContent = line.approximate ? '≈, уточните вес' : '';
+    };
+    updateEstimateHint();
     grams.addEventListener('input', () => {
+      line.approximate = undefined;
+      updateEstimateHint();
       line.grams = grams.value === '' ? undefined : grams.valueAsNumber;
       totals();
     });
-    box.append(heading, choice, search, chips, grams, button('Убрать строку', () => {
+    box.append(heading, choice, search, chips, estimateHint, grams);
+    if (current === 'photo' && matchesExtra(line, 'oil') && line.food) {
+      const presets = document.createElement('div');
+      presets.className = 'chips';
+      presets.setAttribute('role', 'group');
+      presets.setAttribute('aria-label', 'Примерный вес масла');
+      for (const value of oilWeights) {
+        const kcal = Math.round(line.food.kcal * value / 100);
+        presets.append(button(`≈ ${value} г · ${kcal} ккал`, () => {
+          line.grams = value;
+          line.approximate = true;
+          grams.value = String(value);
+          updateEstimateHint();
+          totals();
+        }, completed));
+      }
+      box.append(presets);
+    }
+    box.append(button('Убрать строку', () => {
       lines = lines.filter(x => x !== line);
       render();
     }, completed));
@@ -259,9 +303,9 @@ recognize.addEventListener('click', async () => {
     if (res.status === 409) throw new Error('busy');
     if ([400, 413, 415].includes(res.status)) throw new Error('photo-upload');
     if (!res.ok) throw new Error('model');
-    const { items }: { items: string[] } = await res.json();
+    const { items }: { items: Suggestion[] } = await res.json();
     if (!items.length) throw new Error('no items');
-    status.textContent = 'Черновик готов. Веса по фото не подставляются.';
+    status.textContent = 'Черновик готов. Проверь состав и уточни вес.';
     start('photo', items, at);
   } catch (error) {
     const detail = error instanceof Error ? error.message : '';
@@ -302,4 +346,9 @@ finish.addEventListener('click', () => {
 const fixture = document.getElementById('fixture');
 fixture?.addEventListener('click', () => {
   start('photo', ['egg', 'shrimp', 'сыр'], performance.now());
+});
+
+const oilFixture = document.getElementById('oil-fixture');
+oilFixture?.addEventListener('click', () => {
+  start('photo', ['rice', 'meat', { name: 'vegetable oil', estimatedGrams: 20 }], performance.now());
 });

@@ -13,7 +13,7 @@ if (process.argv[3] === '--fixture-only') {
   await writeFile(join(to, 'index.html'), html
     .replace('<meta charset="utf-8">', `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'">`)
     .replace('<section aria-label="Ввод">', '<section aria-label="Ввод" hidden>')
-    .replace('<section id="draft" hidden>', '<button type="button" id="fixture">Открыть пример: яйцо и креветки</button><p>Демо интерфейса. Фото не нужно, модель и дневник не подключены.</p><section id="draft" hidden>'));
+    .replace('<section id="draft" hidden>', '<button type="button" id="fixture">Открыть пример: яйцо и креветки</button> <button type="button" id="oil-fixture" class="secondary">Открыть пример: рис с мясом и маслом</button><p>Демо интерфейса. Фото не нужно, модель и дневник не подключены.</p><section id="draft" hidden>'));
   await cp(new URL('./style.css', import.meta.url), join(to, 'style.css'));
 } else {
   for (const name of ['index.html', 'style.css', 'server.mjs']) await cp(new URL('./' + name, import.meta.url), join(to, name));

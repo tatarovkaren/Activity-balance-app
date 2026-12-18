@@ -18,3 +18,5 @@ output{display:block;color:#9dedcc;font-weight:650}#status:empty,#result:empty{d
 .details legend{font-weight:650;padding:0}.details .chips{margin:5px 0 0}
 .details button[aria-pressed=true]{background:#554b73;border-color:#c7b5f4}
 .details p{font-size:.875rem}
+
+.weight-hint{color:#ffd189;font-size:.875rem;margin:.25rem 0}
