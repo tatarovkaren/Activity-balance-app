@@ -293,14 +293,15 @@ function CoachStreamDialog({ role, peer, name, demo, archive, anchor, initialRep
   return <AnchoredDataDialog anchor={anchor} measureAnchor={measure} closing={closing} requestClose={close}
     requestSystemClose={() => { if (draftReport) changeContext(); else close(); }}
     onClosed={() => { onClose(); if (dateToOpen.current) onReport?.(dateToOpen.current); }} onOpened={() => setOpened(true)}
-    dismissOnBackdrop backPriority={archive ? 40 : 20} testID={(archive && role === 'client' ? 'coachArchivedDialog-' : 'coachStreamDialog-') + role} scrollToEndOn={atEnd}
+    dismissOnBackdrop backPriority={archive ? 40 : 20} testID={(archive ? 'coachArchivedDialog-' : 'coachStreamDialog-') + role} scrollToEndOn={atEnd}
     header={<><Row gap={8} style={{ alignItems: 'center', flexWrap: 'nowrap' }}>
       <T bold size={17} style={{ flex: 1, minWidth: 0 }}>{C.title}{name ? ' · ' + name : ''}</T>
       <Pressable accessibilityRole="button" accessibilityLabel={tx.day.replyInbox.close} testID="coachStreamClose" onPress={close}
         style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><T size={24}>×</T></Pressable>
     </Row>
-    {!archive && role === 'client' ? <CoachStreamArchive role={role} demo={demo} placement="chat"
-      canOpenReport={canOpenReport} onReport={date => { dateToOpen.current = date; close(); }} /> : null}
+    {!archive ? <CoachStreamArchive role={role} demo={demo} placement="chat"
+      canOpenReport={role === 'client' ? canOpenReport : undefined}
+      onReport={role === 'client' ? date => { dateToOpen.current = date; close(); } : undefined} /> : null}
     </>}
     footer={!archive && (demo || active) ? <MessageComposer key={draftKey} text={text} onText={v => setDraft(draftKey, v)}
       onSend={send} placeholder={C.write} sendLabel={C.send} inputID="coachStreamInput" sendID="coachStreamSend"
