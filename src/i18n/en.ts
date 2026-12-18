@@ -1278,7 +1278,7 @@ export const en: Dict = {
     logout: 'Sign out',
     title: 'Clients',
     demoData: ' · demo data',
-    summary: (ok, total, attention) => `${ok} of ${total} on track · ${attention} need attention`,
+    summary: (ok, total, attention, separator = ' · ') => `${ok} of ${total} on track${separator}${attention} need attention`,
     cols: ['Client', 'Today’s report', 'Weight · trend/wk', 'Actual burn', 'Reliability', 'Plan, kcal', 'To goal'],
     formula: ' (formula)',
     status: {

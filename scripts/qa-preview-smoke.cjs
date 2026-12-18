@@ -1034,6 +1034,15 @@ async function main() {
             'curator charts need a visible gap between periods and metrics');
         };
         await id('curatorListDetail').waitFor();
+        const dashboardSummary=id('curatorDashboardSummary');
+        const diaryBox=await id('curatorMyDiary').boundingBox();
+        const summaryBox=await dashboardSummary.boundingBox();
+        const summaryHeight=await dashboardSummary.evaluate(el=>({line:parseFloat(getComputedStyle(el).lineHeight), scroll:el.scrollHeight}));
+        assert.equal((await dashboardSummary.innerText()).trim().split('\n').length,2,'wide client summary needs two fixed lines');
+        assert(diaryBox && summaryBox && summaryBox.x>=diaryBox.x+diaryBox.width &&
+          Math.abs(diaryBox.y+diaryBox.height/2-summaryBox.y-summaryBox.height/2)<=2 &&
+          Math.abs(summaryBox.height-summaryHeight.line*2)<=2 && summaryHeight.scroll<=summaryBox.height+1,
+          'client summary must fit beside the diary button without wrapping or shifting');
         const titleBox = await id('curatorDashboardTitle').boundingBox();
         const inviteBox = await id('curatorInviteToggle').boundingBox();
         assert(titleBox && inviteBox && titleBox.x + titleBox.width < inviteBox.x &&

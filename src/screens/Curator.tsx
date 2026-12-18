@@ -367,7 +367,10 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
     {tx.day.title(f.dmy(today), f.weekday(today))}
     {session.mode !== 'cloud' ? C.demoData : ''}
   </T>;
-  const summaryNote = <T size={13} testID="curatorDashboardSummary" style={{ flexShrink: 1, minWidth: 0 }} color={attention ? t.amber : t.green}>{C.summary(rows.length - attention, rows.length, attention)}</T>;
+  const summaryNote = <T size={13} testID="curatorDashboardSummary" numberOfLines={wide ? 2 : undefined}
+    style={wide ? { flex: 1, minWidth: 0 } : undefined} color={attention ? t.amber : t.green}>
+    {C.summary(rows.length - attention, rows.length, attention, wide ? '\n' : undefined)}
+  </T>;
   const toolsButton = <DisclosureTrigger title={A.menu} open={showTools} onPress={() => setShowTools(v => !v)} testID="curatorToolsToggle" />;
   const myDiaryButton = <Btn small title={C.myDiary} onPress={onOpenDiary} testID="curatorMyDiary"
     style={{ minHeight: 44, flex: wide ? undefined : 1, minWidth: 0, ...buttonColors(t.dark) }} />;
@@ -413,7 +416,7 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
       <CuratorDashboardList wide={wide} width={sidebar} height={paneHeight} hidden={detailOpen && !!sel}
         scrollRef={listScroll} onOffset={value => { listOffset.current = value; }}>
         {wide ? <>
-          <Row gap={8} style={{ marginBottom: 4 }}>
+          <Row gap={8} style={{ marginBottom: 4, flexWrap: 'nowrap' }}>
             {myDiaryButton}
             {summaryNote}
           </Row>
