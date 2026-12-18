@@ -23,7 +23,7 @@ export const helpEn = {
       "title": "First sign-in",
       "text": [
         "Choose a language and accept the three required agreements. Marketing messages are optional.",
-        "Sign in with Google or email to use your own diary. Without an account, only the demo is available. Changes to its sample data are lost when you leave or refresh.",
+        "Sign in to save entries. In the demo, start from scratch or explore a sample diary. Leaving or refreshing resets it. In Profile → Help and account you can enable Light tips again.",
         "Use your coach’s invitation link or enter their code during setup or later in Profile."
       ]
     },
@@ -67,7 +67,7 @@ export const helpEn = {
       "title": "Nutrition and the food tracker",
       "text": [
         "On Day, use Food in Light or Add food in the Advanced nutrition card. The shared menu offers manual entry, the built-in tracker, FatSecret, file import and PhotoLab BETA when available.",
-        "Choose a meal, find a food and adjust the portion. For a custom food, use calories and macros per 100 g from the label or recipe.",
+        "Choose Add food in the first food menu. Expand Other ways for manual entry and imports. Select a meal and serving. Tap a saved catalogue item to edit its weight, move it or delete it.",
         "Repeat a recent meal from the food menu, or choose Repeat next to a meal in the tracker. Check the portions before saving. The original meal does not change.",
         "For packaged food, try searching by name or barcode. Check the result against the label."
       ]

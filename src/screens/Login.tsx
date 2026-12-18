@@ -46,6 +46,8 @@ export function LoginScreen() {
     consent: !!c.health,
     marketing: !!c.marketing,
   });
+  const ru = L.lang === 'ru';
+  const [loginOpen, setLoginOpen] = useState(!!data.invite);
   const agree = REQUIRED_DOCS.every((d) => checks[d]);
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -84,23 +86,39 @@ export function LoginScreen() {
       </Row>
       <T size={34} bold style={{ textAlign: 'center' }}>{tx.app.name}</T>
       <Gap h={4} />
-      <T size={15} style={{ textAlign: 'center' }}>{tx.app.tagline}</T>
+      <T bold size={18} style={{ textAlign: 'center' }}>{ru ? 'Сколько есть, чтобы изменить вес?' : 'How much should I eat to change my weight?'}</T>
+      <Gap h={6} />
+      <T muted size={14}>{ru ? 'Записывайте вес, еду и шаги. Дневник поможет оценить расход энергии и уточнить цель по питанию.' : 'Log weight, meals and steps to estimate energy use and refine your food target.'}</T>
       {data.invite ? (
         <T size={13} color={t.green} style={{ textAlign: 'center', marginTop: 8 }}>{tx.promo.loginInvite(data.invite)}</T>
       ) : null}
-      <Gap h={28} />
-      {cloud ? (
-        <View style={{ marginBottom: 12 }}>
-          <T muted size={12} style={{ textAlign: 'center', marginBottom: 6 }}>{tx.login.roleTitle}</T>
-          <Row style={{ justifyContent: 'center' }}>
-            <Seg
-              value={session.role}
-              onChange={setRole}
-              options={[{ v: 'client', label: tx.login.roleClient }, { v: 'curator', label: tx.login.roleCurator }]}
-            />
-          </Row>
-        </View>
-      ) : null}
+      <Gap h={16} />
+      {LEGAL_DOCS.map((d) => (
+        <ConsentCheck
+          key={d}
+          doc={d}
+          on={checks[d]}
+          onToggle={() => { setChecks((s) => ({ ...s, [d]: !s[d] })); if (err === tx.login.consentRequired) setErr(''); }}
+          {...tx.login.accept[d]}
+          testID={'consent-' + d}
+        />
+      ))}
+      {err ? <Note color={t.red}>{err}</Note> : null}
+      <Gap h={16} />
+      <View style={{ gap: 8 }}>
+        <T bold>{ru ? 'Личный дневник' : 'Personal diary'}</T>
+        <T muted size={13}>{cloud ? (ru ? 'Войдите, чтобы сохранять записи и открывать их на других устройствах.' : 'Sign in to save your entries across devices.') : tx.login.noServer}</T>
+        {cloud ? <Row>
+          <Btn small title={ru ? 'Начать или войти' : 'Start or sign in'} testID="clientLogin" style={{ flexGrow: 1 }}
+            onPress={() => { setRole('client'); setLoginOpen(true); }} />
+          <Btn small title={ru ? 'Я куратор' : 'I’m a coach'} testID="coachLogin" style={{ flexGrow: 1 }}
+            onPress={() => { setRole('curator'); setLoginOpen(true); }} />
+        </Row> : null}
+      </View>
+      <Gap h={8} />
+      {loginOpen && cloud ? <>
+      <T muted size={13}>{session.role === 'client' ? tx.login.roleClient : tx.login.roleCurator}</T>
+      {NATIVE_OAUTH.length < PROVIDERS.length ? <T muted size={12}>{ru ? 'Бледные кнопки недоступны для входа в этой версии.' : 'Dimmed sign-in methods are unavailable in this version.'}</T> : null}
       {PROVIDERS.map((p) => {
         const available = cloud && NATIVE_OAUTH.includes(p.id);
         return (
@@ -114,8 +132,7 @@ export function LoginScreen() {
           </Pressable>
         );
       })}
-      {cloud ? (
-        <View>
+      <View>
           <Gap h={4} />
           <Fields>
             <TextField value={email} onChange={setEmail} placeholder={tx.login.email} />
@@ -128,25 +145,17 @@ export function LoginScreen() {
               <Btn small kind="solid" title={tx.login.signIn} onPress={guard(async () => { await verifyEmailCode(email, code); await startCloud(); })} />
             </Fields>
           ) : null}
-        </View>
-      ) : (
-        <T muted size={12} style={{ textAlign: 'center' }}>
-          {tx.login.noServer}
-        </T>
-      )}
-      <Gap h={16} />
-      {LEGAL_DOCS.map((d) => (
-        <ConsentCheck
-          key={d}
-          doc={d}
-          on={checks[d]}
-          onToggle={() => setChecks((s) => ({ ...s, [d]: !s[d] }))}
-          {...tx.login.accept[d]}
-          testID={'consent-' + d}
-        />
-      ))}
-      {err ? <Note color={t.red}>{err}</Note> : null}
-      <Gap h={16} />
+      </View>
+      </> : null}
+      <Gap h={12} />
+      <View style={{ gap: 7 }}>
+        <T bold>{ru ? 'Попробовать демо' : 'Try the demo'}</T>
+        <T muted size={13}>{ru ? 'Без регистрации. Используйте вымышленные данные. Выход или обновление страницы сбросит изменения.' : 'No account needed. Use fictional data. Leaving or reloading clears changes.'}</T>
+        <Btn title={ru ? 'Начать с нуля' : 'Start from scratch'} onPress={guard(() => startDemo('client', tx.demo, true))} testID="emptyDemo" />
+        <Btn title={ru ? 'Посмотреть готовый пример' : 'Explore a sample diary'} onPress={guard(() => startDemo('client', tx.demo))} testID="startDemo" />
+        <Btn small kind="link" title={tx.login.curatorDemo} onPress={guard(() => startDemo('curator', tx.demo))} testID="startCurator" />
+      </View>
+      <Gap h={10} />
       {legacyArchiveUnsaved ? <Note color={t.red}>{L.lang === 'ru'
         ? 'Не удалось защитить прежний дневник перед входом. Скачайте копию и обновите страницу.'
         : 'Could not preserve the previous diary before sign-in. Download a copy and refresh.'}</Note> : null}
@@ -165,13 +174,6 @@ export function LoginScreen() {
           }} />
         </View>;
       }) : null}
-      <T muted size={12} style={{ textAlign: 'center', marginBottom: 6 }}>{L.lang === 'ru'
-        ? 'ДЕМО: вымышленные данные. Изменения не сохраняются.'
-        : 'DEMO: sample data. Changes are not saved.'}</T>
-      <Row style={{ justifyContent: 'center' }}>
-        <Btn small title={tx.login.demo} onPress={guard(() => startDemo('client', tx.demo))} testID="startDemo" />
-        <Btn small title={tx.login.curatorDemo} onPress={guard(() => startDemo('curator', tx.demo))} testID="startCurator" />
-      </Row>
       <Gap h={18} />
       <T muted size={11} style={{ textAlign: 'center' }}>{tx.app.disclaimer}</T>
     </View>

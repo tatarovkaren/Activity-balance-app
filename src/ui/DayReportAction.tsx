@@ -22,7 +22,7 @@ export function useDayReportAction(date: ISODate, plan: DayPlan) {
   const [noCurator, setNoCurator] = useState<ISODate>();
   const demo = session.mode === 'demo';
   const future = date > todayISO();
-  const canSend = demo || (!!data.curator && session.mode === 'cloud');
+  const canSend = (demo && (!session.emptyDemo || !!data.curator)) || (!!data.curator && session.mode === 'cloud');
   const dayStamp = data.days[date]?.reportSentAt;
   const state = dayStamp == null ? undefined : reportState(date, dayStamp);
   const progress = state ? reportDelivery({ ...state, cloud: session.mode === 'cloud', offline: sync.kind === 'offline', localSaveFailed }) : undefined;

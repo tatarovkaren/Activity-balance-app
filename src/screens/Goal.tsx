@@ -49,11 +49,15 @@ export interface OnboardingGoalCardProps {
   goal: GoalMode | undefined;
   onGoalChange: (mode: GoalMode) => void;
   plan: DayPlan;
+  weight?: number;
+  goalWeight?: number;
 }
-function StartingGoalCard({ goal, onGoalChange, plan }: OnboardingGoalCardProps) {
+function StartingGoalCard({ goal, onGoalChange, plan, weight, goalWeight }: OnboardingGoalCardProps) {
   const t = useTheme();
   const L = useI18n();
   const { f } = L;
+  const [details, setDetails] = useState(false);
+  const ru = L.lang === 'ru';
   const C = onboardingPlanCopy[L.lang];
   const targets = goal && plan.kind === 'ok' && plan.setting.mode === goal ? plan.targets : null;
   const needsData = goal && plan.kind === 'noData' && plan.setting.mode === goal;
@@ -65,12 +69,23 @@ function StartingGoalCard({ goal, onGoalChange, plan }: OnboardingGoalCardProps)
     {goal === 'deficit' ? <><Divider />
       <T muted size={12} testID="onboardingDeficitPace">{C.deficitPace(pctText(L, DEFAULT_PACE_PCT.deficit))}</T>
     </> : null}
-    {targets && goal ? <>{goal !== 'deficit' ? <Divider /> : null}<T muted size={12}>{C.why[goal]}</T><T bold size={14}>{C.planTitle}</T>
+    {targets && goal ? <>{goal !== 'deficit' ? <Divider /> : null}<T muted size={12}>{C.why[goal]}</T><Gap h={6} />
+      {weight ? <T size={14}>{ru ? 'Сейчас' : 'Current'} · {f.num(weight, 1)} {ru ? 'кг' : 'kg'}
+        {goalWeight && ((goal === 'deficit' && goalWeight < weight) || (goal === 'surplus' && goalWeight > weight)) ? ' → ' + f.num(goalWeight, 1) + (ru ? ' кг' : ' kg') : ''}</T> : null}
+      {weight && goal !== 'maintain' ? <T size={13}>
+        {ru ? 'Стартовый темп' : 'Starting pace'} · {targets.kgPerWeek > 0 ? '+' : ''}{f.int(Math.round(targets.kgPerWeek * 1000))} {ru ? 'г в неделю' : 'g per week'}
+      </T> : null}
+      <Gap h={8} /><T bold size={14}>{C.planTitle}</T>
       <T bold size={20} testID="onboardingPlanCalories">{C.kcal(f.int(targets.kcal))}</T>
       <T size={13} testID="onboardingPlanMacros">{C.macros(f.int(targets.protein), f.int(targets.fat), f.int(targets.carbs))}</T>
       <Gap h={6} /><T muted size={12}>{C.expenditure(f.int(targets.E))}</T>
       {targets.warnings.includes('start') ? <T muted size={12}>{C.starting}</T> : null}
-      <T muted size={12}>{C.estimate}</T><T muted size={12}>{C.refine}</T>
+      <T muted size={12}>{C.estimate}</T>
+      <Btn small kind="link" expanded={details} title={ru ? 'Как рассчитан мой план?' : 'How is my target calculated?'} onPress={() => setDetails(!details)} />
+      {details ? <>
+        <T size={13}>{ru ? 'Расход — энергия на работу организма и движение. Если вы получаете с едой меньше, чем тратите, разница называется дефицитом. Если больше — профицитом.' : 'Energy use includes basic body functions and movement. Eating less than you use creates a deficit. Eating more creates a surplus.'}</T>
+        <T size={13}>{C.refine}</T>
+      </> : null}
       {targets.warnings.includes('floored') ? <Note color={t.amber}>{C.raisedToFloor}</Note> : null}
       {targets.warnings.includes('balanceConflict') ? <Note color={t.amber}>{C.balanceConflict}</Note> : null}
       <Gap h={4} /><T muted size={12}>{C.profile(goal)}</T>

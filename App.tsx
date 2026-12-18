@@ -235,7 +235,7 @@ function Shell({ fatSecretCallback, clearPendingFatSecret }: {
             onNoticeOpened={onNoticeOpened}
             onOpenDiary={() => openWorkspaceFrom('curatorMyDiary', () => { setTab('day'); setRole('client'); })} />
         ) : onboarding ? (
-          <OnboardingScreen />
+          <OnboardingScreen key={session.userId} toTop={() => requestAnimationFrame(() => scroll.current?.scrollTo({ y: 0, animated: false }))} />
         ) : (
           <>
             {localSaveFailed ? <View testID="diaryLocalSaveWarning" style={{ borderWidth: 1, borderColor: t.red, borderRadius: 12, padding: 12, marginBottom: 8, gap: 6 }}>
