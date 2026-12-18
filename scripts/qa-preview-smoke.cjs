@@ -981,6 +981,15 @@ async function main() {
         for(const consent of ['terms','privacy','consent']) await id('consent-'+consent).click();
         await id('startCurator').click();
         await id('curatorWorkspace').waitFor();
+        const checkCuratorFilterGap=async () => {
+          const chart=id('curatorClientCharts');
+          if (!await chart.isVisible()) await id('curatorChartsToggle').click();
+          await chart.waitFor();
+          const periods=await chart.getByTestId('chartsPeriodSelect').boundingBox();
+          const metrics=await chart.getByTestId('chartsMetricSelect').boundingBox();
+          assert(periods && metrics && metrics.y - (periods.y + periods.height)>=5,
+            'curator charts need a visible gap between periods and metrics');
+        };
         await id('curatorListDetail').waitFor();
         assert.equal(await id('curatorClientCard').count(),50,'long list fixture missing');
         const received=page.locator('[data-testid^="curatorReceived-"]').first();
@@ -989,7 +998,7 @@ async function main() {
         const date=reportId.replace('curatorReceived-','');
         await received.click();
         await id('curatorDetailTwoColumns').waitFor();
-        await id('curatorClientCharts').waitFor();
+        await checkCuratorFilterGap();
         await id('curatorReportSummary').waitFor();
         await id('curatorNutritionTable').waitFor();
         if(viewport.width===1280) {
@@ -1034,6 +1043,7 @@ async function main() {
         if(viewport.width===1280) {
           await page.setViewportSize({width:390,height:680});
           await id('curatorDetailPhone').waitFor();
+          await checkCuratorFilterGap();
           await checkPopup('curatorBalanceInfo',lang==='ru'?/съедено минус расчётный расход/:/intake minus estimated expenditure/);
           await id('curatorOpenConversation').click();
           const dialog=id('curatorConversationDialog');

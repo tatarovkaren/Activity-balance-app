@@ -212,7 +212,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
         </Fields>
       ) : null}
       {compact && !bodyTrend ? <>
-        <View style={chartTab ? { marginTop: 6 } : undefined}>
+        <View style={chartTab || scope === 'curator' ? { marginTop: 6 } : undefined}>
           <Seg<Metric> value={allCharts ? undefined : metric} options={METRICS.filter(v => v !== 'steps' || chartTab).map(v => ({ v, label: titleByMetric[v] }))}
             onChange={value => { setMetric(value); setAllCharts(false); }} fit testID="chartsMetricSelect" />
         </View>
