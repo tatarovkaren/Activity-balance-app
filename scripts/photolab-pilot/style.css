@@ -1,0 +1,20 @@
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#10191e;color:#eef8f4;line-height:1.55}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0}main{max-width:640px;padding:24px 16px 52px;margin:auto}
+header,.actions,.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.brand,.badge{font-weight:750;font-size:12px;letter-spacing:.08em}.brand{color:#9dedcc}.badge{border:1px solid #4d616b;border-radius:12px;padding:2px 8px}
+h1,h2{line-height:1.15;margin:.7em 0 .35em}p{margin:.5em 0;color:#b9cbd1}
+section,.item{border:1px solid #3a535b;border-radius:15px;background:#18282e;padding:14px;margin-top:12px}
+.item{background:#122228}input,button{font:inherit;border-radius:10px;padding:8px 11px;min-height:44px;border:1px solid #476771}
+input{width:100%;background:#10191e;color:#eef8f4;margin:4px 0 9px}
+button{background:#9dedcc;color:#10251e;font-weight:650;cursor:pointer;max-width:100%;white-space:normal;text-align:left}
+button.secondary{background:#233940;color:#eef8f4}button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus-visible{outline:2px solid #ffd189;outline-offset:3px}
+.chips{margin:4px 0 9px}.actions{margin-top:9px}
+#preview{display:block;max-width:100%;max-height:220px;border-radius:10px;object-fit:contain}
+output{display:block;color:#9dedcc;font-weight:650}#status:empty,#result:empty{display:none}
+
+.details{border-top:1px solid #3a535b;padding-top:12px;margin-top:16px}
+.details fieldset{min-width:0;border:0;margin:9px 0 0;padding:0}
+.details legend{font-weight:650;padding:0}.details .chips{margin:5px 0 0}
+.details button[aria-pressed=true]{background:#554b73;border-color:#c7b5f4}
+.details p{font-size:.875rem}

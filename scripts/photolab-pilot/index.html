@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Activity Balance · Пилот Фотолаба</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/client.js"></script>
+<main>
+  <header><span class="brand">ACTIVITY BALANCE</span><span class="badge">ЗАКРЫТЫЙ ТЕСТ</span></header>
+  <h1>Фотолаб</h1>
+  <p>Снимок сверху, без руки и линейки. Фотолаб предлагает продукты, ты проверяешь состав и вводишь граммы. В настоящий дневник ничего не записывается.</p>
+  <section aria-label="Ввод">
+    <label for="photo">Фото блюда</label>
+    <input type="file" id="photo" accept="image/*">
+    <img id="preview" alt="Выбранное фото блюда" hidden>
+    <div class="actions">
+      <button type="button" id="recognize" disabled>Распознать продукты</button>
+      <button type="button" id="manual" class="secondary">Ввести вручную</button>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+  </section>
+  <section id="draft" hidden>
+    <h2>Черновик</h2>
+    <p>Выбери запись из справочника и укажи вес в том же виде: готовом, сыром или сухом. Проверь состав, затем уточни сыр и масло. Другие ингредиенты можно добавить вручную.</p>
+    <div id="rows"></div>
+    <div id="details" class="details" hidden aria-label="Уточнить состав"></div>
+    <div class="actions">
+      <button type="button" id="add" class="secondary">Добавить продукт</button>
+      <button type="button" id="finish" disabled>Завершить тест</button>
+    </div>
+    <p id="total" role="status" aria-live="polite"></p>
+    <output id="result"></output>
+  </section>
+</main>
+</html>
