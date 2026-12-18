@@ -538,6 +538,23 @@ async function main() {
         await id('curatorWorkspace').waitFor();
         await p.locator('[data-testid^="curatorReceived-"]').first().click();
         const dialog=id('coachStreamDialog-coach');
+        if (lang === 'en') {
+          const pinned = id('curatorPinnedClient');
+          await pinned.getByTestId('coachStreamOpen-coach').waitFor();
+          await pinned.getByTestId('coachStreamFromReport').waitFor();
+          const header = await pinned.boundingBox();
+          const detail = id('curatorDetailScroll');
+          await detail.evaluate(el => { el.scrollTop = el.scrollHeight; });
+          assert((await detail.evaluate(el => el.scrollTop)) > 0, 'details must be scrollable');
+          const scrolled = await pinned.boundingBox();
+          assert(header && scrolled && Math.abs(scrolled.y - header.y) <= 1, 'client header moved with details');
+          // The active client can open general messages while scrolled away from the top.
+          await pinned.getByTestId('coachStreamOpen-coach').click();
+          await dialog.waitFor();
+          assert.equal(await id('messageQuote').count(), 0, 'general messages unexpectedly selected a report');
+          await dialog.getByTestId('coachStreamClose').click();
+          await dialog.waitFor({state:'hidden'});
+        }
         await id('coachStreamFromReport').click();
         await dialog.waitFor();
         await id('messageQuote').waitFor();
@@ -991,6 +1008,14 @@ async function main() {
             'curator charts need a visible gap between periods and metrics');
         };
         await id('curatorListDetail').waitFor();
+        const titleBox = await id('curatorDashboardTitle').boundingBox();
+        const inviteBox = await id('curatorInviteToggle').boundingBox();
+        assert(titleBox && inviteBox && titleBox.x + titleBox.width < inviteBox.x &&
+          Math.abs(titleBox.y + titleBox.height / 2 - inviteBox.y - inviteBox.height / 2) <= 2,
+          'wide invite action is not on the right of the heading row');
+        const leftFilters = await Promise.all(['curatorNewClientsFilter','curatorAttentionFilter'].map(key => id(key).boundingBox()));
+        const reports = await id('curatorNewReports').boundingBox();
+        assert(reports && leftFilters.every(box => box && box.y + box.height <= reports.y), 'filters must precede reports');
         assert.equal(await id('curatorClientCard').count(),50,'long list fixture missing');
         const received=page.locator('[data-testid^="curatorReceived-"]').first();
         await received.waitFor();
@@ -1000,6 +1025,9 @@ async function main() {
         await id('curatorDetailTwoColumns').waitFor();
         await checkCuratorFilterGap();
         await id('curatorReportSummary').waitFor();
+        const balance = await id('curatorEnergyBalance').boundingBox();
+        const info = await id('curatorBalanceInfo').boundingBox();
+        assert(balance && info && info.y - balance.y < 12 && balance.height < 100, 'balance help should sit in the compact heading');
         await id('curatorNutritionTable').waitFor();
         if(viewport.width===1280) {
           await id('curatorReliabilityCompact').waitFor();

@@ -136,7 +136,7 @@ export const helpEn = {
         "Client progress labels a target from a submitted report with its date. Otherwise it uses only the shared diary. If the calculation date has no applicable weigh-in, a manual setting does not stand in for calculated nutrition targets.",
         "Connect a coach by code or invitation link. You choose what they can access. Earlier diary entries are private by default; confirm an earlier date separately if you want to share them.",
         "If you have connected clients, Day shows a Coach dashboard button. Its badge counts unreviewed reports. At the top of the dashboard you can return to your diary or invite a client.",
-        "On a phone, open Conversation in the report. On a wide screen it sits beside the report. You can edit quick phrases before sending. New reports appear first. Reviewed reports are grouped by month in a collapsed archive. Review markers are saved in this browser."
+        "On a phone, open Messages in the report. On a wide screen, Messages and Comment on report are in the pinned client card. New reports appear first in the received reports list. You can edit quick phrases before sending. Reviewed reports are grouped by month in a collapsed archive. Review markers are saved in this browser."
       ]
     },
     {
@@ -219,7 +219,7 @@ export const helpEn = {
     },
     {
       "q": "I’m a coach. Where are my clients and older reports?",
-      "a": "If clients are already connected, open Coach dashboard from Day. New reports are first; reviewed reports are in the monthly archive. Invite client and the return to your diary are at the top."
+      "a": "If clients are already connected, open Coach dashboard from Day. On a wide screen, client filters are above the report list, and Invite client is to the right of the Clients heading. New reports appear first in the received reports list. Reviewed reports are in the monthly archive."
     },
     {
       "q": "How do I change my morning weigh-in time?",
