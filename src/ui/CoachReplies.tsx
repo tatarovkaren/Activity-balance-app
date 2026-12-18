@@ -117,12 +117,11 @@ export function CoachReplyBanner({compact=false,onReport}: {compact?:boolean; on
     const linkedAt = data.curator?.linkedAtExact ?? ctx?.fallbackLinkedAt;
     const key = demo ? 'demo' : linkedAt ?? data.curator?.code;
     const canOpenReport = (date: ISODate) => demo || !!data.days[date];
-    if (!demo && !data.curator && !ctx?.fallbackLinkedAt) return <CoachStreamArchive role="client" demo={false} onReport={onReport} canOpenReport={canOpenReport} />;
+    if (!demo && !data.curator && !ctx?.fallbackLinkedAt) return <CoachStreamArchive role="client" demo={false} placement="inbox" onReport={onReport} canOpenReport={canOpenReport} />;
     return <View style={compact ? { flexBasis: 0, flexGrow: 1, minWidth: 0 } : undefined}>
       <CoachStreamButton key={key} role="client" name={data.curator?.name} demo={demo} compact={compact}
         notice={ctx?.target} onNotice={ctx?.clearTarget} count={count} onRead={ctx?.markRead} onReport={onReport}
         canOpenReport={canOpenReport} />
-      <CoachStreamArchive role="client" demo={demo} onReport={onReport} canOpenReport={canOpenReport} />
     </View>;
   }
   return <LegacyCoachReplyBanner compact={compact} />;

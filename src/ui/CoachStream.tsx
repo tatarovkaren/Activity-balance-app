@@ -1,6 +1,6 @@
 import { diaryCoachActionStyle } from './diaryCoachAction';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, Platform, Pressable, View } from 'react-native';
+import { Keyboard, Platform, Pressable, ScrollView, View } from 'react-native';
 import { demoCoachComments, DEMO_REPLY_KEY, type ClientCommentReply } from '../core/coachConversation';
 import { streamTimeline, type ArchivedStream, type StreamMessage, type StreamPair } from '../core/coachStream';
 import { todayISO, type ISODate } from '../core/dates';
@@ -17,10 +17,12 @@ import { useMessageDrafts } from './useMessageDrafts';
 
 const labels = {
   ru: { title: 'Переписка', archive: 'Архив переписки', readOnly: 'Ведение завершилось. История доступна только для чтения.', formerCoach: 'Куратор', formerClient: 'Клиент', write: 'Написать сообщение', send: 'Отправить сообщение', fromReport: 'Написать к отчёту',
+    archiveLoading: 'Загружаем архив…', archiveEmpty: 'Архив пока пуст.', archiveFailed: 'Не удалось загрузить архив.',
     older: 'Показать ранние сообщения', unavailable: 'Переписка недоступна без активной связи.',
     readFailed: 'Не удалось загрузить переписку.', loading: 'Загружаем сообщения…',
     noHistory: 'Сообщений пока нет. Можно написать без отчёта.', demo: 'Демо: сообщения не отправляются на сервер.' },
   en: { title: 'Messages', archive: 'Message archive', readOnly: 'Coaching has ended. Messages are read-only.', formerCoach: 'Coach', formerClient: 'Client', write: 'Write a message', send: 'Send message', fromReport: 'Comment on report',
+    archiveLoading: 'Loading archive…', archiveEmpty: 'No archived conversations yet.', archiveFailed: 'Could not load the message archive.',
     older: 'Show earlier messages', unavailable: 'Messages require an active coaching link.',
     readFailed: 'Could not load messages.', loading: 'Loading messages…',
     noHistory: 'No messages yet. You can write without a report.', demo: 'Demo: no messages are sent to the server.' },
@@ -34,7 +36,8 @@ export function CoachStreamDemoScope({ children }: { children: React.ReactNode }
 }
 
 type Anchor = Awaited<ReturnType<typeof measureDialogAnchor>>;
-export function CoachStreamArchive({ role, demo, onReport, canOpenReport }: {
+export function CoachStreamArchive({ role, demo, onReport, canOpenReport, placement = 'inline' }: {
+  placement?: 'inline' | 'chat' | 'inbox';
   role: StreamMessage['from']; demo: boolean; onReport?: (date: ISODate) => void; canOpenReport?: (date: ISODate) => boolean;
 }) {
   const { session, data } = useStore();
@@ -45,6 +48,9 @@ export function CoachStreamArchive({ role, demo, onReport, canOpenReport }: {
   const [entries, setEntries] = useState<ArchivedStream[]>([]);
   const [expanded, setExpanded] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [inbox, setInbox] = useState<{ anchor: Anchor; closing: boolean }>();
   const [selected, setSelected] = useState<{ peer: ArchivedStream; anchor: Anchor }>();
   const opening = useRef(false);
   const draftState = useMessageDrafts('demo:readonly-archive');
@@ -58,22 +64,21 @@ export function CoachStreamArchive({ role, demo, onReport, canOpenReport }: {
       requesting = true;
       try {
         const rows = await archivedCoachStreams(role);
-        if (live) { setEntries(rows); setFailed(false); }
+        if (live) { setEntries(rows); setFailed(false); setLoaded(true); }
       } catch { if (live) setFailed(true); }
       finally { requesting = false; }
     };
     void update();
     const timer = setInterval(update, expanded ? 15000 : 60000);
     return () => { live = false; clearInterval(timer); };
-  }, [demo, expanded, relationship, role, session.userId]);
+  }, [demo, expanded, inbox?.closing, relationship, retry, role, session.userId]);
   const list = demo ? [{ curatorId: 'demo-curator', clientId: 'demo-client', linkedAt: today,
     endedAt: today, name: role === 'client' ? (lang === 'ru' ? 'Демо-куратор' : 'Demo coach') : (lang === 'ru' ? 'Демо-клиент' : 'Demo client') }] : entries;
-  if (!list.length && !failed) return null;
-  return <View ref={anchor} collapsable={false} style={{ gap: 4, alignSelf: 'flex-start' }}>
-    <Btn small kind="link" title={C.archive} testID={'coachStreamArchive-' + role} expanded={expanded}
-      onPress={() => setExpanded(v => !v)} />
-    {expanded ? <>
-      {failed ? <Note>{C.readFailed}</Note> : null}
+  if (!list.length && !inbox && !selected && (placement === 'inbox' || (placement === 'inline' && !failed))) return null;
+  const contents = <>
+      {failed ? <><Note>{C.archiveFailed}</Note><Btn small kind="link" title={tx.messages.retry} testID="coachArchiveRetry"
+        onPress={() => setRetry(n => n + 1)} /></> : null}
+      {!failed && !list.length && placement !== 'inline' ? <Note>{loaded ? C.archiveEmpty : C.archiveLoading}</Note> : null}
       {list.map(item => {
         const name = item.name ?? (role === 'coach' ? C.formerClient : C.formerCoach);
         const date = (item.endedAt ?? item.linkedAt).slice(0, 10);
@@ -85,10 +90,37 @@ export function CoachStreamArchive({ role, demo, onReport, canOpenReport }: {
             void measure().then(box => { setSelected({ peer: item, anchor: box }); }).finally(() => { opening.current = false; });
           }} />;
       })}
-    </> : null}
+    </>;
+  const closeInbox = () => setInbox(current => current ? { ...current, closing: true } : undefined);
+  const openInbox = async () => {
+    if (opening.current || inbox) return;
+    opening.current = true;
+    try { setInbox({ anchor: await measure(), closing: false }); }
+    finally { opening.current = false; }
+  };
+  return <View ref={anchor} collapsable={false} style={placement === 'inbox'
+    ? { flexBasis: 0, flexGrow: 1, minWidth: 0, marginTop: 4 }
+    : { gap: 4, alignSelf: 'flex-start' }}>
+    {placement === 'inbox' ? <>
+      <Btn small title={C.title} testID={'coachStreamOpen-' + role}
+        style={diaryCoachActionStyle} onPress={() => { void openInbox(); }} />
+      {inbox && !selected ? <AnchoredDataDialog anchor={inbox.anchor} measureAnchor={measure}
+        closing={inbox.closing} onClosed={() => setInbox(undefined)} requestClose={closeInbox} requestSystemClose={closeInbox}
+        dismissOnBackdrop testID={'coachArchiveInbox-' + role}
+        header={<Row gap={8} style={{ alignItems: 'center', flexWrap: 'nowrap' }}>
+          <T bold size={17} style={{ flex: 1 }}>{C.archive}</T>
+          <Pressable accessibilityRole="button" accessibilityLabel={tx.day.replyInbox.close} onPress={closeInbox}
+            style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><T size={24}>×</T></Pressable>
+        </Row>}>{contents}</AnchoredDataDialog> : null}
+    </> : <>
+      <Btn small kind="link" title={C.archive} testID={'coachStreamArchive-' + role} expanded={expanded}
+        onPress={() => setExpanded(v => !v)} />
+      {expanded ? placement === 'chat' ? <ScrollView style={{ maxHeight: 140 }} keyboardShouldPersistTaps="handled">{contents}</ScrollView> : contents : null}
+    </>}
     {selected ? <CoachStreamDialog role={role} name={selected.peer.name} demo={demo} archive={selected.peer}
       anchor={selected.anchor} draftState={draftState} measure={measure} onClose={() => setSelected(undefined)}
-      onReport={onReport} canOpenReport={canOpenReport} /> : null}
+      onReport={onReport ? date => { if (placement === 'inbox') setInbox(undefined); onReport(date); } : undefined}
+      canOpenReport={canOpenReport} /> : null}
   </View>;
 }
 
@@ -261,12 +293,15 @@ function CoachStreamDialog({ role, peer, name, demo, archive, anchor, initialRep
   return <AnchoredDataDialog anchor={anchor} measureAnchor={measure} closing={closing} requestClose={close}
     requestSystemClose={() => { if (draftReport) changeContext(); else close(); }}
     onClosed={() => { onClose(); if (dateToOpen.current) onReport?.(dateToOpen.current); }} onOpened={() => setOpened(true)}
-    dismissOnBackdrop testID={'coachStreamDialog-' + role} scrollToEndOn={atEnd}
-    header={<Row gap={8} style={{ alignItems: 'center', flexWrap: 'nowrap' }}>
+    dismissOnBackdrop backPriority={archive ? 40 : 20} testID={(archive && role === 'client' ? 'coachArchivedDialog-' : 'coachStreamDialog-') + role} scrollToEndOn={atEnd}
+    header={<><Row gap={8} style={{ alignItems: 'center', flexWrap: 'nowrap' }}>
       <T bold size={17} style={{ flex: 1, minWidth: 0 }}>{C.title}{name ? ' · ' + name : ''}</T>
       <Pressable accessibilityRole="button" accessibilityLabel={tx.day.replyInbox.close} testID="coachStreamClose" onPress={close}
         style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><T size={24}>×</T></Pressable>
-    </Row>}
+    </Row>
+    {!archive && role === 'client' ? <CoachStreamArchive role={role} demo={demo} placement="chat"
+      canOpenReport={canOpenReport} onReport={date => { dateToOpen.current = date; close(); }} /> : null}
+    </>}
     footer={!archive && (demo || active) ? <MessageComposer key={draftKey} text={text} onText={v => setDraft(draftKey, v)}
       onSend={send} placeholder={C.write} sendLabel={C.send} inputID="coachStreamInput" sendID="coachStreamSend"
       coach={role === 'coach'} busy={busy} focusSignal={parent ? focus : 0} draftUnavailable={draftUnavailable}

@@ -42,7 +42,7 @@ export function measureDialogAnchor(view: ViewRef | null) {
 
 export function AnchoredDataDialog({
   anchor, measureAnchor, closing, requestClose, onClosed, children,
-  onOpened, requestSystemClose, testID = 'chillDataDialog', header, contentKey, dismissOnBackdrop, dismissContentHint, placement, footer, scrollToEndOn,
+  onOpened, requestSystemClose, testID = 'chillDataDialog', header, contentKey, dismissOnBackdrop, dismissContentHint, placement, footer, scrollToEndOn, backPriority = 20,
 }: {
   anchor: Box | null;
   measureAnchor: () => Promise<Box | null>;
@@ -57,6 +57,7 @@ export function AnchoredDataDialog({
   contentKey?: string;
   /** With a latest-message key, open at the bottom and only follow while near it. */
   scrollToEndOn?: string;
+  backPriority?: number;
   dismissOnBackdrop?: boolean;
   dismissContentHint?: string;
   placement?: 'below-anchor';
@@ -202,7 +203,7 @@ export function AnchoredDataDialog({
   const bounds = placement === 'below-anchor' ? belowDialogBounds(anchor, visibleWindow()) : null;
   const close = () => { if (!closing) requestClose(); };
   const systemClose = () => { if (!closing) (requestSystemClose ?? requestClose)(); };
-  useAppBackAction(true, systemClose, 20);
+  useAppBackAction(true, systemClose, backPriority);
   const interpolate = (from: number, to: number) => progress.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
   return <Modal visible transparent animationType="none" onShow={() => setShown(true)} onRequestClose={systemClose}>
     <View style={[{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, paddingVertical: hasFooter ? 12 : 20 },

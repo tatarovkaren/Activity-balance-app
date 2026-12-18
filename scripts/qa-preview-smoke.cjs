@@ -426,8 +426,7 @@ async function main() {
           const originalSize = p.viewportSize();
           await p.setViewportSize({width: 277, height: 580});
           const enlarged = await p.addStyleTag({content: `
-            [data-testid="diaryCoachActions"] > :has([data-testid="dayCuratorShortcut"]),
-            [data-testid="coachStreamArchive-client"] { display: none !important; }
+            [data-testid="diaryCoachActions"] > :has([data-testid="dayCuratorShortcut"]) { display: none !important; }
             [data-testid="coachStreamOpen-client"] * { font-size: 22px !important; line-height: 32px !important; }
           `});
           const chatBox = await id('coachStreamOpen-client').boundingBox();
@@ -439,6 +438,7 @@ async function main() {
           await id('coachStreamOpen-client').click();
           await id('coachStreamDialog-client').waitFor();
           const linked=id('coachStreamReportLink'), input=id('coachStreamInput');
+          await id('coachStreamDialog-client').getByTestId('coachStreamArchive-client').waitFor();
           const before = await linked.count();
           assert(before > 0,'old report comments are missing');
           await input.fill('Demo plain client '+mode);
@@ -468,17 +468,26 @@ async function main() {
           assert.equal(await linked.count(),before+1,'report reply lost context');
           await linked.last().click();
           await id('coachStreamDialog-client').waitFor({state:'hidden'});
-          await id('coachStreamArchive-client').click();
+          assert.equal(await id('coachStreamArchive-client').count(),0,'archive is still on Day');
+          await id('coachStreamOpen-client').click();
+          const chat=id('coachStreamDialog-client');
+          const archive=chat.getByTestId('coachStreamArchive-client');
+          await archive.click();
           await id('coachStreamArchivedPeer-client').click();
-          await id('coachStreamDialog-client').waitFor();
-          assert.equal(await id('coachStreamText').count(),3,'archived dialogue is incomplete');
-          assert.equal(await id('coachStreamInput').count(),0,'archived client can compose');
-          assert.equal(await id('coachStreamReply').count(),0,'archived client can reply');
-          assert.equal(await id('messageSwipeReply').count(),0,'archive exposes swipe reply');
-          assert(await id('coachStreamReportLink').count() > 0,'client lost a link to their own report date');
-          await id('coachStreamClose').click();
-          await id('coachStreamDialog-client').waitFor({state:'hidden'});
-          await id('coachStreamArchive-client').click();
+          const history=id('coachArchivedDialog-client');
+          await history.waitFor();
+          assert.equal(await history.getByTestId('coachStreamText').count(),3,'archived dialogue is incomplete');
+          for(const action of ['coachStreamInput','coachStreamReply','messageSwipeReply']) {
+            assert.equal(await history.getByTestId(action).count(),0,'archive exposes '+action);
+          }
+          assert(await history.getByTestId('coachStreamReportLink').count() > 0,'client lost a link to their own report date');
+          await p.keyboard.press('Escape');
+          await history.waitFor({state:'hidden'});
+          await chat.waitFor();
+          await archive.click();
+          await chat.getByTestId('coachStreamClose').click();
+          await chat.waitFor({state:'hidden'});
+          assert.equal(await id('coachStreamArchive-client').count(),0,'archive returned to Day');
         }
         await id('tab-profile').click();
         if(!await id('openHelp').isVisible()) await id('profileSection-account').click();

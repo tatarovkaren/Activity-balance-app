@@ -26,12 +26,12 @@ async function main() {
   let browser;
   try {
     browser=await chromium.launch();
-    for(const [lang,uiMode,hasLink,viaNotice] of [
-      ['ru','advanced',true,false], ['en','chill',true,true], ['ru','advanced',false,false],
+    for(const [lang,uiMode,hasLink,viaNotice,hasArchive] of [
+      ['ru','advanced',true,false], ['en','chill',true,true], ['ru','advanced',false,false], ['en','chill',false,false,true], ['ru','advanced',false,false,true],
     ]) {
       const context=await browser.newContext({viewport:{width:390,height:700},serviceWorkers:'block'});
       try {
-        let diaryReads=0, pairReads=0, streamReads=0, writes=0;
+        let diaryReads=0, pairReads=0, streamReads=0, writes=0, archiveFails=hasLink;
         const user={id:client,aud:'authenticated',email:'synthetic@example.test',app_metadata:{},user_metadata:{},created_at:linked};
         await context.addInitScript(({client,user,lang,uiMode})=>{
           localStorage.setItem('sb-ab-qa-auth-token',JSON.stringify({access_token:'synthetic',refresh_token:'synthetic',expires_at:Math.floor(Date.now()/1000)+3600,user}));
@@ -54,7 +54,8 @@ async function main() {
             pairReads++;
             return send(hasLink?[{curator_id:coach,client_id:client,created_at:linked,diary_from:'2026-12-01'}]:[]);
           }
-          if(key==='coach_stream_archived_peers') return send([]);
+          if(key==='coach_stream_archived_peers') return archiveFails?send({code:'QA503',message:'Synthetic archive outage'},503):send(hasArchive?[{curator_id:coach,client_id:client,linked_at:linked,ended_at:report+'T18:00:00Z',peer_name:'QA Former Coach'}]:[]);
+          if(key==='day_comments' && hasArchive) return send([{id:'1',date:report,text:message,created_at:report+'T18:00:00Z'}]);
           if(key==='resolve_coach_push_notice') return send([{kind:'comment',diary_date:report,client_id:null}]);
           if(key==='my_day_comments') return send([{id:1,date:report,text:message,curator_name:'QA Coach',created_at:report+'T18:00:00Z'}]);
           if(key==='coach_stream_window') {
@@ -74,10 +75,35 @@ async function main() {
           if(!viaNotice) await id('coachStreamOpen-client').click();
           const dialog=id('coachStreamDialog-client');
           await dialog.getByText(message).waitFor();
+          await dialog.getByTestId('coachStreamArchive-client').click();
+          const retry=dialog.getByTestId('coachArchiveRetry');
+          await retry.waitFor();
+          await dialog.getByText(lang==='ru'?'Не удалось загрузить архив.':'Could not load the message archive.').waitFor();
+          archiveFails=false;
+          await retry.click();
+          await dialog.getByText(lang==='ru'?'Архив пока пуст.':'No archived conversations yet.').waitFor();
+          await dialog.getByText(message).waitFor();
           await id('coachStreamClose').click();
           await dialog.waitFor({state:'hidden'});
           await id('coachStreamOpen-client').waitFor();
+          assert.equal(await id('coachStreamArchive-client').count(),0);
           assert(streamReads>0);
+        } else if (hasArchive) {
+          const entry=id('coachStreamOpen-client');
+          await entry.waitFor();
+          assert.equal(await id('coachStreamArchive-client').count(),0);
+          await entry.click();
+          await id('coachArchiveInbox-client').waitFor();
+          await id('coachStreamArchivedPeer-client').click();
+          const history=id('coachArchivedDialog-client');
+          await history.getByText(message).waitFor();
+          assert.equal(await history.getByTestId('coachStreamInput').count(),0);
+          await p.keyboard.press('Escape');
+          await history.waitFor({state:'hidden'});
+          await id('coachArchiveInbox-client').waitFor();
+          await p.keyboard.press('Escape');
+          await id('coachArchiveInbox-client').waitFor({state:'hidden'});
+          assert.equal(streamReads,0);
         } else {
           for(let i=0;i<30&&pairReads===0;i++) await p.waitForTimeout(50);
           assert.equal(await id('coachStreamOpen-client').count(),0);
