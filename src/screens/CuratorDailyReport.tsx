@@ -71,12 +71,12 @@ export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry
     { label: tx.report.wellbeing, value: entry.wellbeing != null ? `${entry.wellbeing}/10` : '—' },
   ];
 
-  const tile = { flexGrow: 1, flexBasis: 175 * scale, flexShrink: 1, minWidth: 0, paddingHorizontal: 10, paddingVertical: 6, borderColor: t.cardBorder, borderWidth: 1, borderRadius: 12, backgroundColor: t.card } as const;
+  const tile = { flexGrow: 1, flexBasis: 185 * scale, flexShrink: 1, minWidth: 0, paddingHorizontal: 10, paddingVertical: 6, borderColor: t.cardBorder, borderWidth: 1, borderRadius: 12, backgroundColor: t.card } as const;
   const weightLabel = weightDate && weightDate !== date ? R.lastWeight(f.dmy(weightDate)) : tx.curator.weight;
   const weightValue = <T size={18} bold testID="curatorReportWeight">{weight == null ? '—' : f.num(weight, 2) + ' ' + tx.common.kg}</T>;
   const balanceTile = (
     <View testID="curatorEnergyBalance" style={{
-      ...(summary ? tile : { padding: 12, borderWidth: 1, borderRadius: 12 }),
+      ...(summary ? { ...tile, flexBasis: 232 * scale } : { padding: 12, borderWidth: 1, borderRadius: 12 }),
       backgroundColor: t.amber + '0D', borderColor: t.amber + '44',
     }}>
       <View style={{ alignSelf: 'flex-start', maxWidth: '100%', paddingRight: 44 }}>
@@ -103,7 +103,7 @@ export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry
   );
   if (summary) return (
     <View testID="curatorReportSummary" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
-      <View style={tile}><T size={13} bold>{weightLabel}</T>{weightValue}</View>
+      <View style={{ ...tile, flexBasis: 115 * scale }}><T size={13} bold>{weightLabel}</T>{weightValue}</View>
       {balanceTile}
       {targetTile}
     </View>
