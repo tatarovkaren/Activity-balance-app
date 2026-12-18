@@ -361,6 +361,16 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
         testID="curatorAttentionFilter" />
     </Row>
   </View> : null;
+  const archiveAction = (cloud || session.mode === 'demo') && coachStreamEnabled(session.mode === 'demo')
+    ? <CoachStreamArchive role="coach" demo={session.mode === 'demo'} /> : null;
+  const dashboardDate = <T muted size={13}>
+    {tx.day.title(f.dmy(today), f.weekday(today))}
+    {session.mode !== 'cloud' ? C.demoData : ''}
+  </T>;
+  const summaryNote = <T size={13} color={attention ? t.amber : t.green}>{C.summary(rows.length - attention, rows.length, attention)}</T>;
+  const toolsButton = <DisclosureTrigger title={A.menu} open={showTools} onPress={() => setShowTools(v => !v)} testID="curatorToolsToggle" />;
+  const myDiaryButton = <Btn small title={C.myDiary} onPress={onOpenDiary} testID="curatorMyDiary"
+    style={{ minHeight: 44, flex: wide ? undefined : 1, minWidth: 0, ...buttonColors(t.dark) }} />;
   return (
     <View testID="curatorWorkspace">
       <View testID="curatorDashboardTop" onLayout={wide ? event => setHeaderHeight(event.nativeEvent.layout.height) : undefined} style={{ display: !wide && detailOpen && sel ? 'none' : 'flex' }}>
@@ -368,24 +378,27 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
           <T size={22} bold testID="curatorDashboardTitle" style={{ flexShrink: 1, minWidth: 0 }}>{C.title}</T>
           {wide ? inviteButton : null}
         </Row>
-        {(cloud || session.mode === 'demo') && coachStreamEnabled(session.mode === 'demo') ?
-          <CoachStreamArchive role="coach" demo={session.mode === 'demo'} /> : null}
-        <T muted size={13}>
-          {tx.day.title(f.dmy(today), f.weekday(today))}
-          {session.mode !== 'cloud' ? C.demoData : ''}
-        </T>
-        <Row style={{ marginTop: 8, marginBottom: 12, flexWrap: 'nowrap', alignItems: 'stretch', maxWidth: wide ? 620 : undefined }}>
-          <Btn small title={C.myDiary} onPress={onOpenDiary} testID="curatorMyDiary"
-            style={{ minHeight: 44, flex: wide ? undefined : 1, minWidth: 0, ...buttonColors(t.dark) }} />
-          {!wide ? inviteButton : null}
-        </Row>
+        {wide ? <Row gap={12} style={{ alignItems: 'center', marginBottom: 6 }}>
+          {myDiaryButton}
+          {dashboardDate}
+          {summaryNote}
+          {archiveAction}
+          {toolsButton}
+        </Row> : <>
+          {archiveAction}
+          {dashboardDate}
+          <Row style={{ marginTop: 8, marginBottom: 12, flexWrap: 'nowrap', alignItems: 'stretch' }}>
+            {myDiaryButton}
+            {inviteButton}
+          </Row>
+        </>}
         <MotionDisclosure open={showInvite}><View testID="promoPanel">
           <PromoPanel acc={acc} actions={promoActions} err={promoErr} manageInClient />
         </View></MotionDisclosure>
-        <T size={13} color={attention ? t.amber : t.green}>{C.summary(rows.length - attention, rows.length, attention)}</T>
+        {!wide ? summaryNote : null}
         {err ? <Note color={t.red}>{err}</Note> : null}
         {lastAction ? <Note color={t.green}>{lastAction}</Note> : null}
-        <DisclosureTrigger title={A.menu} open={showTools} onPress={() => setShowTools(v => !v)} testID="curatorToolsToggle" />
+        {!wide ? toolsButton : null}
         <MotionDisclosure open={showTools}><View testID="curatorDashboardActions">
           <Card title={A.menu}>
             <PromoSidebar acc={acc} />

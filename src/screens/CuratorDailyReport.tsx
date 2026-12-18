@@ -79,9 +79,11 @@ export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry
       ...(summary ? tile : { padding: 12, borderWidth: 1, borderRadius: 12 }),
       backgroundColor: t.amber + '0D', borderColor: t.amber + '44',
     }}>
-      <T size={13} bold style={{ paddingRight: 44 }}>{A.balanceHeading}</T>
-      <View style={{ position: 'absolute', right: 2, top: 0 }}>
-        <PopupInfo label={A.balanceInfo} testID="curatorBalanceInfo"><T size={13}>{A.balanceMethod}</T></PopupInfo>
+      <View style={{ alignSelf: 'flex-start', maxWidth: '100%', paddingRight: 44 }}>
+        <T size={13} bold>{A.balanceHeading}</T>
+        <View style={{ position: 'absolute', right: 0, top: -6 }}>
+          <PopupInfo label={A.balanceInfo} testID="curatorBalanceInfo"><T size={13}>{A.balanceMethod}</T></PopupInfo>
+        </View>
       </View>
       <T size={summary ? 18 : 22} bold color={balance == null ? t.muted : balance < 0 ? t.green : balance > 0 ? t.amber : t.text}>
         {balance == null ? '—' : R.balance(balance, f.int(Math.abs(balance)), tx.common.kcal)}
