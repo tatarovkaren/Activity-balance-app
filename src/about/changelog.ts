@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.80.7',
+    ru: ['В Light и Advanced архив теперь внутри «Переписки». После завершения сопровождения через ту же кнопку можно перечитать старые сообщения.'],
+    en: ['In Light and Advanced, the archive is now inside Messages. After coaching ends, use the same button to read your past messages.'],
+  },
+  {
     v: '0.80.6',
     ru: ['На вкладке «Графики» кнопки периода и показателей больше не соприкасаются.'],
     en: ['On Charts, there is now a gap between the period and metric buttons.'],
