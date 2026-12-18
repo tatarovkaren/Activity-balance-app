@@ -512,6 +512,9 @@ async function main() {
         await id('openHelp').click();
         await id('help-comment').click();
         assert(await p.getByText(lang==='ru'?'В демо отправки на сервер нет.':'Demo messages are not sent to the server.',{exact:false}).count());
+        await id('help-curator').click();
+        await p.getByText(lang==='ru'?/в закреплённой карточке клиента/:/in the pinned client card/).first().waitFor();
+        await p.getByText(lang==='ru'?/в свёрнутом архиве/:/in a collapsed archive/).first().waitFor();
         await id('helpBack').click();
         if(!await id('openWiki').isVisible()) await id('profileSection-account').click();
         await id('openWiki').click();

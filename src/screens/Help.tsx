@@ -82,7 +82,9 @@ export function HelpScreen({ onClose }: { onClose: () => void }) {
   const H = helpText[lang];
   const stream = (session.mode === 'cloud' || session.mode === 'demo') && coachStreamEnabled(session.mode === 'demo');
   const guide = stream ? H.guide.map(g => g.id === 'comment' || g.id === 'curator'
-    ? { ...g, text: [...g.text.filter((_, index) => index !== (g.id === 'comment' ? 2 : 3)), g.id === 'comment' ? H.stream.client : H.stream.coach + ' ' + g.text[3].split('. ').slice(3).join('. ')] } : g) : H.guide;
+    ? { ...g, text: g.text.map((line, index) => g.id === 'comment'
+      ? index === 2 ? H.stream.client : line
+      : index === 3 ? H.stream.coach : line) } : g) : H.guide;
   const questions = stream ? H.faq.map(entry => entry.q === H.stream.legacyQuestion ? { q: H.stream.question, a: H.stream.client } : entry) : H.faq;
   const shots = HELP_SHOTS[lang] || HELP_SHOTS.en;
   const [open, setOpen] = useState<string | null>(null);
