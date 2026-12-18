@@ -25,7 +25,7 @@ export function DiaryProgress({ date, days, entry, adaptive, plan, gainDetails =
   const held = tg?.decision?.source === 'held';
   const risks=plan.kind==='ok' && plan.snapshot ? savedPlanRisks(plan.targets,adaptive,profile,todayISO()) : [];
   const items = [[ru ? 'Вес' : 'Weight', c.weight], [ru ? 'Шаги' : 'Steps', c.steps], [ru ? 'Калории' : 'Calories', c.calories]] as const;
-  const firstDay = profile.onboardingCompletedAt === date;
+  const firstDay = profile.onboardingCompletedAt === date && (!profile.firstGuide || (profile.uiMode === 'advanced' && !profile.firstGuide.dismissed));
   const intro = onboardingFlow[L.lang];
   return <View testID="diaryProgress">
     {firstDay ? <View testID="firstDiaryStep" style={{ gap: 4, marginBottom: 10 }}>

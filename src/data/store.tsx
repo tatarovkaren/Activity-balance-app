@@ -68,6 +68,7 @@ export interface Session {
   userId: string;
   email?: string;
   role: Role;
+  emptyDemo?: boolean;
 }
 
 export interface CuratorAccess {
@@ -224,7 +225,7 @@ interface StoreApi {
   answerProposal: (id: string, accept: boolean) => Promise<void>;
   legacyDiaryArchives: { recent?: AppData; saved?: AppData };
   legacyArchiveUnsaved: boolean;
-  startDemo: (role: Role, labels?: DemoLabels) => void;
+  startDemo: (role: Role, labels?: DemoLabels, emptyDemo?: boolean) => void;
   startCloud: () => Promise<void>;
   setRole: (r: Role) => void;
   logout: () => Promise<void>;
@@ -1014,19 +1015,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
       if (accept) touchProfile();
     },
-    startDemo: (role, labels) => {
+    startDemo: (role, labels, emptyDemo = false) => {
       if (session.mode !== 'none') return;
       preDemo.current = signedOutData(dataRef.current);
       const today = todayISO();
       // язык и тема, выбранные на экране входа, сохраняются
       setData((cur) => ({
         ...EMPTY,
-        profile: { ...demoProfile(labels, today), lang: cur.profile.lang, theme: cur.profile.theme, textSize: cur.profile.textSize },
-        days: demoDays(today, labels),
-        curatorAccount: demoCuratorAccount(today, labels),
+        profile: { ...(emptyDemo ? DEFAULT_PROFILE : demoProfile(labels, today)), lang: cur.profile.lang, theme: cur.profile.theme, textSize: cur.profile.textSize },
+        days: emptyDemo ? {} : demoDays(today, labels),
+        curatorAccount: emptyDemo ? undefined : demoCuratorAccount(today, labels),
         consent: { health: today, terms: today, privacy: today, version: LEGAL_VERSION },
       }));
-      setSession({ mode: 'demo', userId: 'demo', role });
+      setSession({ mode: 'demo', userId: 'demo', role, emptyDemo });
     },
     startCloud: async () => {
       if (legacyArchiveUnsaved) return;

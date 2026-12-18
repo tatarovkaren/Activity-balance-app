@@ -112,6 +112,7 @@ export function CoachReplyBanner({compact=false,onReport}: {compact?:boolean; on
   const ctx = useContext(Ctx);
   const { data, session } = useStore();
   const demo = session.mode === 'demo';
+  if (session.emptyDemo && !data.curator) return null;
   if ((demo || session.mode === 'cloud') && coachStreamEnabled(demo)) {
     const count = ctx?.inbox?.unread.reduce((total, item) => total + item.count, 0);
     const linkedAt = data.curator?.linkedAtExact ?? ctx?.fallbackLinkedAt;

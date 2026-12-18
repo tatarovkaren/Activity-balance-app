@@ -2,7 +2,7 @@
 // и поиск по штрихкоду (Open Food Facts). Несколько продуктов — один приём пищи; он прибавляется к КБЖУ дня
 // так же, как приём по фото (core/photo/meals.ts), но цифры точные по весу.
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import type { ISODate } from '../core/dates';
@@ -92,11 +92,17 @@ export function FoodScreen({ sel, setSel, meal: mealProp, onBack, openPhoto }: {
     }
   };
 
+  const [pickingMore, setPickingMore] = useState(false);
+  const submitted = useRef(false);
+  const [duplicate, setDuplicate] = useState(false);
   const pick = (food: Food) => {
     // товар из магазинной базы сохраняется в свои продукты: второй раз найдётся без сети
     if (food.source === 'off' && !mine.some((x) => x.id === food.id)) saveFood(food);
     setShop(null);
-    setItems([...items, { food, grams: typicalPortion(food) }]);
+    setPickingMore(false);
+    setDuplicate(items.some(item => item.food.id === food.id));
+    setItems(current => current.some(item => item.food.id === food.id)
+      ? current : [...current, { food, grams: typicalPortion(food) }]);
     setQuery('');
     setInfo('');
   };
@@ -108,11 +114,16 @@ export function FoodScreen({ sel, setSel, meal: mealProp, onBack, openPhoto }: {
     { kcal: 0, p: 0, f: 0, c: 0, g: 0 },
   );
 
+  const invalid = !items.length || items.some(item => !Number.isFinite(item.grams) || item.grams < 0.1 || item.grams > 10000);
   const confirm = () => {
+    if (invalid || submitted.current) return;
+    submitted.current = true;
     const at = Date.now();
     const m = mealFromFoods(items, { id: 'c' + at, meal, at }, (x) => displayName(L, x));
     addMeal(sel, m);
+    setDuplicate(false);
     setDone(m.kcal);
+    setPickingMore(false);
     setItems([]);
   };
 
@@ -148,7 +159,7 @@ export function FoodScreen({ sel, setSel, meal: mealProp, onBack, openPhoto }: {
           <Gap />
           <Row>
             <Btn kind="solid" title={C.toDiary} onPress={onBack} testID="foodToDiary" />
-            <Btn title={C.more} onPress={() => setDone(null)} testID="foodMore" />
+            <Btn title={C.more} onPress={() => { submitted.current = false; setDone(null); }} testID="foodMore" />
           </Row>
         </Card>
       </View>
@@ -163,6 +174,7 @@ export function FoodScreen({ sel, setSel, meal: mealProp, onBack, openPhoto }: {
       <Card title={C.mealFor(f.dm(sel))} accent={t.amber}>
         <Seg<MealSlot> value={meal} onChange={setMeal} options={MEAL_SLOTS.map((m) => ({ v: m, label: tx.meals[m] }))} testID="foodMeal" />
       </Card>
+      {!items.length || pickingMore ? <>
       <FoodEntryActions
         sel={sel}
         setSel={setSel}
@@ -221,8 +233,9 @@ export function FoodScreen({ sel, setSel, meal: mealProp, onBack, openPhoto }: {
       )}
 
       {ownForm}
-
+      </> : null}
       <Card title={C.inMeal} accent={t.green}>
+        {duplicate && items.length ? <Note>{L.lang === 'ru' ? 'Этот продукт уже в списке. Измените вес порции ниже.' : 'Already in this meal. Adjust its serving weight below.'}</Note> : null}
         {!items.length ? <T muted size={13}>{C.emptyMeal}</T> : null}
         {items.map((it, i) => {
           const v = foodTotals(it.food, it.grams || 0);
@@ -270,7 +283,10 @@ export function FoodScreen({ sel, setSel, meal: mealProp, onBack, openPhoto }: {
             </T>
             <T muted size={13}>{C.totalLine(f.num(total.p), f.num(total.f), f.num(total.c), f.int(total.g))}</T>
             <Gap />
-            <Btn kind="solid" title={C.add(tx.meals[meal].toLowerCase(), f.dm(sel))} onPress={confirm} disabled={!total.g} testID="addFoods" />
+            <Btn small title={L.lang === 'ru' ? 'Ещё один продукт' : 'Another food'} onPress={() => { setDuplicate(false); setPickingMore(true); }} testID="addAnotherFood" />
+            <Gap h={6} />
+            {invalid ? <T size={13} color={t.red}>{L.lang === 'ru' ? 'Проверьте вес каждой порции.' : 'Check each serving weight.'}</T> : null}
+            <Btn kind="solid" title={C.add(tx.meals[meal].toLowerCase(), f.dm(sel))} onPress={confirm} disabled={invalid} testID="addFoods" />
           </>
         ) : null}
       </Card>

@@ -85,7 +85,7 @@ export function DayScreen({
   const [calOpen, setCalOpen] = useState(false);
   const saveBackup = useBackupExport();
   // в облаке данные и так сохраняются на сервере — напоминание только без входа и в демо
-  const due = session.mode === 'cloud' ? null : backupDue(data.lastBackupAt, Object.keys(days), profile.backupReminder);
+  const due = session.mode === 'demo' || session.mode === 'cloud' ? null : backupDue(data.lastBackupAt, Object.keys(days), profile.backupReminder);
   const adv = useAdvanced();
   // Keep both Advanced cards in one row; the unit moves out of the input as space tightens.
   const compactVitals = adv && (vitalsWidth || windowWidth - 32) < 336 * textScale * Math.max(1, fontScale);

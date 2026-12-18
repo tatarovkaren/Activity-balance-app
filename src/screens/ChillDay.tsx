@@ -1,3 +1,4 @@
+import { FirstDayGuide } from '../ui/FirstDayGuide';
 import { buttonColors } from '../ui/palette';
 import { useDayReportAction } from '../ui/DayReportAction';
 import { WellbeingScale } from '../ui/WellbeingScale';
@@ -139,6 +140,7 @@ export function ChillDay({ sel, setSel, openFood, openPhoto, openFatSecret, open
   return (
     <View testID="chillDay">
       <DiaryDayHeader mode="chill" date={sel} onPick={setSel} />
+      <FirstDayGuide date={sel} plan={plan} open={open} />
       <DiaryProgress date={sel} days={days} entry={e} adaptive={derived.adaptive} plan={plan} />
       <DiaryCharts sel={sel} profile={profile} days={days} keep={keep} advanced compact bodyTrend free={storePlan === 'free'} />
       {foodDialog ? <DayFoodDialog {...foodDialog} date={sel} setDate={setSel} openFood={openFood} openPhoto={openPhoto} openFatSecret={openFatSecret} /> : null}

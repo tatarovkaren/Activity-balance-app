@@ -58,8 +58,12 @@ export function DayFoodDialog({ date, setDate, openFood, openPhoto, openFatSecre
   const L = useI18n();
   const { tx, lang } = L;
   const t = useTheme();
-  const { data, session, replaceDays, setDay, addMeal } = useStore();
+  const { data, session, replaceDays, setDay, addMeal, setProfile } = useStore();
   const entry = data.days[date] ?? {};
+  const guide = data.profile.firstGuide;
+  const introductory = guide && !guide.dismissed && guide.date === date && !entry.photoMeals?.length && entry.kcal == null;
+  const [other, setOther] = useState(false);
+  const ru = lang === 'ru';
   const [draft, setDraft] = useState(() => foodDraft(entry));
   const recent = useMemo(() => latestRepeatableMeal(data.days, date), [data.days, date]);
   const [repeat, setRepeat] = useState<typeof recent>();
@@ -128,23 +132,29 @@ export function DayFoodDialog({ date, setDate, openFood, openPhoto, openFatSecre
         : <>
       <T size={21} bold>{tx.chill.food}</T>
       <Gap h={12} />
+      {introductory && !guide.foodSeen ? <>
+        <T size={14}>{ru ? 'Выберите продукт и порцию. Калории, белки, жиры и углеводы (КБЖУ) посчитаются автоматически. Если вес неизвестен, проверьте примерную порцию.' : 'Choose a food and serving. Calories, protein, fat and carbs are calculated for you. Check the estimated portion if you don’t know the weight.'}</T>
+        <Btn small kind="link" title={ru ? 'Скрыть совет' : 'Dismiss tip'} onPress={() => setProfile({ firstGuide: { ...guide, foodSeen: true } })} />
+      </> : null}
       <Row gap={6} style={{ alignItems: 'stretch' }}>
-        <Btn kind="solid" title={F.ownTracker} style={{ flexGrow: 1, flexBasis: 144 }} onPress={() => close(openFood)} disabled={importing} testID="openOwnFoodTracker" />
+        <Btn kind="solid" title={introductory ? (ru ? 'Добавить продукт' : 'Add food') : F.ownTracker} style={{ flexGrow: 1, flexBasis: 144 }} onPress={() => close(openFood)} disabled={importing} testID="openOwnFoodTracker" />
         <Btn title={tx.photo.title + ' · BETA'} style={{ flexGrow: 1, flexBasis: 104 }} onPress={() => close(openPhoto)} disabled={importing} testID="openPhotoLab" />
       </Row>
       <Gap h={6} />
-      <Row gap={6} style={{ flexWrap: 'nowrap', alignItems: 'stretch' }}>
-        <Btn small style={importButtonStyle} title="FS" accessibilityLabel={F.directFatSecret} disabled={importing} onPress={() => {
-          if (openFatSecret) close(openFatSecret);
-          else setMessage({ text: session.mode === 'cloud' ? tx.fatsecretManual.unavailable : tx.fatsecretManual.errors.unauthorized, ok: false });
-        }} testID="fatsecretToday" />
-        <Btn small style={importButtonStyle} title="FS CSV" accessibilityLabel={F.csvImport} onPress={importCsv} disabled={importing || session.mode === 'demo'} testID="importCsv"  />
-      </Row>
       {recent ? <>
         <Gap h={6} />
         <Btn small title={lang === 'ru' ? 'Повторить недавний приём' : 'Repeat recent meal'}
           onPress={() => setRepeat(recent)} disabled={importing} testID="quickRepeatMeal" />
       </> : null}
+      {introductory ? <Btn small title={ru ? 'Другие способы · FatSecret и ручной ввод' : 'Other ways · FatSecret and manual entry'} expanded={other} onPress={() => setOther(!other)} /> : null}
+      {!introductory || other ? <>
+      <Row gap={6} style={{ flexWrap: 'nowrap', alignItems: 'stretch' }}>
+        <Btn small style={importButtonStyle} title="FatSecret" accessibilityLabel={F.directFatSecret} disabled={importing} onPress={() => {
+          if (openFatSecret) close(openFatSecret);
+          else setMessage({ text: session.mode === 'cloud' ? tx.fatsecretManual.unavailable : tx.fatsecretManual.errors.unauthorized, ok: false });
+        }} testID="fatsecretToday" />
+        <Btn small style={importButtonStyle} title="CSV" accessibilityLabel={F.csvImport} onPress={importCsv} disabled={importing || session.mode === 'demo'} testID="importCsv"  />
+      </Row>
       {message ? <Note color={message.ok ? t.green : t.red}>{message.text}</Note> : null}
       <Gap h={10} />
       <NumField label={F.kcal} value={draft.kcal} digits={0} onChange={kcal => setDraft(old => ({ ...old, kcal }))} testID="foodManualKcal" />
@@ -156,9 +166,10 @@ export function DayFoodDialog({ date, setDate, openFood, openPhoto, openFatSecre
         ))}
       </Row>
       {error ? <T color={t.red} size={12}>{tx.chill.invalidValue}</T> : null}
+      </> : null}
       <Gap h={16} />
       <Row gap={8}>
-        <Btn kind="solid" title={tx.chill.save} onPress={save} disabled={importing} testID="foodManualSave" />
+        {!introductory || other ? <Btn kind="solid" title={tx.chill.save} onPress={save} disabled={importing} testID="foodManualSave" /> : null}
         <Btn title={tx.chill.cancel} onPress={() => close()} disabled={importing} testID="foodDialogCancel" />
       </Row>
       </>}

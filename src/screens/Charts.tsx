@@ -229,6 +229,7 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
           <View testID="bodyTrendHeader" style={{flexDirection:'row', alignItems:'center', gap:3}}>
             <T bold size={14} testID="bodyTrendHeading" style={{flexShrink:1, minWidth:0}}>{trendTitle}</T>
             <PopupInfo label={B.scrubInfo} title={trendTitle} testID="bodyTrendInfo">
+              <T size={13}>{L.lang === 'ru' ? 'Тренд — общее направление изменения веса за несколько дней. Одно взвешивание его не показывает.' : 'A trend shows how weight changes over several days. One weigh-in cannot show it.'}</T>
               {!enoughFat ? <T size={13} testID="dayTrendFatEmpty">{B.needFatTrend}</T> : null}
               <T size={13}>{B.interactionTip} {B.headerResetHint}</T>
               {showGoal ? <T size={13}>{goalText(L, forecast)}</T> : null}
@@ -238,7 +239,10 @@ export function DiaryCharts({ sel, profile, days, keep, advanced: adv, compact =
               testID="dayTrendClearPoint" dateTestID="dayTrendPointDate" />
           </View>
           {!enoughWeight ? <T muted size={12} testID="dayTrendWeightEmpty">
-            {B.needWeightTrend}{weightEmptyHint ? ' ' + weightEmptyHint : ''}
+            {series.weights.length === 1
+              ? (L.lang === 'ru' ? 'Первое измерение за период записано. Взвесьтесь ещё раз в другой день, чтобы увидеть линию веса.' : 'One weight logged in this period. Weigh in on another day to see a line.')
+              : (L.lang === 'ru' ? 'Запишите вес или выберите период со взвешиваниями.' : 'Log weight or choose a period with weigh-ins.')}
+            {weightEmptyHint ? ' ' + weightEmptyHint : ''}
           </T> : null}
           {enoughWeight || enoughFat ? <Chart
             compact inlineCursor height={bothBodySeries ? 180 : 165}

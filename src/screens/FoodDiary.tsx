@@ -1,3 +1,5 @@
+import { replaceCatalogueMeal, reviseItem } from '../core/photo/editMeal';
+import { CATALOG_PROVIDER } from '../core/photo/custom';
 import React, { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { shiftDate, todayISO, type ISODate } from '../core/dates';
@@ -8,7 +10,7 @@ import { dayPlan } from '../core/targets';
 import { MEAL_SLOTS, type MealSlot, type PhotoMeal } from '../core/types';
 import { useStore } from '../data/store';
 import { foodName, useI18n } from '../i18n';
-import { Btn, Card, Gap, Row, T } from '../ui/kit';
+import { Btn, Card, Gap, NumField, Row, Seg, T } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 
 import { RepeatMealReview } from '../ui/RepeatMealReview';
@@ -23,7 +25,10 @@ export function FoodDiary({ date, setDate, onClose, onAdd, onFatSecret }: {
   const t = useTheme();
   const L = useI18n();
   const { tx, f } = L;
-  const { data: { profile, days, keep }, addMeal } = useStore();
+  const { data: { profile, days, keep }, addMeal, setDay } = useStore();
+  const ru = L.lang === 'ru';
+  const [edit, setEdit] = useState<{ source: PhotoMeal; index: number; grams?: number; slot: MealSlot; deleting?: boolean }>();
+  const [updated, setUpdated] = useState<string>();
   const [repeat, setRepeat] = useState<{ date: ISODate; slot: MealSlot }>();
   const [draft, setDraft] = useState<{ date: ISODate; source: { date: ISODate; meal: PhotoMeal } }>();
   const [saved, setSaved] = useState<{ date: ISODate; slot: MealSlot }>();
@@ -33,8 +38,17 @@ export function FoodDiary({ date, setDate, onClose, onAdd, onFatSecret }: {
   const itemName = (item: PhotoMeal['items'][number]) =>
     item.foodId && FOOD_BY_ID[item.foodId] ? foodName(L, item.foodId) : item.name;
   const closeRepeat = () => { setRepeat(undefined); setDraft(undefined); };
-  const pickDate = (day: ISODate) => { closeRepeat(); setSaved(undefined); setDate(day); };
+  const pickDate = (day: ISODate) => { closeRepeat(); setSaved(undefined); setEdit(undefined); setUpdated(undefined); setDate(day); };
   const day = days[date] || {};
+  const saveEdit = (remove: boolean) => {
+    if (!edit) return;
+    const { source, index, grams, slot } = edit;
+    const meals = reviseItem(source, index, grams, slot, remove);
+    if (!meals || !day.photoMeals?.includes(source)) return;
+    setDay(date, current => replaceCatalogueMeal(current, source, meals));
+    setUpdated(remove ? (ru ? 'Продукт удалён' : 'Food removed') : (ru ? 'Изменения внесены' : 'Entry updated'));
+    setEdit(undefined);
+  };
   const plan = useMemo(() => dayPlan(profile, days, keep, date), [profile, days, keep, date]);
   const targets = plan.kind === 'ok' ? plan.targets : null;
   const nutrients = [
@@ -72,6 +86,8 @@ export function FoodDiary({ date, setDate, onClose, onAdd, onFatSecret }: {
         <Btn small title={tx.fatsecretManual.preview} onPress={onFatSecret} testID="fatsecretOpen" />
         <Gap h={12} />
       </> : null}
+      {updated ? <T color={t.green} size={13}>{updated} · {f.dm(date)}</T> : null}
+      {edit && !day.photoMeals?.includes(edit.source) ? <T color={t.red}>{ru ? 'Запись изменилась. Откройте её заново.' : 'Entry changed. Reopen it.'}</T> : null}
       {MEAL_SLOTS.map(slot => {
         const meals = (day.photoMeals || []).filter(meal => meal.meal === slot).sort((a, b) => a.at - b.at);
         return (
@@ -108,10 +124,37 @@ export function FoodDiary({ date, setDate, onClose, onAdd, onFatSecret }: {
             {saved?.date === date && saved.slot === slot ? <T color={t.green} size={13} testID="foodRepeatDone">{tx.catalog.repeatDone}</T> : null}
             {meals.map(meal => (
               <View key={meal.id} style={{ borderTopWidth: 1, borderColor: t.line, paddingTop: 6, marginTop: 8 }}>
-                <T size={12}>{meal.items.map(item => {
-                  const name = item.foodId && FOOD_BY_ID[item.foodId] ? foodName(L, item.foodId) : item.name;
-                  return `${name} · ${item.weightEstimated ? '≈' : ''}${f.num(item.grams, 1)} ${tx.common.g}`;
-                }).join(', ')}</T>
+                {meal.items.map((item, index) => {
+                  const label = itemName(item) + ' · ' + (item.weightEstimated ? '≈' : '') + f.num(item.grams, 1) + ' ' + tx.common.g;
+                  if (meal.provider !== CATALOG_PROVIDER) return <T key={index} size={12}>{label}</T>;
+                  if (edit?.source !== meal || edit.index !== index) return (
+                    <Btn key={index} small title={label + (ru ? ' · Изменить' : ' · Edit')} testID={'editFood-' + meal.id + '-' + index}
+                      onPress={() => {
+                        setUpdated(undefined);
+                        closeRepeat();
+                        setEdit({ source: meal, index, grams: item.grams, slot });
+                      }} />
+                  );
+                  const preview = reviseItem(meal, index, edit.grams, edit.slot, false);
+                  const portion = preview?.at(-1)?.items[preview.length === 1 ? index : 0];
+                  return <View key={index} style={{ gap: 8 }} testID="foodEditor">
+                    <T bold>{itemName(item)}</T>
+                    {edit.deleting ? <T>{ru ? 'Удалить этот продукт?' : 'Remove this item?'}</T> : <>
+                      <NumField label={tx.catalog.grams} digits={1} value={edit.grams} testID="editFoodGrams"
+                        onChange={grams => setEdit({ ...edit, grams })} />
+                      <Seg<MealSlot> fit value={edit.slot} onChange={next => setEdit({ ...edit, slot: next })}
+                        options={MEAL_SLOTS.map(v => ({ v, label: tx.meals[v] }))} testID="editSlot" />
+                      <T size={13}>{portion ? f.num(portion.kcal, 1) + ' ' + tx.common.kcal : (ru ? 'Укажите от 0,1 до 10 000 г' : 'Enter 0.1 to 10,000 g')}</T>
+                      <Btn small title={ru ? 'Сохранить изменения' : 'Save changes'} onPress={() => saveEdit(false)}
+                        disabled={!preview} testID="editFoodSave" />
+                    </>}
+                    <Row>
+                      <Btn small title={tx.common.cancel} onPress={() => setEdit(undefined)} />
+                      <Btn small kind="link" title={tx.common.remove} color={t.red} testID="editFoodRemove"
+                        onPress={() => edit.deleting ? saveEdit(true) : setEdit({ ...edit, deleting: true })} />
+                    </Row>
+                  </View>;
+                })}
                 <T muted size={11}>{f.int(meal.kcal)} {tx.common.kcal}</T>
               </View>
             ))}
