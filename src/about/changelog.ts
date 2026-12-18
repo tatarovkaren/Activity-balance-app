@@ -9,6 +9,11 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.80.8',
+    ru: ['Повторное нажатие на активную вкладку «День», «Расход», «Графики» или «Профиль» возвращает к верху экрана.'],
+    en: ['Tap the active Day, Expenditure, Charts or Profile tab again to scroll to the top.'],
+  },
+  {
     v: '0.80.7',
     ru: ['В Light и Advanced архив теперь внутри «Переписки». После завершения сопровождения через ту же кнопку можно перечитать старые сообщения.'],
     en: ['In Light and Advanced, the archive is now inside Messages. After coaching ends, use the same button to read your past messages.'],
