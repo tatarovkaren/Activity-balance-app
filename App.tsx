@@ -305,7 +305,10 @@ function Shell({ fatSecretCallback, clearPendingFatSecret }: {
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
                   {...(Platform.OS === "web" ? { "aria-current": on ? "page" : undefined } : {})}
-                  onPress={() => setTab(x.id)}
+                  onPress={() => {
+                    if (tab === x.id) scroll.current?.scrollTo({ y: 0, animated: false });
+                    else setTab(x.id);
+                  }}
                   style={{ flex: 1, alignItems: 'center', paddingTop: 8, paddingBottom: 10, borderTopWidth: 3, borderColor: Platform.OS !== 'web' && on ? t.amber : 'transparent' }}
                   testID={'tab-' + x.id}
                 >

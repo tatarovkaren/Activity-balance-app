@@ -150,6 +150,24 @@ async function main() {
           await id('diaryGainInfo').click();
           await p.getByText(lang==='ru'?/это не показатель прироста мышц/:/not a measure of muscle gain/).waitFor();
           assert(await id('gainDynamics').evaluate(e=>e.getBoundingClientRect().right<=innerWidth+1));
+          const shell=id('shellScroll');
+          const originalViewport=p.viewportSize();
+          await p.setViewportSize({width:277,height:460});
+          for (const tab of ['day','fact','charts','profile']) {
+            const action=id('tab-'+tab);
+            await action.click();
+            await action.waitFor();
+            await p.waitForFunction(t=>document.querySelector('[data-testid="tab-'+t+'"]')?.getAttribute('aria-current')==='page',tab);
+            await shell.evaluate(el=>{
+              window.qaTabChild=el.firstElementChild?.firstElementChild;
+              el.scrollTop=el.scrollHeight;
+            });
+            assert(await shell.evaluate(el=>el.scrollTop)>20,'tab must be scrolled first: '+tab);
+            await action.click();
+            await p.waitForFunction(()=>document.querySelector('[data-testid="shellScroll"]').scrollTop<=1);
+            assert(await shell.evaluate(el=>el.firstElementChild?.firstElementChild===window.qaTabChild),'tab content remounted: '+tab);
+          }
+          await p.setViewportSize(originalViewport);
         }
         console.info('QA_GAIN diary '+lang+' / Light + Advanced: no fabricated composition, responsive inline help');
       } finally { await c.close(); }
