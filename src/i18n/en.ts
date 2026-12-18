@@ -1002,7 +1002,7 @@ export const en: Dict = {
       workouts: 'workouts and steps',
       measurements: 'weight and measurements',
       comments: 'comments and wellbeing',
-      photos: 'food photos (with consent; off by default)',
+      photos: 'food photos',
     },
     unlink: 'Disconnect coach',
     plan: 'Plan',

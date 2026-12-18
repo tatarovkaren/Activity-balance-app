@@ -369,19 +369,22 @@ export function ProfileScreen({ openHand, openHelp, openWiki, openFatSecret }: {
             <CuratorPeriod key={`${data.curator.code}:${data.curator.linkedAtExact ?? data.curator.linkedAt}`} curator={data.curator} />
             <Gap h={6} />
             <T muted size={12}>{P.curatorSees}</T>
-            {(['food', 'workouts', 'measurements', 'comments', 'photos'] as const).map((k) => (
-              <Row key={k}>
-                <T size={13} style={{ flex: 1 }}>{P.share[k]}</T>
-                <Seg
-                  value={data.curator!.share[k] ? 'y' : 'n'}
-                  onChange={(v) => {
-                    const curator = data.curator;
-                    if (curator) void changeAccess(() => setCurator({ ...curator, share: { ...curator.share, [k]: v === 'y' } }));
-                  }}
-                  options={[{ v: 'y', label: tx.common.yes }, { v: 'n', label: tx.common.no }]}
-                />
-              </Row>
-            ))}
+            <View style={{ gap: 6, marginTop: 6 }} testID="profileCuratorSharing">
+              {(['food', 'workouts', 'measurements', 'comments', 'photos'] as const).map((k) => (
+                <Row key={k} gap={8} style={{ flexWrap: 'nowrap' }}>
+                  <T size={13} style={{ flex: 1, minWidth: 0 }} testID={'curatorShareLabel-' + k}>{P.share[k]}</T>
+                  <Seg
+                    testID={'curatorShare-' + k}
+                    value={data.curator!.share[k] ? 'y' : 'n'}
+                    onChange={(v) => {
+                      const curator = data.curator;
+                      if (curator) void changeAccess(() => setCurator({ ...curator, share: { ...curator.share, [k]: v === 'y' } }));
+                    }}
+                    options={[{ v: 'y', label: tx.common.yes }, { v: 'n', label: tx.common.no }]}
+                  />
+                </Row>
+              ))}
+            </View>
             <Gap h={6} />
             <T muted size={12}>{tx.promo.unlinkNote}</T>
             <Gap h={4} />

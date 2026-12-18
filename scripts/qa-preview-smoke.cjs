@@ -82,6 +82,60 @@ async function main() {
       { id: 'passport-open', width: 760, height: 620 },
       { id: 'tablet', width: 1024, height: 900 },
     ];
+    for (const lang of ['ru', 'en']) {
+      const context = await browser.newContext({viewport:{width:277,height:740},locale:lang==='ru'?'ru-RU':'en-GB',timezoneId:'Europe/Moscow'});
+      try {
+        await context.route('**/*', r => r.request().url().startsWith(origin+'/') ? r.continue() : r.abort());
+        const p=await context.newPage(), id=k=>p.getByTestId(k);
+        await p.goto(origin);
+        await id('startDemo').waitFor();
+        for (const doc of ['terms','privacy','consent']) await id('consent-'+doc).click();
+        await id('startDemo').click();
+        await id('onbSex').getByRole('button').first().click();
+        await id('onbNext').click();
+        await id('onboardingGoalChoice').getByRole('button').nth(2).click();
+        await id('onbDone').click();
+        await id('tab-profile').click();
+        if (!await id('curatorCode').isVisible()) await id('profileSection-curator').click();
+        const demoHint=lang==='ru'?/В демо работает код куратора/:/In the demo, the coach code/;
+        const code=(await p.getByText(demoHint).innerText()).match(/\b[A-Z0-9]{6,}\b/)?.[0];
+        assert(code, 'demo curator code not found');
+        await id('curatorCode').fill(code);
+        await id('curatorCodeBtn').click();
+        await id('curatorCodeConsent').click();
+        await id('profileCuratorSharing').waitFor();
+        for (const mode of [0,1]) {
+          if (!await id('uiMode').isVisible()) await id('profileSection-appearance').click();
+          await id('textSize').getByRole('button').nth(1).click();
+          await id('uiMode').getByRole('button').nth(mode).click();
+          if (!await id('profileCuratorSharing').isVisible()) await id('profileSection-curator').click();
+          await id('profileCuratorSharing').waitFor();
+          let previousBottom = -Infinity;
+          for (const category of ['food','workouts','measurements','comments','photos']) {
+            const box = await id('curatorShare-'+category).boundingBox();
+            const label = await id('curatorShareLabel-'+category).boundingBox();
+            const yes = await id('curatorShare-'+category).getByRole('button').first().boundingBox();
+            const no = await id('curatorShare-'+category).getByRole('button').last().boundingBox();
+            assert(box && label && yes && no && box.y >= previousBottom + 5 &&
+              box.x >= label.x + label.width + 5 && box.x + box.width <= 277 &&
+              no.x >= yes.x + yes.width + 5 && Math.abs(yes.y-no.y)<=1,
+              'curator access rows and buttons must have visible space');
+            previousBottom = Math.max(box.y+box.height,label.y+label.height);
+          }
+          assert.equal(await id('curatorShareLabel-photos').innerText(),lang==='ru'?'фото еды':'food photos');
+          const access=id('curatorShare-photos').getByRole('button');
+          const selection = () => id('curatorShare-photos').evaluate(el =>
+            Array.from(el.querySelectorAll('[role="button"]')).map(button =>
+              Number(getComputedStyle(button.firstElementChild).fontWeight) >= 700));
+          assert.deepEqual(await selection(), [false,true], 'photos must remain denied by default');
+          await access.first().click();
+          assert.deepEqual(await selection(), [true,false], 'sharing photos did not turn on');
+          await access.last().click();
+          assert.deepEqual(await selection(), [false,true], 'sharing photos did not turn off');
+        }
+        console.info('QA_CURATOR_PROFILE '+lang+': two modes, 277 px, large text, gaps and explicit photo sharing');
+      } finally { await context.close(); }
+    }
     const firstRun = await browser.newContext({locale:'ru-RU',timezoneId:'Europe/Moscow'});
     try {
       await firstRun.route('**/*', route => route.request().url().startsWith(origin+'/') ? route.continue() : route.abort());
