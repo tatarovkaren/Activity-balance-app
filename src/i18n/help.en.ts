@@ -16,7 +16,7 @@ export const helpEn = {
   "guideTitle": "Step-by-step guides",
   "guideNote": "Select a section to see its instructions.",
   "shotCaption": "Example with demo data",
-  "stream": {"legacyQuestion": "Where can I read a coach reply?", "question": "How do I message my coach?", "client": "In Light and Advanced, open Messages at the top of Day. You can message your active coach without a report. Report comments stay in the same conversation; use the label to open the report date. If a message has a Reply button, swipe left across the message bubble to start a quoted reply. Sent messages are stored on the server; drafts stay on this device. After coaching ends, open Messages on Day to reach the archive. Archived conversations are read-only. Demo messages are not sent to the server.", "coach": "Open a client and choose Messages to write without a report, or Comment on report to link a message to the selected report. Both kinds of messages appear in the same conversation. If a message has a Reply button, swipe left across the message bubble to start a quoted reply. Emoji and quick phrases go into the draft without sending. After coaching ends, Message archive keeps the conversation but does not give the coach access to the client’s diary or reports."},
+  "stream": {"legacyQuestion": "Where can I read a coach reply?", "question": "How do I message my coach?", "client": "In Light and Advanced, open Messages at the top of Day. You can message your active coach without a report. Report comments stay in the same conversation; use the label to open the report date. If a message has a Reply button, swipe left across the message bubble to start a quoted reply. Sent messages are stored on the server; drafts stay on this device. After coaching ends, open Messages on Day to reach the archive. Archived conversations are read-only. Demo messages are not sent to the server.", "coach": "Open a client and choose Messages to write without a report, or Comment on report to link a message to the selected report. On a wide screen, these buttons are in the pinned client card. Both kinds of messages appear in the same conversation. If a message has a Reply button, swipe left across the message bubble to start a quoted reply. Emoji and quick phrases go into the draft without sending. Open Message archive from inside Messages. If you have no active clients but still have message history, choose Messages under Dashboard actions. The archive is read-only and does not grant access to former clients’ diaries or reports."},
   "guide": [
     {
       "id": "start",
@@ -136,7 +136,8 @@ export const helpEn = {
         "Client progress labels a target from a submitted report with its date. Otherwise it uses only the shared diary. If the calculation date has no applicable weigh-in, a manual setting does not stand in for calculated nutrition targets.",
         "Connect a coach by code or invitation link. You choose what they can access. Earlier diary entries are private by default; confirm an earlier date separately if you want to share them.",
         "If you have connected clients, Day shows a Coach dashboard button. Its badge counts unreviewed reports. At the top of the dashboard you can return to your diary or invite a client.",
-        "On a phone, open Conversation in the report. On a wide screen it sits beside the report. You can edit quick phrases before sending. New reports appear first. Reviewed reports are grouped by month in a collapsed archive. Review markers are saved in this browser."
+        "On a phone, open Conversation in the report. On a wide screen it sits beside the report. You can edit quick phrases before sending.",
+        "New reports appear first in the received reports list. Reviewed reports are grouped by month in a collapsed archive. Review markers are saved in this browser."
       ]
     },
     {
@@ -219,7 +220,7 @@ export const helpEn = {
     },
     {
       "q": "I’m a coach. Where are my clients and older reports?",
-      "a": "If clients are already connected, open Coach dashboard from Day. New reports are first; reviewed reports are in the monthly archive. Invite client and the return to your diary are at the top."
+      "a": "If clients are already connected, open Coach dashboard from Day. On a wide screen, client filters are above the report list, and Invite client is to the right of the Clients heading. New reports appear first in the received reports list. Reviewed reports are in the monthly archive."
     },
     {
       "q": "How do I change my morning weigh-in time?",

@@ -351,44 +351,79 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
     </Pressable>
   );
 
+  const inviteButton = <Btn small title={A.invite} onPress={() => setShowInvite(v => !v)} expanded={showInvite}
+    testID="curatorInviteToggle" style={wide ? { minHeight: 44, flexShrink: 1 } : { minHeight: 44, flex: 1, minWidth: 0 }} />;
+  const clientFilters = ordered.length ? <View style={{ marginBottom: 8 }}>
+    <Row gap={6}>
+      <Btn small title={onlyUnreadClients ? copy.all : copy.unreadOnly} onPress={() => { setOnlyAttentionClients(false); setOnlyUnreadClients(v => !v); }}
+        testID="curatorNewClientsFilter" />
+      <Btn small title={onlyAttentionClients ? copy.all : A.attention} onPress={() => { setOnlyUnreadClients(false); setOnlyAttentionClients(v => !v); }}
+        testID="curatorAttentionFilter" />
+    </Row>
+  </View> : null;
+  const archiveAction = !rows.length && (cloud || session.mode === 'demo') && coachStreamEnabled(session.mode === 'demo')
+    ? <CoachStreamArchive role="coach" demo={session.mode === 'demo'} placement="inbox" /> : null;
+  const dashboardDate = <T muted size={13} testID="curatorDashboardDate" style={{ flexShrink: 1, minWidth: 0 }}>
+    {tx.day.title(f.dmy(today), f.weekday(today))}
+    {session.mode !== 'cloud' ? C.demoData : ''}
+  </T>;
+  const summaryNote = <T size={13} testID="curatorDashboardSummary" numberOfLines={wide ? 2 : undefined}
+    style={wide ? { flex: 1, minWidth: 0 } : undefined} color={attention ? t.amber : t.green}>
+    {C.summary(rows.length - attention, rows.length, attention, wide ? '\n' : undefined)}
+  </T>;
+  const toolsButton = <DisclosureTrigger title={A.menu} open={showTools} onPress={() => setShowTools(v => !v)} testID="curatorToolsToggle" />;
+  const myDiaryButton = <Btn small title={C.myDiary} onPress={onOpenDiary} testID="curatorMyDiary"
+    style={{ minHeight: 44, flex: wide ? undefined : 1, minWidth: 0, ...buttonColors(t.dark) }} />;
+  const toolsPanel = (
+    <MotionDisclosure open={showTools}><View testID="curatorDashboardActions">
+      <Card title={A.menu}>
+        <PromoSidebar acc={acc} />
+        {archiveAction ? <Row>{archiveAction}</Row> : null}
+        {cloud ? <>
+          <Gap h={6} />
+          <Btn small title={C.refresh} onPress={() => { setErr(''); setReload(n => n + 1); }}
+            style={{ maxWidth: '100%' }} testID="curatorRefresh" />
+        </> : null}
+      </Card>
+    </View></MotionDisclosure>
+  );
   return (
     <View testID="curatorWorkspace">
       <View testID="curatorDashboardTop" onLayout={wide ? event => setHeaderHeight(event.nativeEvent.layout.height) : undefined} style={{ display: !wide && detailOpen && sel ? 'none' : 'flex' }}>
-        <T size={22} bold>{C.title}</T>
-        {(cloud || session.mode === 'demo') && coachStreamEnabled(session.mode === 'demo') ?
-          <CoachStreamArchive role="coach" demo={session.mode === 'demo'} /> : null}
-        <T muted size={13}>
-          {tx.day.title(f.dmy(today), f.weekday(today))}
-          {session.mode !== 'cloud' ? C.demoData : ''}
-        </T>
-        <Row style={{ marginTop: 8, marginBottom: 12, flexWrap: 'nowrap', alignItems: 'stretch', maxWidth: wide ? 620 : undefined }}>
-          <Btn small title={C.myDiary} onPress={onOpenDiary} testID="curatorMyDiary"
-            style={{ minHeight: 44, flex: 1, minWidth: 0, ...buttonColors(t.dark) }} />
-          <Btn small title={A.invite} onPress={() => setShowInvite(v => !v)} expanded={showInvite}
-            testID="curatorInviteToggle" style={{ minHeight: 44, flex: 1, minWidth: 0 }} />
+        <Row gap={8} style={{ flexWrap: 'nowrap', alignItems: 'center', justifyContent: 'space-between', marginBottom: wide ? 6 : 0 }}>
+          <Row gap={10} style={{ flexWrap: 'nowrap', flex: 1, minWidth: 0 }}>
+            <T size={22} bold testID="curatorDashboardTitle" style={{ flexShrink: 1, minWidth: 0 }}>{C.title}</T>
+            {wide ? dashboardDate : null}
+          </Row>
+          {wide ? inviteButton : null}
         </Row>
+        {!wide ? <>
+          {dashboardDate}
+          <Row style={{ marginTop: 8, marginBottom: 12, flexWrap: 'nowrap', alignItems: 'stretch' }}>
+            {myDiaryButton}
+            {inviteButton}
+          </Row>
+        </> : null}
         <MotionDisclosure open={showInvite}><View testID="promoPanel">
           <PromoPanel acc={acc} actions={promoActions} err={promoErr} manageInClient />
         </View></MotionDisclosure>
-        <T size={13} color={attention ? t.amber : t.green}>{C.summary(rows.length - attention, rows.length, attention)}</T>
+        {!wide ? summaryNote : null}
         {err ? <Note color={t.red}>{err}</Note> : null}
         {lastAction ? <Note color={t.green}>{lastAction}</Note> : null}
-        <DisclosureTrigger title={A.menu} open={showTools} onPress={() => setShowTools(v => !v)} testID="curatorToolsToggle" />
-        <MotionDisclosure open={showTools}><View testID="curatorDashboardActions">
-          <Card title={A.menu}>
-            <PromoSidebar acc={acc} />
-            {cloud ? <>
-              <Gap h={6} />
-              <Btn small title={C.refresh} onPress={() => { setErr(''); setReload(n => n + 1); }}
-                style={{ maxWidth: '100%' }} testID="curatorRefresh" />
-            </> : null}
-          </Card>
-        </View></MotionDisclosure>
-
+        {!wide ? <>{toolsButton}{toolsPanel}</> : null}
       </View>
       <View testID={wide ? 'curatorListDetail' : 'curatorSequential'} style={wide ? { flexDirection: 'row', gap: 16, alignItems: 'stretch', height: paneHeight, minHeight: 0 } : undefined}>
       <CuratorDashboardList wide={wide} width={sidebar} height={paneHeight} hidden={detailOpen && !!sel}
         scrollRef={listScroll} onOffset={value => { listOffset.current = value; }}>
+        {wide ? <>
+          <Row gap={8} style={{ marginBottom: 4, flexWrap: 'nowrap' }}>
+            {myDiaryButton}
+            {summaryNote}
+          </Row>
+          {toolsButton}
+          {toolsPanel}
+          {clientFilters}
+        </> : null}
         <Card title={C.receivedReports} accent={t.teal}>
           <View testID="curatorNewReports">
             <T bold size={13} color={t.teal}>{copy.fresh} · {newReports.length}</T>
@@ -420,14 +455,7 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
         </Card>
 
         <T bold size={15} style={{ marginBottom: 6 }}>{A.clientList}</T>
-        {ordered.length ? <View style={{ marginBottom: 8 }}>
-          <Row gap={6}>
-            <Btn small title={onlyUnreadClients ? copy.all : copy.unreadOnly} onPress={() => { setOnlyAttentionClients(false); setOnlyUnreadClients(v => !v); }}
-              testID="curatorNewClientsFilter" />
-            <Btn small title={onlyAttentionClients ? copy.all : A.attention} onPress={() => { setOnlyUnreadClients(false); setOnlyAttentionClients(v => !v); }}
-              testID="curatorAttentionFilter" />
-          </Row>
-        </View> : null}
+        {!wide ? clientFilters : null}
         {!listed.length ? <Card><T muted size={13}>{onlyUnreadClients ? copy.noFiltered : onlyAttentionClients ? (L.lang === 'ru' ? 'Нет клиентов, требующих внимания' : 'No clients need attention') : A.emptyClients}</T></Card> : null}
         {listed.map((c, idx) => {
           const warn = needsAttention(c);
@@ -453,10 +481,9 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
 
       {detailOpen && sel ? (
         <View testID="curatorClientDetail" style={wide ? { flex: 1, minWidth: 0, minHeight: 0, height: paneHeight } : undefined}>
-          <CuratorDetailPane wide={wide} height={paneHeight} scrollRef={detailScroll}>
           {!wide ? <><Btn kind="link" title={A.back} onPress={back} testID="curatorBackToClients" /><Gap h={8} /></> : null}
           {cloud && !raw.find(c => c.id === sel.id)?.full ? <T muted>{L.lang === 'ru' ? 'Загрузка…' : 'Loading…'}</T> :
-          <MotionScreen screen={sel.id}><ClientDay key={sel.id} c={sel} today={today} cloud={cloud} reload={reload} layout={layout}
+          <ClientDay key={sel.id} c={sel} today={today} cloud={cloud} reload={reload} layout={layout} scrollRef={detailScroll}
             reportDate={reportDates[sel.id]} drafts={drafts} draftUnavailable={draftUnavailable}
             setDraft={(date, text, expected) => setDraft(sel.id + ':' + date, text, expected)}
             onReportViewed={markViewed}
@@ -465,8 +492,7 @@ export function CuratorScreen({ onViewChange, onOpenDiary, noticeReport, onNotic
             demoComments={demoComments[sel.id] || []} onDemoComment={(entry) => {
               setDemoComments((cur) => ({ ...cur, [sel.id]: [...(cur[sel.id] || []), entry] }));
             }}
-          /></MotionScreen>}
-          </CuratorDetailPane>
+          />}
         </View>
       ) : wide ? <Card style={{ flex: 1 }}><T muted size={14}>{copy.pick}</T></Card> : null}
       </View>
@@ -496,21 +522,22 @@ function CuratorDashboardList({ wide, width, height, hidden, scrollRef, onOffset
   );
 }
 
-function CuratorDetailPane({ wide, height, scrollRef, children }: React.PropsWithChildren<{
-  wide: boolean; height: number; scrollRef: React.RefObject<ScrollViewInstance | null>;
+function CuratorDetailPane({ wide, scrollRef, children }: React.PropsWithChildren<{
+  wide: boolean; scrollRef: React.RefObject<ScrollViewInstance | null>;
 }>) {
   if (!wide) return <>{children}</>;
   return <ScrollView ref={scrollRef} testID="curatorDetailScroll" keyboardShouldPersistTaps="handled"
-    style={{ height, flexGrow: 0, minHeight: 0 }} contentContainerStyle={{ paddingBottom: 12 }}>
+    style={{ flex: 1, minHeight: 0 }} contentContainerStyle={{ paddingBottom: 12 }}>
     {children}
   </ScrollView>;
 }
 
-function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, onDemoComment, formatSentAt, onEnd, drafts, setDraft, draftUnavailable, onReportViewed, layout }: {
+function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, onDemoComment, formatSentAt, onEnd, drafts, setDraft, draftUnavailable, onReportViewed, layout, scrollRef }: {
   c: ClientRow;
   today: ISODate;
   cloud: boolean;
   layout: ReturnType<typeof curatorLayout>;
+  scrollRef: React.RefObject<ScrollViewInstance | null>;
   drafts?: Record<string, string>;
   draftUnavailable?: boolean;
   setDraft: (date: ISODate, value: string, expected?: string) => void;
@@ -531,7 +558,7 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
   const stream = coachStreamEnabled(!cloud);
   const A = C.compact;
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const { roomy, twoColumns, detailWidth } = layout;
+  const { wide, roomy, twoColumns, detailWidth, scale } = layout;
   const [dynamicsOverride, setDynamicsOverride] = useState<boolean>();
   const showDynamics = dynamicsOverride ?? roomy;
   const [showManagement, setShowManagement] = useState(false);
@@ -652,14 +679,17 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
     minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10,
     ...buttonColors(t.dark), borderWidth: 1,
   } as const;
-  const header = (
+  const inlineMessages = wide && detailWidth >= 610 * scale;
+  const renderHeader = (actions?: React.ReactNode) => (
     <>
-      <Row style={{ flexWrap: 'nowrap', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+      <Row gap={8} style={{ flexWrap: 'nowrap', alignItems: 'center' }}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <T bold size={19}>{c.name}</T>
+          <T bold size={19} testID="curatorSelectedClientName">{c.name}</T>
           <T muted size={13} testID="curatorActiveReportDate">{A.reportFor(f.dmy(d))}</T>
+          {e?.reportSentAt && Number.isFinite(e.reportSentAt) ? <T muted size={12}>{A.sentAt(formatSentAt(e.reportSentAt))}</T> : null}
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        {inlineMessages && actions ? <View style={{ flexShrink: 1, minWidth: 0 }}>{actions}</View> : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4, ...(inlineMessages ? { flex: 1, minWidth: roomy ? 140 : 44 } : {}) }}>
           {roomy ? <Pressable accessibilityRole="button" accessibilityLabel={tx.catalog.previousDay}
           onPress={() => onDate(shiftDate(d, -1))} testID="curatorReportPrevDate"
           style={dateButton}><T size={20}>‹</T></Pressable> : null}
@@ -676,7 +706,7 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
       </Row>
       <DatePicker visible={calendarOpen} value={isISODate(d) && d <= today ? d : today} max={today}
           marked={date => !!c.days[date]} onPick={onDate} onClose={() => setCalendarOpen(false)} />
-        {e?.reportSentAt && Number.isFinite(e.reportSentAt) ? <T muted size={12}>{A.sentAt(formatSentAt(e.reportSentAt))}</T> : null}
+      {!inlineMessages ? actions : null}
     </>
   );
   const M = tx.messages;
@@ -723,6 +753,9 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
       }} style={{ minHeight: 44, alignSelf: 'flex-start' }} />
     </View>
   ) : null;
+  const messageActions = stream ? <CoachStreamButton role="coach" peer={c.id} name={c.name} demo={!cloud}
+    report={sentAt || (!cloud && e) ? d : undefined} onReport={onDate}
+    canOpenReport={date => !!c.days[date]?.reportSentAt || (!cloud && !!c.days[date])} /> : threadButton;
   const report = (section: 'all' | 'summary' | 'details') =>
     e ? <CuratorDailyReport date={d} entry={e} days={c.days} profile={c.profile} section={section}
       availableWidth={section === 'summary' || !twoColumns ? detailWidth : (detailWidth - 12) / 2.2}
@@ -731,22 +764,35 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
 
   return (
     <>
-      {roomy ? <><Card accent={t.amber}>{header}</Card>{report('summary')}</> : null}
+      {wide ? <View testID="curatorPinnedClient" style={{ flexShrink: 0 }}>
+        <Card accent={t.amber} style={{ padding: 10, marginBottom: 8 }}>
+          {renderHeader(messageActions)}
+        </Card>
+      </View> : null}
+      <CuratorDetailPane wide={wide} scrollRef={scrollRef}>
+      <MotionScreen screen={c.id}>
+      {!wide && roomy ? <Card accent={t.amber}>{renderHeader()}</Card> : null}
+      {roomy ? report('summary') : null}
       <View testID={twoColumns ? 'curatorDetailTwoColumns' : roomy ? 'curatorDetailTablet' : 'curatorDetailPhone'}
         style={twoColumns ? { flexDirection: 'row', alignItems: 'flex-start', gap: 12 } : undefined}>
         <View testID="curatorReportPane" style={twoColumns ? { flex: 1, minWidth: 0 } : undefined}>
           <Card accent={t.amber}>
-            {!roomy ? header : null}
-            {stream ? <CoachStreamButton role="coach" peer={c.id} name={c.name} demo={!cloud}
-              report={sentAt || (!cloud && e) ? d : undefined} onReport={onDate}
-              canOpenReport={date => !!c.days[date]?.reportSentAt || (!cloud && !!c.days[date])} /> : threadButton}
+            {!wide && !roomy ? renderHeader() : null}
+            {!wide ? messageActions : null}
             {report(roomy ? 'details' : 'all')}
           </Card>
         </View>
         <View testID="curatorAnalyticsPane" style={twoColumns ? { flex: 1.2, minWidth: 0 } : undefined}>
           {!stream && twoColumns && e ? <Card>{commentsPanel}</Card> : null}
           <Card accent={t.blue}>
-            <DisclosureTrigger title={A.dynamics} open={showDynamics} onPress={() => setDynamicsOverride(!showDynamics)} testID="curatorChartsToggle" />
+            <View testID="curatorProgressHeading" style={{ flexDirection: 'row', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+              <DisclosureTrigger title={A.dynamics} open={showDynamics} onPress={() => setDynamicsOverride(!showDynamics)} testID="curatorChartsToggle" />
+              {(c.r?.quality || c.r?.E != null || c.r?.exclList.length) ? <PopupInfo label={A.analysisInfo} testID="curatorAnalysisInfo">
+                {c.r?.quality ? <T muted size={12}>{C.cols[4]}: {qualityLabel(L, c.r.quality)}. {reliabilityDetails(L, c.r)}</T> : null}
+                {c.r?.E != null ? <T muted size={12}>{C.cols[3]}: {f.int(c.r.E)} {tx.common.kcal}{c.r.alpha === 0 ? C.formula : ''}</T> : null}
+                {c.r?.exclList.length ? <T muted size={12}>{C.excluded(c.r.exclList.map(x => `${f.dm(x.d)} ${reasonText(L, x.why)}${x.auto ? C.autoMark : ''}`).join(', '))}</T> : null}
+              </PopupInfo> : null}
+            </View>
             {showDynamics ? (
               <View testID="curatorClientCharts">
                 {c.weight != null && c.weightDate ? <T size={13}>{A.lastWeighIn(f.num(c.weight, 2), f.dm(c.weightDate))}</T> : null}
@@ -754,11 +800,6 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
                 {c.r?.quality ? <T size={12} muted>{C.cols[4]}: {qualityLabel(L, c.r.quality)}</T> : null}
                 <T size={13} bold={planView?.kind === 'report' || (planView?.kind === 'sharedPlan' && planView.plan.kind === 'ok')} testID="curatorProgressPlan">{planSummary}</T>
                 {c.profile.goals?.length ? <T muted size={12}>{C.goalHistory([...c.profile.goals].reverse().slice(0, 6).map(g => historyLine(L, g)).join('; '))}</T> : null}
-                {(c.r?.quality || c.r?.E != null || c.r?.exclList.length) ? <PopupInfo label={A.analysisInfo} testID="curatorAnalysisInfo">
-                  {c.r?.quality ? <T muted size={12}>{C.cols[4]}: {qualityLabel(L, c.r.quality)}. {reliabilityDetails(L, c.r)}</T> : null}
-                  {c.r?.E != null ? <T muted size={12}>{C.cols[3]}: {f.int(c.r.E)} {tx.common.kcal}{c.r.alpha === 0 ? C.formula : ''}</T> : null}
-                  {c.r?.exclList.length ? <T muted size={12}>{C.excluded(c.r.exclList.map(x => `${f.dm(x.d)} ${reasonText(L, x.why)}${x.auto ? C.autoMark : ''}`).join(', '))}</T> : null}
-                </PopupInfo> : null}
                 <GainDynamics anchor={today} profile={c.profile} days={c.days} details scope="curator" />
                 <DiaryCharts sel={today} profile={c.profile} days={c.days} keep={NO_OVERRIDES} advanced compact scope="curator" />
               </View>
@@ -810,6 +851,8 @@ function ClientDay({ c, today, cloud, reload, reportDate, onDate, demoComments, 
           </>
         ) : null}
       </Card>
+      </MotionScreen>
+      </CuratorDetailPane>
     </>
   );
 }

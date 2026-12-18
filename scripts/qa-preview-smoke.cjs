@@ -512,13 +512,16 @@ async function main() {
         await id('openHelp').click();
         await id('help-comment').click();
         assert(await p.getByText(lang==='ru'?'В демо отправки на сервер нет.':'Demo messages are not sent to the server.',{exact:false}).count());
+        await id('help-curator').click();
+        await p.getByText(lang==='ru'?/в закреплённой карточке клиента/:/in the pinned client card/).first().waitFor();
+        await p.getByText(lang==='ru'?/в свёрнутом архиве/:/in a collapsed archive/).first().waitFor();
         await id('helpBack').click();
         if(!await id('openWiki').isVisible()) await id('profileSection-account').click();
         await id('openWiki').click();
         await id('wiki').waitFor();
         await id('wikiBack').click();
       } finally { await context.close(); }
-      const coach = await browser.newContext({viewport:{width:lang==='ru'?390:1280,height:600},hasTouch:true,timezoneId:'Europe/Moscow',locale:lang==='ru'?'ru-RU':'en-GB'});
+      const coach = await browser.newContext({viewport:{width:lang==='ru'?390:1024,height:600},hasTouch:true,timezoneId:'Europe/Moscow',locale:lang==='ru'?'ru-RU':'en-GB'});
       try {
         await coach.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
         await coach.addInitScript(()=>{
@@ -538,6 +541,40 @@ async function main() {
         await id('curatorWorkspace').waitFor();
         await p.locator('[data-testid^="curatorReceived-"]').first().click();
         const dialog=id('coachStreamDialog-coach');
+        if (lang === 'en') {
+          const pinned = id('curatorPinnedClient');
+          await pinned.getByTestId('coachStreamOpen-coach').waitFor();
+          await pinned.getByTestId('coachStreamFromReport').waitFor();
+          const header = await pinned.boundingBox();
+          const name = await pinned.getByTestId('curatorSelectedClientName').boundingBox();
+          const messages = await pinned.getByTestId('coachStreamOpen-coach').boundingBox();
+          const comment = await pinned.getByTestId('coachStreamFromReport').boundingBox();
+          const dashboardDate = await id('curatorDashboardDate').boundingBox();
+          const title = await id('curatorDashboardTitle').boundingBox();
+          const invite = await id('curatorInviteToggle').boundingBox();
+          assert(title && dashboardDate && Math.abs(title.y+title.height/2-dashboardDate.y-dashboardDate.height/2)<=2,
+            'dashboard date must be in the title row');
+          assert(header && invite && header.y-invite.y-invite.height<16, 'client card must start just under the invite row');
+          assert.equal(await id('curatorDashboardTop').getByTestId('curatorDashboardSummary').count(),0);
+          await id('curatorDashboard').getByTestId('curatorDashboardSummary').waitFor();
+          await id('curatorDashboard').getByTestId('curatorToolsToggle').click();
+          assert(Math.abs((await pinned.boundingBox()).y-header.y)<=1, 'dashboard actions moved the client card');
+          await id('curatorDashboard').getByTestId('curatorToolsToggle').click();
+          assert(name && messages && comment && messages.x>name.x && Math.abs(messages.y-comment.y)<=2 &&
+            Math.abs((messages.x+comment.x+comment.width)/2-(header.x+header.width/2))<=4,
+            'client actions must be in one centered row beside the name');
+          const detail = id('curatorDetailScroll');
+          await detail.evaluate(el => { el.scrollTop = el.scrollHeight; });
+          assert((await detail.evaluate(el => el.scrollTop)) > 0, 'details must be scrollable');
+          const scrolled = await pinned.boundingBox();
+          assert(header && scrolled && Math.abs(scrolled.y - header.y) <= 1, 'client header moved with details');
+          // The active client can open general messages while scrolled away from the top.
+          await pinned.getByTestId('coachStreamOpen-coach').click();
+          await dialog.waitFor();
+          assert.equal(await id('messageQuote').count(), 0, 'general messages unexpectedly selected a report');
+          await dialog.getByTestId('coachStreamClose').click();
+          await dialog.waitFor({state:'hidden'});
+        }
         await id('coachStreamFromReport').click();
         await dialog.waitFor();
         await id('messageQuote').waitFor();
@@ -581,14 +618,20 @@ async function main() {
         assert.equal(await id('coachStreamText').filter({hasText:'Demo plain coach'}).count(),0,'message leaked to another client');
         await id('coachStreamClose').click();
         await dialog.waitFor({state:'hidden'});
-        if (await id('curatorBackToClients').isVisible()) await id('curatorBackToClients').click();
-        await id('coachStreamArchive-coach').click();
-        await id('coachStreamArchivedPeer-coach').click();
+        assert.equal(await id('coachStreamArchive-coach').count(),0,'archive is exposed outside the conversation');
+        await id('coachStreamOpen-coach').click();
         await dialog.waitFor();
-        assert.equal(await id('coachStreamText').count(),3,'coach lost archived comments or replies');
-        assert.equal(await id('coachStreamInput').count(),0,'archived coach can compose');
-        assert.equal(await id('coachStreamReply').count(),0,'archived coach can reply');
-        assert.equal(await id('coachStreamReportLink').count(),0,'archive grants coach a report link');
+        await dialog.getByTestId('coachStreamArchive-coach').click();
+        await dialog.getByTestId('coachStreamArchivedPeer-coach').click();
+        const archivedDialog=id('coachArchivedDialog-coach');
+        await archivedDialog.waitFor();
+        assert.equal(await archivedDialog.getByTestId('coachStreamText').count(),3,'coach lost archived comments or replies');
+        assert.equal(await archivedDialog.getByTestId('coachStreamInput').count(),0,'archived coach can compose');
+        assert.equal(await archivedDialog.getByTestId('coachStreamReply').count(),0,'archived coach can reply');
+        assert.equal(await archivedDialog.getByTestId('coachStreamReportLink').count(),0,'archive grants coach a report link');
+        await archivedDialog.getByTestId('coachStreamClose').click();
+        await archivedDialog.waitFor({state:'hidden'});
+        await dialog.waitFor();
       } finally { await coach.close(); }
       console.info('QA_COACH_STREAM '+lang+': plain and linked messages, date link, separate clients, read-only archive on both sides');
     }
@@ -981,7 +1024,33 @@ async function main() {
         for(const consent of ['terms','privacy','consent']) await id('consent-'+consent).click();
         await id('startCurator').click();
         await id('curatorWorkspace').waitFor();
+        const checkCuratorFilterGap=async () => {
+          const chart=id('curatorClientCharts');
+          if (!await chart.isVisible()) await id('curatorChartsToggle').click();
+          await chart.waitFor();
+          const periods=await chart.getByTestId('chartsPeriodSelect').boundingBox();
+          const metrics=await chart.getByTestId('chartsMetricSelect').boundingBox();
+          assert(periods && metrics && metrics.y - (periods.y + periods.height)>=5,
+            'curator charts need a visible gap between periods and metrics');
+        };
         await id('curatorListDetail').waitFor();
+        const dashboardSummary=id('curatorDashboardSummary');
+        const diaryBox=await id('curatorMyDiary').boundingBox();
+        const summaryBox=await dashboardSummary.boundingBox();
+        const summaryHeight=await dashboardSummary.evaluate(el=>({line:parseFloat(getComputedStyle(el).lineHeight), scroll:el.scrollHeight}));
+        assert.equal((await dashboardSummary.innerText()).trim().split('\n').length,2,'wide client summary needs two fixed lines');
+        assert(diaryBox && summaryBox && summaryBox.x>=diaryBox.x+diaryBox.width &&
+          Math.abs(diaryBox.y+diaryBox.height/2-summaryBox.y-summaryBox.height/2)<=2 &&
+          Math.abs(summaryBox.height-summaryHeight.line*2)<=2 && summaryHeight.scroll<=summaryBox.height+1,
+          'client summary must fit beside the diary button without wrapping or shifting');
+        const titleBox = await id('curatorDashboardTitle').boundingBox();
+        const inviteBox = await id('curatorInviteToggle').boundingBox();
+        assert(titleBox && inviteBox && titleBox.x + titleBox.width < inviteBox.x &&
+          Math.abs(titleBox.y + titleBox.height / 2 - inviteBox.y - inviteBox.height / 2) <= 2,
+          'wide invite action is not on the right of the heading row');
+        const leftFilters = await Promise.all(['curatorNewClientsFilter','curatorAttentionFilter'].map(key => id(key).boundingBox()));
+        const reports = await id('curatorNewReports').boundingBox();
+        assert(reports && leftFilters.every(box => box && box.y + box.height <= reports.y), 'filters must precede reports');
         assert.equal(await id('curatorClientCard').count(),50,'long list fixture missing');
         const received=page.locator('[data-testid^="curatorReceived-"]').first();
         await received.waitFor();
@@ -989,8 +1058,11 @@ async function main() {
         const date=reportId.replace('curatorReceived-','');
         await received.click();
         await id('curatorDetailTwoColumns').waitFor();
-        await id('curatorClientCharts').waitFor();
+        await checkCuratorFilterGap();
         await id('curatorReportSummary').waitFor();
+        const balance = await id('curatorEnergyBalance').boundingBox();
+        const info = await id('curatorBalanceInfo').boundingBox();
+        assert(balance && info && info.y - balance.y < 12 && balance.height < 100, 'balance help should sit in the compact heading');
         await id('curatorNutritionTable').waitFor();
         if(viewport.width===1280) {
           await id('curatorReliabilityCompact').waitFor();
@@ -1034,6 +1106,7 @@ async function main() {
         if(viewport.width===1280) {
           await page.setViewportSize({width:390,height:680});
           await id('curatorDetailPhone').waitFor();
+          await checkCuratorFilterGap();
           await checkPopup('curatorBalanceInfo',lang==='ru'?/съедено минус расчётный расход/:/intake minus estimated expenditure/);
           await id('curatorOpenConversation').click();
           const dialog=id('curatorConversationDialog');
@@ -1051,7 +1124,13 @@ async function main() {
         assert.equal(await id('curatorCommentInput').inputValue(),'QA local draft','resize lost unsent comment');
         if(viewport.width===1280) {
           await checkPopup('curatorBalanceInfo',lang==='ru'?/съедено минус расчётный расход/:/intake minus estimated expenditure/);
+          const progressHeading=id('curatorProgressHeading');
+          await progressHeading.getByTestId('curatorAnalysisInfo').waitFor();
+          await id('curatorChartsToggle').click();
+          await id('curatorClientCharts').waitFor({state:'hidden'});
           await checkPopup('curatorAnalysisInfo',lang==='ru'?/Расход, надёжность и исключённые дни/:/Expenditure, reliability and excluded days/,'escape');
+          await id('curatorClientCharts').waitFor({state:'hidden'});
+          await id('curatorChartsToggle').click();
           await id('chartsAllToggle').click();
           for(const metric of ['weight','energy','trajectory','fat','volumes']) {
             const key='curatorChartHelp-'+metric;

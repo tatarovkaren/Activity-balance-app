@@ -1315,7 +1315,7 @@ export const ru = {
     logout: 'Выйти',
     title: 'Клиенты',
     demoData: ' · демо-данные',
-    summary: (ok: number, total: number, attention: number) => `${ok} из ${total} в норме · ${attention} требуют внимания`,
+    summary: (ok: number, total: number, attention: number, separator = ' · ') => `${ok} из ${total} в норме${separator}${attention} требуют внимания`,
     cols: ['Клиент', 'Отчёт сегодня', 'Вес · тренд/нед', 'Расход по факту', 'Надёжность', 'План, ккал', 'До цели'],
     formula: ' (формула)',
     status: {

@@ -9,6 +9,15 @@ export type ChangelogEntry = { v: string } & Record<Lang, string[]>;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    v: '0.80.9',
+    ru: ['В кабинете куратора фильтры над отчётами, а сводка клиентов на широком экране в две строки рядом с «Мой дневник».',
+      'Карточка клиента закреплена сверху: переписка и комментарий к отчёту всегда под рукой. Архив открывается из переписки.',
+      'В отчёте компактнее сводка и удобнее пояснения; кнопки на графиках разделены отступом.'],
+    en: ['Client filters sit above reports, and on wide screens the client summary uses two lines next to My log.',
+      'The pinned client card keeps Messages and Comment on report in reach. The archive opens from Messages.',
+      'Report summaries are more compact, help is easier to find, and chart controls have more space.'],
+  },
+  {
     v: '0.80.8',
     ru: ['Повторное нажатие на активную вкладку «День», «Расход», «Графики» или «Профиль» возвращает к верху экрана.'],
     en: ['Tap the active Day, Expenditure, Charts or Profile tab again to scroll to the top.'],

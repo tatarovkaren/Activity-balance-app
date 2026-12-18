@@ -71,35 +71,39 @@ export const CuratorDailyReport = memo(function CuratorDailyReport({ date, entry
     { label: tx.report.wellbeing, value: entry.wellbeing != null ? `${entry.wellbeing}/10` : '—' },
   ];
 
-  const tile = { flexGrow: 1, flexBasis: 175 * scale, flexShrink: 1, minWidth: 0, padding: 12, borderColor: t.cardBorder, borderWidth: 1, borderRadius: 12, backgroundColor: t.card } as const;
+  const tile = { flexGrow: 1, flexBasis: 185 * scale, flexShrink: 1, minWidth: 0, paddingHorizontal: 10, paddingVertical: 6, borderColor: t.cardBorder, borderWidth: 1, borderRadius: 12, backgroundColor: t.card } as const;
   const weightLabel = weightDate && weightDate !== date ? R.lastWeight(f.dmy(weightDate)) : tx.curator.weight;
-  const weightValue = <T size={summary ? 22 : 18} bold testID="curatorReportWeight">{weight == null ? '—' : f.num(weight, 2) + ' ' + tx.common.kg}</T>;
+  const weightValue = <T size={18} bold testID="curatorReportWeight">{weight == null ? '—' : f.num(weight, 2) + ' ' + tx.common.kg}</T>;
   const balanceTile = (
     <View testID="curatorEnergyBalance" style={{
-      ...(summary ? tile : { padding: 12, borderWidth: 1, borderRadius: 12 }),
+      ...(summary ? { ...tile, flexBasis: 232 * scale } : { padding: 12, borderWidth: 1, borderRadius: 12 }),
       backgroundColor: t.amber + '0D', borderColor: t.amber + '44',
     }}>
-      <T size={13} bold>{A.balanceHeading}</T>
-      <T size={22} bold color={balance == null ? t.muted : balance < 0 ? t.green : balance > 0 ? t.amber : t.text}>
+      <View style={{ alignSelf: 'flex-start', maxWidth: '100%', paddingRight: 44 }}>
+        <T size={13} bold>{A.balanceHeading}</T>
+        <View style={{ position: 'absolute', right: 0, top: -6 }}>
+          <PopupInfo label={A.balanceInfo} testID="curatorBalanceInfo"><T size={13}>{A.balanceMethod}</T></PopupInfo>
+        </View>
+      </View>
+      <T size={summary ? 18 : 22} bold color={balance == null ? t.muted : balance < 0 ? t.green : balance > 0 ? t.amber : t.text}>
         {balance == null ? '—' : R.balance(balance, f.int(Math.abs(balance)), tx.common.kcal)}
       </T>
       <Row gap={12}>
         <T size={13} muted>{R.intake} <T bold>{display(intake, true)}</T></T>
         <T size={13} muted>{tx.report.spent} <T bold>{display(spent, true)}</T></T>
       </Row>
-      <PopupInfo label={A.balanceInfo} testID="curatorBalanceInfo"><T size={13}>{A.balanceMethod}</T></PopupInfo>
     </View>
   );
   const targetTile = (
     <View testID="curatorTargetDeviation" style={summary ? tile : undefined}>
       <T size={13} bold>{A.targetHeading}</T>
-      <T size={summary ? 22 : 15} bold={summary}>{intake == null || target?.kcal == null ? '—' : diff(intake, target.kcal, true) + ' ' + tx.common.kcal}</T>
+      <T size={summary ? 18 : 15} bold={summary}>{intake == null || target?.kcal == null ? '—' : diff(intake, target.kcal, true) + ' ' + tx.common.kcal}</T>
       <T muted size={12}>{A.targetIntake(display(intake, true), display(target?.kcal, true))}</T>
     </View>
   );
   if (summary) return (
     <View testID="curatorReportSummary" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
-      <View style={tile}><T size={13} bold>{weightLabel}</T>{weightValue}</View>
+      <View style={{ ...tile, flexBasis: 115 * scale }}><T size={13} bold>{weightLabel}</T>{weightValue}</View>
       {balanceTile}
       {targetTile}
     </View>
