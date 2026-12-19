@@ -125,6 +125,7 @@ export { parseNum, maskDate } from './kit.parse';
 
 
 export function NumField({
+  inputRef,
   label,
   value,
   onChange,
@@ -155,6 +156,7 @@ export function NumField({
   fitTextScale?: number;
   compactValue?: boolean;
   accessibilityLabel?: string;
+  inputRef?: React.Ref<React.ElementRef<typeof TextInput>>;
   onDraftText?: (text: string | undefined) => void;
 } & (
   | { onChange: (v: number | undefined) => void; onCommitText?: never }
@@ -192,6 +194,7 @@ export function NumField({
         <TextInput
           testID={testID}
           accessibilityLabel={accessibilityLabel}
+          ref={inputRef}
           onLayout={fitTextScale ? (event) => setInputWidth(event.nativeEvent.layout.width) : undefined}
           autoFocus={autoFocus}
           editable={!disabled}

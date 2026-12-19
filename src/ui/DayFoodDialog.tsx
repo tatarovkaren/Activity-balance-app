@@ -61,7 +61,7 @@ export function DayFoodDialog({ date, setDate, openFood, openPhoto, openFatSecre
   const { data, session, replaceDays, setDay, addMeal, setProfile } = useStore();
   const entry = data.days[date] ?? {};
   const guide = data.profile.firstGuide;
-  const introductory = guide && !guide.dismissed && guide.date === date && !entry.photoMeals?.length && entry.kcal == null;
+  const introductory = guide && !guide.dismissed && guide.mode !== 'off' && guide.paused !== date && guide.date === date && !entry.photoMeals?.length && entry.kcal == null;
   const [other, setOther] = useState(false);
   const ru = lang === 'ru';
   const [draft, setDraft] = useState(() => foodDraft(entry));

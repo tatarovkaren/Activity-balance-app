@@ -70,7 +70,18 @@ const assert = require('node:assert/strict');
         for (const d of ['terms', 'privacy', 'consent']) await click('consent-' + d);
         if (width === 390) {
           await click('startDemo');
-          await click('exampleDirect');
+          if (process.env.AB_TEST_GUIDANCE === '1') {
+            await click('exampleGuided');
+            if (await id('lesson-change').isVisible()) await click('lessonContinue');
+            await id('lesson-trend').waitFor();
+            await snap('trend');
+            await click('lessonAction');
+            await click('tab-day');
+            await id('lesson-coverage').waitFor();
+            await click('lessonContinue');
+            await id('lesson-energy').waitFor();
+            await snap('energy');
+          } else await click('exampleDirect');
           await id('tab-day').waitFor();
           assert.equal(await id('firstChecklist').count(), 0);
           await p.reload();
@@ -96,6 +107,70 @@ const assert = require('node:assert/strict');
         await click('onbBack');
         assert.equal(await id('onbWeight').inputValue(), '82');
         await click('onbNext');
+        if (process.env.AB_TEST_GUIDANCE === '1') {
+          const choose = index => id('guidanceMode').getByRole('button').nth(index).click();
+          await choose(i === 3 ? 2 : 0);
+          await id('onboardingGoalChoice').getByRole('button').nth(i % 3).click();
+          await id('guidanceMode').scrollIntoViewIfNeeded();
+          await snap('mode');
+          await click('onbDone');
+          await id('tab-day').waitFor();
+          const lesson = p.locator('[data-testid^="lesson-"]');
+          if (i === 3) {
+            assert.equal(await lesson.count(), 0);
+            assert.equal(await id('firstChecklist').count(), 0);
+          } else {
+            await id('lesson-food').waitFor();
+            await snap('guided');
+            await click('chillPrevDay');
+            assert.equal(await lesson.count(), 0);
+            await click('chillNextDay');
+            await id('lesson-food').waitFor();
+            if (i === 0) {
+              await click('lessonAction');
+              await click('openOwnFoodTracker');
+              await click('foodAdd-breakfast');
+              await id('foodHit').nth(4).click();
+              await click('addFoods');
+              await click('foodToDiary');
+              await click('tab-day');
+              await id('lesson-steps').waitFor();
+              await click('lessonAction');
+              await fill('chillStepsInput', '6200');
+              await click('chillSave');
+              await id('lesson-tomorrow').waitFor();
+              await snap('tomorrow');
+              await click('lessonContinue');
+              assert.equal(await lesson.count(), 0);
+            } else {
+              await click('lessonSkip');
+              await id('lesson-steps').waitFor();
+              await click('lessonPause');
+              assert.equal(await lesson.count(), 0);
+            }
+          }
+          await click('tab-profile');
+          if (!(await id('uiMode').isVisible())) await click('profileSection-appearance');
+          await id('uiMode').getByRole('button').last().click();
+          await id('textSize').getByRole('button').last().click();
+          if (!(await id('guidanceMode').isVisible())) await click('profileSection-account');
+          await choose(0);
+          await click('replayGuide');
+          await click('tab-day');
+          if (i === 0) await id('lesson-tomorrow').waitFor();
+          else {
+            await id('lesson-food').waitFor();
+            await snap('advanced');
+            await click('lessonSkip');
+            await click('lessonAction');
+            assert(await id('steps').evaluate(el => el === document.activeElement));
+          }
+          await click('lessonOff');
+          assert.equal(await lesson.count(), 0);
+          assert.deepEqual(exceptions, []);
+          console.log('GUIDANCE PASS', width);
+          continue;
+        }
         if (i === 3) await click('onbNoPlan');
         else {
           await id('onboardingGoalChoice')

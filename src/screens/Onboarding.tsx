@@ -1,3 +1,5 @@
+import { GuidancePicker } from '../ui/Guidance';
+import { chooseGuide, type GuideMode } from '../core/guidance';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { shiftDate, todayISO } from '../core/dates';
@@ -13,7 +15,7 @@ import { useI18n } from '../i18n';
 import { GoalCard } from './Goal';
 import { CodeEntry } from './Promo';
 
-type Draft = { step: 1 | 2; birth: string; sex?: Sex; height?: number; weight?: number; name: string; steps?: number; goalWeight?: number; goal?: GoalMode };
+type Draft = { help?: GuideMode; step: 1 | 2; birth: string; sex?: Sex; height?: number; weight?: number; name: string; steps?: number; goalWeight?: number; goal?: GoalMode };
 
 function readDraft(key?: string): Partial<Draft> {
   if (!key) return {};
@@ -43,6 +45,7 @@ export function OnboardingScreen({ toTop }: { toTop: () => void }) {
   const initialWeight = (p.onboardingWeightDate ? data.days[p.onboardingWeightDate]?.weight : undefined)
     ?? data.days[today]?.weight
     ?? (demo ? Object.keys(data.days).sort().reverse().map(d => data.days[d].weight).find(w => w && w > 0) : undefined);
+  const [help, setHelp] = useState<GuideMode>(draft.help ?? 'brief');
   const [sex, setSex] = useState<Sex | undefined>(draft.sex ?? (resume ? p.sex : undefined));
   const [name, setName] = useState(draft.name ?? p.name);
   const [birth, setBirth] = useState(draft.birth ?? (known ? f.dateInput(p.birthDate) : ''));
@@ -57,9 +60,9 @@ export function OnboardingScreen({ toTop }: { toTop: () => void }) {
   useEffect(() => {
     if (!draftKey) return;
     try {
-      sessionStorage.setItem(draftKey, JSON.stringify({ step, birth, sex, height, weight, name, steps, goalWeight, goal }));
+      sessionStorage.setItem(draftKey, JSON.stringify({ help, step, birth, sex, height, weight, name, steps, goalWeight, goal }));
     } catch { /* The form still works when tab storage is unavailable. */ }
-  }, [draftKey, step, birth, sex, height, weight, name, steps, goalWeight, goal]);
+  }, [draftKey, help, step, birth, sex, height, weight, name, steps, goalWeight, goal]);
   const iso = normDate(birth);
   const age = onboardingAge(iso, today);
   const teen = supervisedPreview && age != null && age >= 16 && age < 18;
@@ -106,7 +109,7 @@ export function OnboardingScreen({ toTop }: { toTop: () => void }) {
       try { sessionStorage.removeItem(draftKey); } catch { /* Storage unavailable. */ }
     }
     setProfile({ onboarded: true, onboardingWeightDate: undefined, onboardingCompletedAt: today,
-      firstGuide: !example && !teen ? { date: today } : undefined });
+      firstGuide: !example && !teen ? chooseGuide(undefined, help, today) : undefined });
     toTop();
   };
 
@@ -118,6 +121,10 @@ export function OnboardingScreen({ toTop }: { toTop: () => void }) {
       <Gap h={12} />
       {!teen ? <GoalCard onboarding={{ goal, onGoalChange: setGoalChoice, plan, weight, goalWeight }} /> : null}
       <Gap h={8} />
+      {!teen && !example ? <Card title={ru ? 'Как вам помочь?' : 'How can we help?'}>
+        <GuidancePicker mode={help} change={setHelp} />
+        <T muted size={12}>{ru ? 'Можно изменить в Профиле → Справка и аккаунт.' : 'Change this in Profile → Help and account.'}</T>
+      </Card> : null}
       {teen
         ? <Btn kind="solid" title={C.teenStart} onPress={() => finish(false)} testID="onbSupervisedDone" />
         : <Btn kind="solid" title={ru ? 'Начать вести дневник' : 'Start my diary'} onPress={() => finish(true)} disabled={plan.kind !== 'ok'} testID="onbDone" />}
@@ -137,6 +144,13 @@ export function OnboardingScreen({ toTop }: { toTop: () => void }) {
     </View>
   );
 
+  const openExample = (guided: boolean) => {
+    if (!example) return;
+    const start = shiftDate(today, -59);
+    replaceDays(Object.fromEntries(Object.entries(data.days).filter(([date]) => date >= start && date <= today)));
+    setProfile({ onboarded: true, firstGuide: guided ? chooseGuide(undefined, 'full', today) : undefined });
+    toTop();
+  };
   const fieldError = (...messages: string[]) => {
     const message = err.find(e => messages.includes(e));
     return message ? <Note color={t.red}>{message}</Note> : null;
@@ -149,13 +163,11 @@ export function OnboardingScreen({ toTop }: { toTop: () => void }) {
       {demo ? <Note>{example ? C.demo : (ru ? 'Демо с нуля. Введите вымышленные данные. После обновления они исчезнут.' : 'Empty demo. Use fictional details. Reloading clears them.')} {C.ageDemo}</Note> : null}
       {example && !teen && !sex && birth === f.dateInput(p.birthDate) && height === p.heightCm && weight === initialWeight ? <>
         <Gap h={8} />
+        <Btn title={ru ? '60 дней с сопровождением' : '60 days with guidance'}
+          testID="exampleGuided" onPress={() => openExample(true)} />
+        <Gap h={6} />
         <Btn title={ru ? 'Сразу открыть дневник за 60 дней' : 'Open the 60-day example now'}
-          testID="exampleDirect" onPress={() => {
-            const start = shiftDate(today, -59);
-            replaceDays(Object.fromEntries(Object.entries(data.days).filter(([date]) => date >= start && date <= today)));
-            setProfile({ onboarded: true });
-            toTop();
-          }} />
+          testID="exampleDirect" onPress={() => openExample(false)} />
       </> : null}
       <T muted size={12}>{ru ? 'Позже данные можно изменить в Профиле → Мои данные и цели.' : 'You can edit these later in Profile → My details and goals.'}</T>
       <Gap h={12} />

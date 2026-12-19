@@ -23,7 +23,7 @@ export const helpEn = {
       "title": "First sign-in",
       "text": [
         "Choose a language and accept the three required agreements. Marketing messages are optional.",
-        "Sign in to save entries. In the demo, start from scratch or explore a sample diary. Leaving or refreshing resets it. In Profile → Help and account you can enable Light tips again.",
+        "Sign in to save entries. In the demo, start from scratch or explore a sample diary. Leaving or refreshing resets it. Choose Guided, Quick tips or On my own in Profile → Help and account → Guidance. Tips appear on today’s date in Light and Advanced. Restarting tips preserves your entries.",
         "Use your coach’s invitation link or enter their code during setup or later in Profile."
       ]
     },
@@ -39,7 +39,7 @@ export const helpEn = {
       "id": "profile",
       "title": "What to set in Profile",
       "text": [
-        "Use My data and goals to update your height, target weight, steps and nutrition settings. Switching diary modes keeps your settings.",
+        "Use My details and goals to update your height, target weight, steps and nutrition settings. Switching diary modes keeps your settings.",
         "About shows the version and recent changes. Include the version and device when reporting a problem."
       ]
     },
@@ -67,7 +67,7 @@ export const helpEn = {
       "title": "Nutrition and the food tracker",
       "text": [
         "On Day, use Food in Light or Add food in the Advanced nutrition card. The shared menu offers manual entry, the built-in tracker, FatSecret, file import and PhotoLab BETA when available.",
-        "Choose Add food in the first food menu. Expand Other ways for manual entry and imports. Select a meal and serving. Tap a saved catalogue item to edit its weight, move it or delete it.",
+        "Choose Add food or Food tracker. Expand Other ways if manual entry and imports are hidden. Select a meal and serving. Tap a saved catalogue item to edit its weight, move it or delete it.",
         "Repeat a recent meal from the food menu, or choose Repeat next to a meal in the tracker. Check the portions before saving. The original meal does not change.",
         "For packaged food, try searching by name or barcode. Check the result against the label."
       ]
@@ -252,7 +252,7 @@ export const helpEn = {
     },
     {
       "q": "How do I change my calorie or protein target?",
-      "a": "Open Profile → My data and goals. Choose a goal and pace or set a manual target. If there is not enough evidence for an automatic update, your target for this goal may stay the same."
+      "a": "Open Profile → My details and goals. Choose a goal and pace or set a manual target. If there is not enough evidence for an automatic update, your target for this goal may stay the same."
     },
     {
       "q": "Why is a weight or body-fat line missing?",
@@ -288,7 +288,7 @@ export const helpEn = {
     },
     {
       "q": "How do I set my maintenance weight range?",
-      "a": "With Maintenance as your goal, open Profile → My data and goals and enter both limits. Day compares your smoothed trend weight with the limits and shows no comparison without recent weigh-ins. The range never changes your goal or calorie target."
+      "a": "With Maintenance as your goal, open Profile → My details and goals and enter both limits. Day compares your smoothed trend weight with the limits and shows no comparison without recent weigh-ins. The range never changes your goal or calorie target."
     },
     {
       "q": "Is this medical advice?",

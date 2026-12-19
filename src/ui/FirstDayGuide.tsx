@@ -20,10 +20,10 @@ export function FirstDayGuide({ date, plan, open }: {
   const coverage = diaryCoverage(entry);
   const started = coverage.food !== 'none' || !!entry?.photoMeals?.length;
   const ready = coverage.weight && coverage.steps && started;
-  const dismiss = () => setProfile({ firstGuide: { ...guide, dismissed: true } });
+  const dismiss = () => setProfile({ firstGuide: { ...guide, dismissed: true, mode: 'off' } });
   if (ready) return <Card title={ru ? 'Первые записи внесены' : 'First entries logged'}>
     <T size={14}>{ru ? 'Добавляйте остальные приёмы пищи в течение дня. Завтра утром запишите вес, вечером проверьте шаги. Несколько взвешиваний покажут общую динамику.' : 'Log the rest of your meals today. Tomorrow, record your morning weight and check steps in the evening. Several weigh-ins help show the trend.'}</T>
-    <Btn small title={ru ? 'Понятно' : 'Got it'} onPress={dismiss} testID="guideDone" />
+    <Btn small title={ru ? 'Понятно' : 'Got it'} onPress={() => setProfile({ firstGuide: { ...guide, paused: date } })} testID="guideDone" />
   </Card>;
   return <Card title={ru ? 'Начнём с сегодняшнего дня' : 'Start with today'}>
     <View style={{ gap: 7 }} testID="firstChecklist">
