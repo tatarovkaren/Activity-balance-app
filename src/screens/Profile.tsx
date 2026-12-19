@@ -1,3 +1,4 @@
+import { GuidanceSettings } from '../ui/Guidance';
 import { MaintenanceCorridorSettings } from '../ui/MaintenanceCorridor';
 import React, { useEffect, useMemo, useState } from 'react';
 import { clampWorkoutGoal, WORKOUT_GOAL_DEFAULT } from '../core/workouts';
@@ -204,15 +205,9 @@ export function ProfileScreen({ openHand, openHelp, openWiki, openFatSecret }: {
     setMsg({ text: P.backupImported(Object.keys(r.backup.data.days).length), ok: true });
   };
 
-  const [tipsEnabled, setTipsEnabled] = useState(false);
   const helpCards = (
     <>
-      {!data.profile.supervisedOnboarding ? <Card title={L.lang === 'ru' ? 'Первый день' : 'First day'}>
-        <T size={13}>{L.lang === 'ru' ? 'Откройте сегодняшний «День» в Light после включения подсказок.' : 'After enabling tips, open today in Light.'}</T>
-        <Btn small title={L.lang === 'ru' ? 'Включить подсказки заново' : 'Show first-day tips again'} testID="replayGuide"
-          onPress={() => { setProfile({ firstGuide: { date: todayISO() } }); setTipsEnabled(true); }} />
-        {tipsEnabled ? <T color={t.green} size={13}>{L.lang === 'ru' ? 'Подсказки включены' : 'Tips enabled'}</T> : null}
-      </Card> : null}
+      <GuidanceSettings />
       <HelpCard onOpen={openHelp} />
       <WikiCard onOpen={openWiki} />
       <FeedbackCard />

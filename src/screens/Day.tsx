@@ -1,3 +1,4 @@
+import { Guidance } from '../ui/Guidance';
 import { DiaryDayHeader } from '../ui/DiaryDayHeader';
 import { DayStepsField, DayVitalField } from '../ui/DayVitalField';
 import { useDayReportAction } from '../ui/DayReportAction';
@@ -6,7 +7,7 @@ import { UnusualDayField } from '../ui/UnusualDayField';
 import { DayCuratorShortcut } from '../ui/DayCuratorShortcut';
 import { CoachReplyBanner } from '../ui/CoachReplies';
 import React, { useMemo, useState } from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { View, useWindowDimensions, type TextInput } from 'react-native';
 import { dayDiff, parseISO, shiftDate, todayISO, ageAt, type ISODate } from '../core/dates';
 import { bodyFatNorm, carriedMeasure, extraMeasureKeys, measureHint, missingFatFields, navyBodyFat, nextMeasureDate } from '../core/body';
 import { kcalMismatch, macroKcal } from '../core/energy';
@@ -44,16 +45,20 @@ import { useDayScoreClock } from '../ui/useDayScoreClock';
 export function DayScreen({
   sel,
   setSel,
+  openCharts,
   openFood,
   openPhoto,
   openFatSecret,
 }: {
   sel: ISODate;
   setSel: (d: ISODate) => void;
+  openCharts?: () => void;
   openFood: () => void;
   openPhoto: () => void;
   openFatSecret?: () => void;
 }) {
+  const weightInput = React.useRef<React.ElementRef<typeof TextInput>>(null);
+  const stepsInput = React.useRef<React.ElementRef<typeof TextInput>>(null);
   const t = useTheme();
   const L = useI18n();
   const { tx, f } = L;
@@ -246,6 +251,10 @@ export function DayScreen({
       ) : null}
 
       <ProposalCards />
+      {adv ? <Guidance date={sel} plan={plan} adaptive={d.adaptive} charts={openCharts} open={s => {
+        if (s === 'food') void openFoodMenu('nutrition');
+        else (s === 'weight' ? weightInput : stepsInput).current?.focus();
+      }} /> : null}
       {adv ? <DiaryProgress date={sel} days={days} entry={e} adaptive={d.adaptive} plan={plan} gainDetails /> : null}
       {!adv && sel === today ? <AdviceCard /> : null}
 
@@ -253,7 +262,7 @@ export function DayScreen({
         style={{ flexDirection: 'row', gap: adv ? 8 : 12, flexWrap: adv ? 'nowrap' : 'wrap' }}>
         {/* Вес */}
         <Card title={compactVitals ? weightLabel : D.weight.title} accent={t.blue} style={vitalCardStyle}>
-          <DayVitalField key={sel} field="weight" big compactValue={adv} fitTextScale={Math.max(1, fontScale)} accessibilityLabel={weightLabel} value={e.weight} onSave={weight => set({ weight })} placeholder={D.weight.placeholder} suffix={compactVitals ? undefined : tx.common.kg} testID="weight" />
+          <DayVitalField inputRef={weightInput} key={sel} field="weight" big compactValue={adv} fitTextScale={Math.max(1, fontScale)} accessibilityLabel={weightLabel} value={e.weight} onSave={weight => set({ weight })} placeholder={D.weight.placeholder} suffix={compactVitals ? undefined : tx.common.kg} testID="weight" />
           <Gap h={6} />
           {dW != null ? (
             <T size={13} color={(mode === 'surplus' ? dW >= 0 : dW <= 0) ? t.green : t.red}>
@@ -268,7 +277,7 @@ export function DayScreen({
 
         {/* Шаги */}
         <Card title={D.steps.title} accent={t.green} style={vitalCardStyle}>
-          <DayStepsField key={sel} goal={profile.stepGoal} dayOpen={dayClosed(sel, now) == null} showStatus
+          <DayStepsField inputRef={stepsInput} key={sel} goal={profile.stepGoal} dayOpen={dayClosed(sel, now) == null} showStatus
             big compactValue={adv} fitTextScale={Math.max(1, fontScale)} accessibilityLabel={D.steps.title}
             value={e.steps} onSave={steps => set({ steps })} placeholder="0" testID="steps" />
         </Card>

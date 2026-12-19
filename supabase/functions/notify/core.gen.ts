@@ -148,7 +148,8 @@ export interface Profile {
   supervisedOnboarding?: boolean;
   /** Used to show the first-day next action, not to infer completion. */
   onboardingCompletedAt?: ISODate;
-  firstGuide?: { date: ISODate; planSeen?: boolean; foodSeen?: boolean; dismissed?: boolean };
+  firstGuide?: { date: ISODate; planSeen?: boolean; foodSeen?: boolean; dismissed?: boolean;
+    mode?: 'full' | 'brief' | 'off'; paused?: ISODate; learned?: string[] };
   /** Напоминать на «Дне», если резервной копии не было 7 дней. Нет поля — да. */
   backupReminder?: boolean;
   /** Уведомления: что и во сколько присылать (пуши, Telegram). Нет поля — по умолчанию (core/notify.ts). */

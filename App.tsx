@@ -253,7 +253,7 @@ function Shell({ fatSecretCallback, clearPendingFatSecret }: {
                 {data.basicModeMigrated && data.profile.uiMode === 'chill' ? <BasicModeNotice /> : null}
                 {data.profile.uiMode === 'chill'
                   ? <ChillDay sel={sel} setSel={setSel} openCharts={() => setTab('charts')} openFood={openFood} openPhoto={openPhotoFromDay} openFatSecret={openFatSecretDay} />
-                  : <DayScreen sel={sel} setSel={setSel} openFood={openFood} openPhoto={openPhotoFromDay} openFatSecret={openFatSecretDay} />}
+                  : <DayScreen openCharts={() => setTab('charts')} sel={sel} setSel={setSel} openFood={openFood} openPhoto={openPhotoFromDay} openFatSecret={openFatSecretDay} />}
               </>
             ) : null}
             {(tab === 'food' || tab === 'foodPhoto') && foodMeal ? (
